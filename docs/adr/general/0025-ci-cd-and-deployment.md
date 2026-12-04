@@ -106,6 +106,10 @@ It's rerun after a rebuild, a new subscription or a renamed repository.
 - **A bad deploy is undone with `git revert` in a pull request.** It's tested and deployed like any change, and it never rewrites history.
 - How a database change is undone belongs to schema deployment ([Q8](../../open-questions.md)).
 
+### 8. Not decided here: versioning and releases
+
+What identifies each deployed build, Git tags, GitHub Releases and release notes are open ([Q13](../../open-questions.md)). They're decided before the deploy workflow is written, because the alive check and the portal header ([PRD OPS-1](../../product/prd.md#72-ops-portal-page)) show the deployed version.
+
 ## Options considered
 
 ### Option A: Containers per pull request, live only, deploy what changed (chosen)
@@ -191,7 +195,7 @@ Option B buys an early look at Azure-only problems with a second environment and
 
 1. [ ] Write `infra/bootstrap.ps1`: the resource group, the two identities with their OIDC trust and roles, and ADR-0010's Entra setup.
 2. [ ] Write the pull-request workflow: `what-changed`, the checks in §1, and `all-checks-passed`.
-3. [ ] Write the deploy workflow: build and test `main`, the map and order in §4, the alive checks, and the manual "deploy everything" button.
+3. [ ] Write the deploy workflow, after deciding [Q13](../../open-questions.md): build and test `main`, the map and order in §4, the alive checks, and the manual "deploy everything" button.
 4. [ ] Require `all-checks-passed` in the ruleset **only after** the workflow that produces it is on `main`. Until then, every pull request would wait for a check that never runs.
 5. [ ] Switch on CodeQL's default setup.
 6. [ ] Expose `/alive` in production from `shared/ServiceDefaults`. Aspire's template maps it in development only.
