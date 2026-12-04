@@ -27,16 +27,18 @@ The design is decided before the code. Read the relevant documents before design
    - Share knowledge (records, lists), never a product's behaviour.
 5. **Plain-word names.** Names in code, data and the UI should make sense to support staff in Malaysia, for example "health check", not "probe".
 6. **Demo scale.** Size risks and solutions for a demo running on free tiers ([ADR-0008](docs/adr/general/0008-zero-cost-hosting.md)), and prefer the option that needs nothing built.
-7. **Microsoft Learn is the source of truth for Microsoft technology.** Before writing, fixing or advising on anything Microsoft (.NET, C#, ASP.NET Core, Azure Functions, Azure services, Entra ID, Bicep, Visual Studio), check it with the microsoft-docs plugin, never from memory: SDKs, limits and best practices change. Link the Learn page in the ADR or PR when a decision or fix depends on it. For tools outside Microsoft Learn (Aspire at aspire.dev, GitHub Actions, xUnit, Testcontainers), use their official docs. The ADRs still decide *what* gets built. If Learn shows an ADR rests on something wrong, rule 1 applies.
+7. **Check every tool against its official docs, never memory.** SDKs, limits and best practices change.
+   - **Microsoft technology** (.NET, C#, ASP.NET Core, Azure Functions, Azure services, Entra ID, Bicep, Visual Studio): use the microsoft-docs plugin, which searches Microsoft Learn.
+   - **Tools whose docs aren't on Microsoft Learn** (Aspire at aspire.dev, GitHub Actions, xUnit, Testcontainers): use their own official docs.
+   - **Evidence:** when a decision or fix depends on the docs, link the page in the ADR or PR.
+   - **The docs explain how a tool works. The ADRs decide what gets built.** If the docs show an ADR is wrong, follow rule 1.
 
 ## Building
 
 1. **Small plans, small PRs.** A plan runs without stopping, so its size is how much code the human reads at once: one PR, read in one sitting.
-2. **Tests first.** Every task starts with a failing test.
-3. **The human merges.** Never merge a pull request yourself.
-4. **Every PR follows [the template](.github/pull_request_template.md).**
-5. **Record overrules.** When the human rejects a proposal, write down why, in the PR or the ADR.
-6. **Readable over clever.** Comments explain why. No pattern the problem doesn't need.
+2. **The human merges.** Never merge a pull request yourself.
+3. **Every PR follows [the template](.github/pull_request_template.md).**
+4. **Readable over clever.** Comments explain why. No pattern the problem doesn't need.
 
 ## Docs
 
