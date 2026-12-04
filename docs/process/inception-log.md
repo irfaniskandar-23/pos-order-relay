@@ -144,3 +144,15 @@ The human questioned whether "security" was the right word for ADRs about authen
 | Topic | What was on the table | Human's decision | Recorded in |
 |---|---|---|---|
 | The admin door's home | The AI argued that authentication and authorization are part of security, and that ADR-0010's shared rules have no single-product home. It also found that the admin door's checks were split between ADR-0010 §2 and ADR-0022 §4. | Move the admin door whole into ADR-0022 §4, because the app that owns a door decides how it's checked. ADR-0010 keeps only what both apps share. | [ADR-0022 §4](../adr/order-plane/0022-order-plane-security.md#4-ops-app-and-owners-laptop--admin-endpoints-and-healthready) |
+
+## 2026-12-04: M0.1 planning
+
+The human walked through the first step of M0 one point at a time, asked for outside sources before settling the PR template, and made Microsoft Learn the reference for Microsoft technology.
+
+| Topic | What was on the table | Human's decision | Recorded in |
+|---|---|---|---|
+| Compiler warnings | Shown only, or failing the build | Fail the build, while there are none yet | [M0.1 plan](../superpowers/plans/2026-12-04-m0-1-solution-skeleton.md) |
+| Reference rules | ADR-0024 §4 had no rule for `aspire/` or the simulators other than the mock POS. The AI found the gap while explaining the check. | Add both rules now, so the check is written once | [ADR-0024 §4](../adr/general/0024-monorepo-layout.md#4-a-reference-check-in-ci) |
+| PR template | The template in the AI development lifecycle doc | The human asked for outside sources first. GitHub's docs and blog and Google's engineering practices all put the *why* first and ask authors to review their own work, so the template gained "What and why" and "Before merging", kept short. | [The template](../../.github/pull_request_template.md) |
+| Working rules | Copy them into `CLAUDE.md`, link to them, or move them | Move them. `CLAUDE.md` is their one home, because Claude Code reads it in every session. | [CLAUDE.md](../../CLAUDE.md#building) |
+| Microsoft facts | The AI's memory of Microsoft products | The human made Microsoft Learn, through the microsoft-docs plugin, the source of truth for Microsoft technology. The repository switches the plugin on, and Learn pages are linked as evidence. While planning, Learn showed that the Functions project SDK had changed. | [CLAUDE.md rule 7](../../CLAUDE.md#rules) |
