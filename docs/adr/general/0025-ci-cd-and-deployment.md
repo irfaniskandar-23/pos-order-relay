@@ -1,0 +1,198 @@
+# ADR-0025: CI/CD and deployment: test in containers, deploy only what changed, straight to live
+
+- **Status:** Accepted
+- **Date:** 2026-12-04
+- **Deciders:** Project owner
+
+## Context
+
+Problem [B3](../../product/discovery.md#b3) describes today's delivery:
+- apps are published by right-click from Visual Studio, with a downloaded publish profile;
+- changes are checked by hand on a shared staging environment;
+- there's no record of what went live, or when.
+
+[ADR-0001](0001-platform-and-runtime.md) chose the tools: Bicep, and GitHub Actions signing in to Azure with OIDC. This ADR decides how the pipeline uses them.
+
+**Constraints**
+- $0. The repository is public, so GitHub-hosted standard runners are free.
+- One developer, with `main` protected by a ruleset: pull requests only, and merge commits only.
+- One live demo, always on ([ADR-0008](0008-zero-cost-hosting.md)), with free SQL databases that each have a monthly wake allowance.
+- Isolation: changing or breaking the portal never affects ingestion ([architecture §1](../../architecture/architecture.md#1-scope-and-drivers)).
+- Neither App Service F1 nor Flex Consumption has deployment slots, so there's no instant swap back to the previous version.
+
+## Decision
+
+### 1. What every pull request checks
+
+| Check | Notes |
+|---|---|
+| Build | Every project, from the root solution ([ADR-0024](0024-monorepo-layout.md)) |
+| Reference check | Who may reference whom ([ADR-0024 §4](0024-monorepo-layout.md#4-a-reference-check-in-ci)) |
+| Unit tests | Including the catalog check ([PRD CAT-3](../../product/prd.md#75-error-catalog)) |
+| Integration tests | Testcontainers ([ADR-0021](../order-plane/0021-order-plane-testing.md)) |
+| Scenario tests | S1–S10, started by Aspire ([PRD SM-1](../../product/prd.md#9-success-metrics)) |
+| Component tests | From M3 ([Q10](../../open-questions.md)) |
+| Bicep build and lint | Template errors are caught before anything reaches Azure |
+| Link check | Every relative link and anchor in the Markdown files resolves. The docs are Claude Code's source of truth. |
+
+- **Everything runs on GitHub's Linux runners, in throwaway containers** ([ADR-0009](0009-local-development.md)). No test runs in Azure. GitHub's Windows runners can't run the Linux containers for SQL Server and the Service Bus emulator.
+- **Docs-only pull requests run only the link check.** A first job, `what-changed`, lists the pull request's files. If every file is under `docs/` or ends in `.md`, the build and test jobs are skipped.
+- **CodeQL**, GitHub's free code-security scan for public repositories, is switched on in the repository settings. It reports findings in the Security tab without blocking a merge.
+
+### 2. One required check: `all-checks-passed`
+
+The ruleset requires one check, `all-checks-passed`. That job waits for every other job and fails if any of them failed, while a job skipped on purpose counts as fine.
+- Adding a job never means editing the ruleset.
+- A docs-only pull request can still merge. If the ruleset listed the skipped jobs instead, GitHub would wait for them forever.
+
+### 3. One environment: the live demo
+
+```mermaid
+flowchart LR
+    PR["Pull request:<br/>checks in containers"] --> M["Merge to main"]
+    M --> T["Build main and<br/>run every test again"]
+    T -- pass --> D["Deploy what changed"]
+    D --> A["Alive check"]
+    T -- fail --> R["Nothing deployed;<br/>main shows red"]
+```
+
+- **There's no staging.** Each pull request's CI run is its own throwaway copy of the whole system, so a shared staging would add little.
+- **After a merge, `main` is built and tested again, and only that build is deployed.** A pull request is tested against `main` as it was when the run started. Another merge in between can break the combination, so the run after the merge is what gates the deploy.
+- **Build once, deploy that build.** The deploy ships exactly what the tests ran against, never a rebuild.
+
+### 4. Deploy only what changed
+
+| What changed | What happens |
+|---|---|
+| `order-plane/` | The order plane is deployed |
+| `ops-portal/` | The portal (the BFF with the built React page in `wwwroot`) is deployed |
+| `simulators/MockPos/` | The mock POS is deployed |
+| Anything in `shared/` | All three apps are deployed |
+| `infra/` | Bicep runs, then all three apps are deployed |
+| Only docs | Nothing |
+
+- **The order is fixed: Bicep, then the mock POS, then the order plane, then the portal.** Infrastructure comes before apps, and each server comes before the app that calls it, so a caller never sends a new request shape to a server still running the old one.
+- **The `shared/` and `infra/` rows are blunt on purpose.** Deploying all three is always correct, and a precise map of which shared project goes to which app would drift.
+- **A manual "deploy everything" button** runs the full sequence, for the first deploy and for repairs.
+- The Grab simulator is never deployed.
+
+### 5. Bicep runs only when `infra/` changes, and is previewed on the pull request
+
+- A pull request that changes `infra/` shows Bicep's **what-if** result, the list of what would change in Azure, without changing anything. Because there's no staging, this is the one look before a change goes live.
+- The preview runs as a read-only identity, using `--validation-level ProviderNoRbac` ([Microsoft Learn](https://learn.microsoft.com/azure/azure-resource-manager/bicep/deploy-what-if#what-if-commands)).
+- So CI touches Azure in only two ways: this read-only preview, and the deploy after a merge.
+
+### 6. Signing in to Azure: two robot identities, no secrets
+
+There are no publish profiles and no stored passwords. GitHub proves on each run that it's this repository, Azure trusts that proof (OIDC), and Azure gives the run a short-lived pass.
+
+| Identity | Trusted for | Can do |
+|---|---|---|
+| **Deployer** | Runs on `main` only | Change this project's resource group, including granting the apps' managed identities their roles. Nothing outside the resource group. |
+| **Previewer** | Pull requests | Read only |
+
+Pull requests from forks get no sign-in.
+
+**Both are created once by `infra/bootstrap.ps1`**, run from the owner's laptop with `az login`. Bicep can't create the identity that runs it. The script also creates:
+- the resource group;
+- the Entra setup from [ADR-0010](0010-security-boundaries.md#action-items).
+
+It's rerun after a rebuild, a new subscription or a renamed repository.
+
+### 7. After a deploy: the alive check; when something breaks: revert
+
+- **Each deployed app answers `/alive`** if it started. It doesn't touch the database, so it costs no wakes. The workflow calls it after each deploy, and if an app doesn't answer, the run goes red and GitHub e-mails the owner.
+- **This is called the "alive check"**, because "health check" already names the circuit breaker's call to the POS ([ADR-0003 §9](../order-plane/0003-order-plane.md#9-automatic-recovery)). The deeper `/health/ready` wakes the database, and stays a manual step before a demo ([ADR-0022 §4](../order-plane/0022-order-plane-security.md#4-ops-app-and-owners-laptop--admin-endpoints-and-healthready)).
+- **A bad deploy is undone with `git revert` in a pull request.** It's tested and deployed like any change, and it never rewrites history.
+- How a database change is undone belongs to schema deployment ([Q8](../../open-questions.md)).
+
+## Options considered
+
+### Option A: Containers per pull request, live only, deploy what changed (chosen)
+
+| Dimension | Assessment |
+|---|---|
+| Complexity | Medium: a few workflow jobs, one bootstrap script |
+| Cost | $0 |
+| Scalability | Fine for one developer. A second developer would add a merge queue or "require branches up to date". |
+| Team familiarity | Medium: the owner is moving from right-click publish |
+
+**Pros:**
+- Every change is reviewed, tested twice and recorded, and nobody holds a publish profile.
+- A portal change never restarts ingestion.
+
+**Cons:**
+- A problem the containers can't show, such as identity or an Azure setting, reaches the live demo first.
+
+### Option B: Staging, then live after approval
+
+| Dimension | Assessment |
+|---|---|
+| Complexity | High: a second copy of every resource and identity |
+| Cost | About $0 on free tiers, but double the setup |
+| Scalability | Good |
+| Team familiarity | High |
+
+**Pros:**
+- Azure-only problems are caught before reviewers see them.
+
+**Cons:**
+- A manual approval on every change, which is the hand-checked staging that [B3](../../product/discovery.md#b3) complains about.
+
+### Option C: Deploy everything on every merge
+
+| Dimension | Assessment |
+|---|---|
+| Complexity | Low: no map |
+| Cost | $0 |
+| Scalability | Every merge restarts every app |
+| Team familiarity | High |
+
+**Pros:**
+- Nothing to keep in sync.
+
+**Cons:**
+- A portal change restarts the order plane, which breaks the isolation driver.
+
+### Other alternatives
+
+| Option | Why not |
+|---|---|
+| Publish profiles stored as GitHub secrets | A password per app, which can leak. They deploy code to one app only, and can't run Bicep. Microsoft recommends switching off the basic authentication they rely on. |
+| Azure pulling from GitHub (the portal's Deployment Center) | The setup lives in Azure, where no pull request reviews it |
+| Setting Azure up by hand in the portal | No record, and a rebuild misses settings such as the free databases' "pause when the allowance runs out" |
+| Running Bicep before every deploy | Every merge, even a portal fix, would touch infrastructure |
+| No preview on infrastructure pull requests | With no staging, the first look at an infrastructure change would be on the live demo |
+| Listing every check in the ruleset | Jobs skipped for docs-only pull requests would never report, so those pull requests could never merge |
+| A redeploy-an-older-build button | It skips the tests, and doesn't undo Bicep or database changes |
+| Deployment slots | Need paid App Service and Functions tiers |
+| "Require branches to be up to date before merging" | Each pull request re-tests whenever `main` moves. The run after the merge gives the same safety with less waiting. |
+| A post-deploy check that reaches the database | It would spend a database wake on every deploy |
+
+## Trade-off analysis
+
+Option B buys an early look at Azure-only problems with a second environment and a manual gate, which is the slow process this project exists to replace. Option C is simpler, but it breaks the isolation driver. Option A accepts that a rare Azure-only problem reaches the live demo first, and answers it with three things: the what-if preview, the alive check, and a tested revert path. For a demo, a short outage is an acceptable price for one deploy path that's always tested.
+
+## Consequences
+
+- **Easier:**
+  - What went live, when, and why is in the Git history.
+  - Nobody can deploy from a laptop by accident, because no laptop holds a deploy credential.
+- **Harder:**
+  - A bad change can break the live demo for about one CI run, until its revert deploys.
+  - A `shared/` or `infra/` change restarts all three apps.
+  - Identity and alerting are only verified live ([ADR-0009](0009-local-development.md)).
+- **Revisit when:**
+  - a second developer joins;
+  - downtime starts to cost money (deployment slots);
+  - the scenario tests prove too slow on GitHub's runners ([V5](../../open-questions.md)).
+
+## Action items
+
+1. [ ] Write `infra/bootstrap.ps1`: the resource group, the two identities with their OIDC trust and roles, and ADR-0010's Entra setup.
+2. [ ] Write the pull-request workflow: `what-changed`, the checks in §1, and `all-checks-passed`.
+3. [ ] Write the deploy workflow: build and test `main`, the map and order in §4, the alive checks, and the manual "deploy everything" button.
+4. [ ] Require `all-checks-passed` in the ruleset **only after** the workflow that produces it is on `main`. Until then, every pull request would wait for a check that never runs.
+5. [ ] Switch on CodeQL's default setup.
+6. [ ] Expose `/alive` in production from `shared/ServiceDefaults`. Aspire's template maps it in development only.
+7. [ ] Measure the scenario tests on GitHub's runners ([V5](../../open-questions.md)).

@@ -1,0 +1,107 @@
+# ADR-0021: Order plane: local tooling and testing
+
+- **Status:** Accepted, except the [parked test ideas](#parked-ideas-decided-before-m1), which are decided before M1.
+- **Date:** 2026-12-02. Revised 2026-12-03: became the order plane's testing ADR, taking in the testing parts of [ADR-0009](../general/0009-local-development.md) and the Grab simulator.
+- **Deciders:** Project owner
+
+## Context
+
+[ADR-0009](../general/0009-local-development.md) gives every developer and every test run a throwaway copy of the whole system. This ADR decides how the order plane is tested on top of that, and what stands in for its two outside parties, Grab and the POS.
+
+Some behaviour only shows up with a real broker: locks, retries, dead-lettering after N deliveries, and re-runs. The acceptance scenarios S1 to S10 are defined in [PRD §8](../../product/prd.md#8-acceptance-scenarios), and the order plane's scenario tests are listed in [ADR-0003's action items](0003-order-plane.md#action-items).
+
+## Decision
+
+### Test levels
+
+1. **Unit tests** cover pure logic (mapping, failure classification, status changes) with no queue.
+2. **Integration tests use Testcontainers** to start the Service Bus emulator and SQL Server in Docker for each run, both locally and in CI.
+3. **Scenario tests** run the acceptance scenarios against the whole system started by Aspire, with the Grab simulator sending the orders.
+
+The commands, and the emulators' limits, are in [developer-experience.md](../../engineering/developer-experience.md#test-layers).
+
+### Stand-ins for Grab and the POS
+
+- **The Grab simulator is a small console tool in `simulators/`** ([ADR-0024](../general/0024-monorepo-layout.md)), with no UI. It's never deployed.
+  - It gets a token the way Grab does ([ADR-0022 §5](0022-order-plane-security.md#5-the-simulators-secret)), builds Grab-shaped orders, and sends them to the webhook: a burst, a resend, an edit followed by an older edit, or an invalid order.
+  - Orders use the seeded demo stores' IDs and menu items, so they don't all end up `REQUIRE_SETUP` or `REJECTED`. Only the customers, quantities and times vary.
+  - The tests use the same order builder, `simulators/GrabOrders`, so Grab's payload shape exists in one place.
+  - It runs when asked, and `aspire run` doesn't start it. The demo script, `demo.ps1`, tells the story and calls the simulator to send orders ([demo](../../engineering/demo.md#the-outage-script)).
+  - A `.http` file next to it sends a single request by hand.
+- **The mock POS is an ASP.NET Core minimal API with its own database** ([architecture §4.2](../../architecture/architecture.md#42-components)). Its failure-mode switches let the tests and the demo cause each failure on purpose ([PRD DEMO-2](../../product/prd.md#76-demo-data-and-failure-modes)).
+
+### Parked ideas, decided before M1
+
+These were parked during the [data model](../../architecture/data-model.md) review so they aren't lost. Each one will be accepted, changed or dropped before M1.
+
+| Idea | What it guards | Raised at |
+|---|---|---|
+| **Matching columns have one type and one collation in every table.** A query on `sys.columns` fails the build if, for example, `OrderId` or `PosStoreId` differs between tables. | Joins never need a hidden conversion (`CONVERT_IMPLICIT`), which can stop an index being used | [Keys and relationships](../../architecture/data-model.md#keys-and-relationships) |
+| **Every value of a C# enum is accepted by its `CHECK`**, for `Orders.Status` and `OutboxMessages.ProcessingType` | The enum and the database's list can't drift apart | [`Orders`](../../architecture/data-model.md#dboorders), [`OutboxMessages`](../../architecture/data-model.md#dbooutboxmessages) |
+| **Each update of a setup row moves `UpdatedAt`** | No `UPDATE` forgets the column, since there's no trigger | [Times and row timestamps](../../architecture/data-model.md#times-and-row-timestamps) |
+| **`Orders.PosOrderId` is set once and never changed** | An edit updates the same POS order; a `CHECK` can't compare with the previous value | [`Orders`](../../architecture/data-model.md#dboorders) |
+| **One test per allowed status move, and tests that other moves are refused** | The state machine in [ADR-0003 §8](0003-order-plane.md#8-order-statuses) | [`Orders`](../../architecture/data-model.md#dboorders) |
+| **Duplicate handling treats both error 2627 and error 2601 as "already stored"** | A `UNIQUE` constraint raises 2627, and a unique index raises 2601 | [`PlatformStores`](../../architecture/data-model.md#dboplatformstores) |
+| **The webhook stores the body untouched**: `HASHBYTES('SHA2_256', RawPayload)` equals the hash of the bytes sent, for a payload with Chinese characters | No parsing or re-serializing before the save, and no `varchar` parameter turning characters into `?` ([DBA notes](../../architecture/data-model.md#dba-notes)) | [`OrderVersions`](../../architecture/data-model.md#dboorderversions) |
+| **The check constraints refuse impossible states**: a reason, next try, synced version or POS order ID that contradicts the status; a result whose columns don't fit its `PosCall`; an open breaker with no health-check time | The rules tying columns to a status or state | [`Orders`](../../architecture/data-model.md#dboorders), [`ProcessingResults`](../../architecture/data-model.md#dboprocessingresults), [`PosStoreBreakers`](../../architecture/data-model.md#dboposstorebreakers) |
+
+## Options considered
+
+### Option A: A real broker in a container for each run (chosen)
+
+| Dimension | Assessment |
+|---|---|
+| Complexity | Medium: Docker and Testcontainers |
+| Cost | $0 |
+| Scalability | Each run is isolated, so parallel runs can't collide |
+| Team familiarity | Medium |
+
+**Pros:**
+- Real broker behaviour: locks, delivery counts and dead-lettering.
+- The same tests run on the laptop and in CI.
+
+**Cons:**
+- Docker Desktop is required.
+- The emulator has no managed identity, metrics or alerts.
+
+### Option B: In-memory fakes instead of the emulator
+
+| Dimension | Assessment |
+|---|---|
+| Complexity | Low |
+| Cost | $0 |
+| Scalability | Fast |
+| Team familiarity | High |
+
+**Pros:**
+- Millisecond tests.
+
+**Cons:**
+- Can't prove broker behaviour: locks, delivery counts and dead-lettering.
+
+### Other alternatives
+
+| Option | Why not |
+|---|---|
+| Sending orders by hand (Postman or a `.http` file) | Fine for one order, but it can't send a burst, and automated tests can't click buttons. A `.http` file is still kept for one-off requests. |
+| A PowerShell script that builds the orders' JSON | The tests are C# and need the same orders, so Grab's payload shape would exist twice and drift apart |
+| A simulator with its own UI | A third app to build and keep working. The ops page and the Aspire dashboard already show what happened. |
+| Starting the simulator with `aspire run` | It sends orders only when asked, so it would have nothing to do while running |
+
+## Trade-off analysis
+
+Option A costs a Docker dependency and some start-up time per integration run. In return it gives the one thing fakes can't: proof that broker behaviour (locks, delivery counts, dead-lettering) works as the order plane assumes. Most logic is still plain code covered by fast unit tests. One C# simulator keeps Grab's order shape in one place for the tests, the demo and manual runs.
+
+## Consequences
+
+- **Easier:** the tests and the demo send the same orders, and the same tests run on the laptop and in CI.
+- **Harder:** identity and alerting can only be verified in Azure.
+- **Revisit when:** the CI pipeline is set up and the scenario tests' duration on GitHub-hosted runners is known ([V5](../../open-questions.md)).
+
+## Action items
+
+1. [ ] Create a Testcontainers fixture shared by the integration tests.
+2. [ ] Build the Grab simulator and `simulators/GrabOrders`, the order builder it shares with the tests.
+3. [ ] Measure the scenario tests' duration and reliability on GitHub-hosted runners ([V5](../../open-questions.md)).
+4. [ ] Decide how the mock POS's failure-mode switches are protected ([Q5](../../open-questions.md)).
+5. [ ] Accept, change or drop each parked idea before M1.

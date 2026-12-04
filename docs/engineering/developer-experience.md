@@ -1,0 +1,44 @@
+# Developer experience
+
+## Principle
+
+Every developer and every test run gets its own disposable copy of the queue and the database. Real Azure is only for the deployed environment. The reasoning is in [ADR-0009](../adr/general/0009-local-development.md).
+
+## Environments
+
+| Environment | Queue | Database | Who can reach it |
+|---|---|---|---|
+| Laptop | Service Bus emulator (Docker) | SQL Server (Docker) | Only that machine. Thrown away after use. |
+| CI (GitHub Actions) | Emulator, started by the tests | SQL Server, started by the tests | Only that CI run |
+| Live (Azure) | Service Bus | Azure SQL | Only the deployed apps, using managed identity (tiers: [tech stack](../architecture/architecture.md#3-tech-stack)) |
+
+There's no shared "dev" queue. Laptops hold no credentials for the live queue or database, so local traffic can't reach them. The owner reaches the live admin endpoints (re-run, health check) with an Entra token from `az login` ([ADR-0022 §4](../adr/order-plane/0022-order-plane-security.md#4-ops-app-and-owners-laptop--admin-endpoints-and-healthready)).
+
+## Test layers
+
+What each layer covers is decided per app: the order plane in [ADR-0021](../adr/order-plane/0021-order-plane-testing.md), and the ops portal before M3 ([Q10](../open-questions.md)).
+
+| Layer | What it checks | Needs a queue? | Tools |
+|---|---|---|---|
+| Unit | Payload mapping, failure classification, status transitions | No | xUnit |
+| Integration | Real broker behaviour: lock, retry, dead-letter after N deliveries, replay, a duplicate producing one order | Yes, a throwaway one | Testcontainers: Service Bus emulator + SQL Server |
+| Scenario (end to end) | S1–S10 against the running system ([acceptance scenarios](../product/prd.md#8-acceptance-scenarios)) | Yes | Aspire + Grab simulator |
+| Component | The ops page's React components | No | A JavaScript test runner, chosen before M3 ([Q10](../open-questions.md)) |
+
+Most logic is plain code with no I/O, so most tests need no containers and run in milliseconds.
+
+## Running locally
+
+Prerequisites: the .NET 10 SDK, Docker Desktop (WSL2 backend), Azure Functions Core Tools and the Aspire CLI.
+
+A single `aspire run` starts SQL Server, the Service Bus emulator with the `orders` queue, Azurite (Storage), the Function App, the mock POS and the ops app. It also opens the Aspire dashboard, which shows logs and traces. The Grab simulator isn't started with them: it sends orders when you run it ([ADR-0021](../adr/order-plane/0021-order-plane-testing.md#stand-ins-for-grab-and-the-pos)).
+
+Exact commands will be added once the solution exists.
+
+## Emulator limits
+
+For queues, locks and dead-lettering, the emulator behaves like Service Bus. It has no managed identity (it uses a fixed local connection string), no metrics or alerts, and a maximum message time-to-live of 1 hour. Alerting and identity are checked in the live environment only.
+
+## Continuous integration
+
+On every pull request, CI runs the build and every test in containers on GitHub's Linux runners. A docs-only pull request runs only the link check. On merge to `main`, CI builds and tests `main` again, then deploys only the apps that changed. `main` is protected, so every change arrives through a pull request, and the one required check is `all-checks-passed`. The decisions behind this are in [ADR-0025](../adr/general/0025-ci-cd-and-deployment.md).
