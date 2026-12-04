@@ -31,6 +31,8 @@ Most logic is plain code with no I/O, so most tests need no containers and run i
 
 Prerequisites: the .NET 10 SDK, Docker Desktop (WSL2 backend), Azure Functions Core Tools and the Aspire CLI.
 
+Working with Claude Code: the repository switches on the microsoft-docs plugin in `.claude/settings.json` ([CLAUDE.md rule 7](../../CLAUDE.md#rules)), but each clone still has to install it once: `claude plugin install microsoft-docs@claude-plugins-official --scope project`. If Claude Code doesn't know that marketplace yet, run `claude plugin marketplace add anthropics/claude-plugins-official` first.
+
 A single `aspire run` starts SQL Server, the Service Bus emulator with the `orders` queue, Azurite (Storage), the Function App, the mock POS and the ops app. It also opens the Aspire dashboard, which shows logs and traces. The Grab simulator isn't started with them: it sends orders when you run it ([ADR-0021](../adr/order-plane/0021-order-plane-testing.md#stand-ins-for-grab-and-the-pos)).
 
 Exact commands will be added once the solution exists.

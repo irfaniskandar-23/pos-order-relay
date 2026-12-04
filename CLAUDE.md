@@ -27,6 +27,16 @@ The design is decided before the code. Read the relevant documents before design
    - Share knowledge (records, lists), never a product's behaviour.
 5. **Plain-word names.** Names in code, data and the UI should make sense to support staff in Malaysia, for example "health check", not "probe".
 6. **Demo scale.** Size risks and solutions for a demo running on free tiers ([ADR-0008](docs/adr/general/0008-zero-cost-hosting.md)), and prefer the option that needs nothing built.
+7. **Microsoft Learn is the source of truth for Microsoft technology.** Before writing, fixing or advising on anything Microsoft (.NET, C#, ASP.NET Core, Azure Functions, Azure services, Entra ID, Bicep, Visual Studio), check it with the microsoft-docs plugin, never from memory: SDKs, limits and best practices change. Link the Learn page in the ADR or PR when a decision or fix depends on it. For tools outside Microsoft Learn (GitHub Actions, xUnit, Testcontainers), use their official docs. The ADRs still decide *what* gets built. If Learn shows an ADR rests on something wrong, rule 1 applies.
+
+## Building
+
+1. **Small plans, small PRs.** A plan runs without stopping, so its size is how much code the human reads at once: one PR, read in one sitting.
+2. **Tests first.** Every task starts with a failing test.
+3. **The human merges.** Never merge a pull request yourself.
+4. **Every PR follows [the template](.github/pull_request_template.md).**
+5. **Record overrules.** When the human rejects a proposal, write down why, in the PR or the ADR.
+6. **Readable over clever.** Comments explain why. No pattern the problem doesn't need.
 
 ## Docs
 
@@ -36,4 +46,4 @@ The design is decided before the code. Read the relevant documents before design
 
 ## Git
 
-`main` is protected. Every change arrives through a pull request and is merged with a merge commit (no squash, no rebase). Commit messages follow Conventional Commits.
+`main` is protected. Every change arrives through a pull request and is merged with a merge commit (no squash, no rebase). Commit messages follow Conventional Commits. Never push code that doesn't build.

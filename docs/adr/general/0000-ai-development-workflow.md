@@ -110,7 +110,7 @@ Twelve frameworks were surveyed on 2026-10-30. Star counts are as of that date.
 
 ## Action items
 
-1. [ ] Add the repository's `CLAUDE.md` with the working rules from [ai-development-lifecycle.md](../../process/ai-development-lifecycle.md).
+1. [x] Add the repository's `CLAUDE.md` with the working rules ([ai-development-lifecycle.md](../../process/ai-development-lifecycle.md#working-rules)).
 2. [ ] Create `docs/process/lessons-learned.md` at the first construction lesson.
 
 Sources: [Uvik SDD benchmark](https://uvik.net/spec-driven-development-benchmark/), [Böckeler on martinfowler.com](https://www.martinfowler.com/articles/exploring-gen-ai/sdd-3-tools.html), [AWS AI-DLC](https://aws.amazon.com/blogs/devops/ai-driven-development-life-cycle/), [Superpowers](https://github.com/obra/superpowers).
