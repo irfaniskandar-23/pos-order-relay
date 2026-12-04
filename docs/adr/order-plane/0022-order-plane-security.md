@@ -1,0 +1,261 @@
+# ADR-0022: Order plane security: Grab's token, the store check, the POS key and admin access
+
+- **Status:** Accepted
+- **Date:** 2026-12-03. Split from [ADR-0010](../general/0010-security-boundaries.md), where these decisions were made between 2026-10-30 and 2026-11-30. Revised 2026-12-04, when the admin endpoints' checks moved here from ADR-0010.
+- **Deciders:** Project owner
+
+## Context
+
+The order plane has three doors (the token endpoint, the webhook and the admin endpoints), and it calls one outside system, the POS. The rules every door follows and how our code reaches Azure are shared with the ops portal, and live in [ADR-0010](../general/0010-security-boundaries.md).
+
+**Constraints**
+
+- **Nothing on the order path may wait for SQL to prove who someone is** ([ADR-0010, rule 4](../general/0010-security-boundaries.md#the-rules)). Free SQL sleeps, and resuming takes about a minute ([ADR-0008](../general/0008-zero-cost-hosting.md)).
+- **Key Vault charges per operation**, and some of its features bill in whole dollars ([ADR-0008](../general/0008-zero-cost-hosting.md#keeping-key-vault-at-cents)).
+- **Grab's contract** ([GrabFood API v1.1.3](https://developer.grab.com/docs/grabfood/api/v1-1-3)):
+  - Grab gets its token from an endpoint **the partner hosts**, at a partner-defined path ending in `/oauth/token`.
+  - The request body is **JSON**: `client_id` and `client_secret` (each at most 32 characters), `grant_type` `client_credentials`, and an optional `scope` (`food.partner_api`).
+  - Grab expects `access_token`, `token_type` `Bearer` and `expires_in` back. It asks for a new token when it has none, when its token is expiring, or after a 401.
+  - Credentials are configured once per Grab project, not per store. Each order names its store (`merchantID`).
+  - The parts of the spec that were read show no webhook signature.
+
+## Decision
+
+### Flow C: the Grab simulator sends an order
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant S as Grab simulator<br/>(owner's laptop, plays Grab)
+    participant KV as Azure Key Vault
+    participant TE as Token endpoint
+    participant WH as Webhook
+
+    Note over TE: At startup the Function App loaded the OAuthClients entries from Key Vault<br/>with its managed identity. It reloads them every 30 minutes.
+    S->>KV: Read Simulator--ClientId and Simulator--ClientSecret (owner's az login)
+    KV-->>S: The client ID and the raw secret
+    S->>TE: POST /oauth/token (JSON): client_id, client_secret, grant_type, scope
+    TE->>TE: Known client_id? SHA-256 of the secret equals the stored hash?<br/>(in memory, constant time) Else 401 invalid_client. Scope allowed? Else 400 invalid_scope
+    TE->>KV: Sign the token (RS256, the private key never leaves Key Vault)
+    KV-->>TE: The signature
+    TE-->>S: access_token, token_type Bearer, expires_in 3600
+    S->>WH: POST /webhooks/grab/orders, Authorization: Bearer token
+    WH->>WH: Signature (cached public key), exp, iss, aud, else 401<br/>platform is grab and scope is food.partner_api, else 403
+    WH->>WH: Read the envelope and save the order (ADR-0003 §2).<br/>No store lookup here: the processor does it.
+    WH-->>S: 200 OK
+    Note over S,KV: With a real Grab, steps 1 and 2 don't happen. Grab sends the secret it was given.
+```
+
+### 1. Grab → order plane: OAuth client credentials, in Grab's dialect
+
+**Credentials**
+
+- **One client ID and secret per Grab environment** (staging, production), shared by every store. Which store an order belongs to is decided later, from the order itself (§2), not by the credentials.
+- In Phase 1, the only client is **the simulator's** (§5). A real Grab connection would get its own client entry, with no code change.
+- **The secret is 32 random characters**, Grab's maximum. A script generates it and shows it once, and **only its SHA-256 hash is stored**. A fast hash is enough because the secret is random. Slow hashes such as bcrypt exist for human passwords, which can be guessed.
+- **There is no credentials table in SQL.** Each client is a set of Key Vault secrets:
+
+  ```
+  OAuthClients--{clientId}--Platform            grab
+  OAuthClients--{clientId}--SecretHash          SHA-256 of the current secret, in hex
+  OAuthClients--{clientId}--PreviousSecretHash  only during a rotation
+  OAuthClients--{clientId}--AllowedScopes       food.partner_api
+  ```
+
+- The Function App loads only the `OAuthClients--` prefix into its configuration at startup, using the Key Vault configuration provider and its managed identity, and reloads it every 30 minutes. An unknown client ID is rejected from memory, so made-up IDs never cause Key Vault calls.
+
+**The token endpoint**
+
+- It accepts Grab's JSON body. Standard OAuth servers expect a form body, so we write the endpoint ourselves.
+- It checks, in order:
+  1. `grant_type` is `client_credentials`; otherwise `400 unsupported_grant_type`.
+  2. `client_id` is a known client; otherwise `401 invalid_client`.
+  3. The SHA-256 hash of `client_secret` equals the stored hash, or the previous one during a rotation. The comparison runs in constant time (`CryptographicOperations.FixedTimeEquals`). Otherwise `401 invalid_client`. A wrong ID and a wrong secret get the same error, so a caller can't tell which half was wrong.
+  4. The requested scope is allowed; otherwise `400 invalid_scope`. Grab marks `scope` optional, so a missing scope is granted `food.partner_api`.
+- It replies `{ "access_token": "…", "token_type": "Bearer", "expires_in": 3600 }`.
+
+**The token** is a JWT in the [RFC 9068](https://www.rfc-editor.org/rfc/rfc9068) layout, with header `typ` `at+jwt`:
+
+| Claim | Value |
+|---|---|
+| `iss` | The order plane's base URL |
+| `aud` | The webhook API's identifier |
+| `sub`, `client_id` | The client ID |
+| `platform` | `grab` (our own claim, the platform code from [ADR-0007](0007-platform-adapters.md)) |
+| `scope` | `food.partner_api` |
+| `iat`, `exp` | When it was issued; it expires 1 hour later |
+| `jti` | A unique ID, for logs |
+
+- **It carries no secrets, no store and no personal data.** The payload is encoded, not encrypted, so anyone holding a token can read it.
+- **It's signed with RS256 by a non-exportable RSA 2048 key created inside Key Vault.** The endpoint sends the hash of the header and payload to Key Vault, and gets the signature back. The private key never leaves Key Vault, so a leak from our app can't forge tokens. The header's `kid` names the key version.
+- **It lasts 1 hour** (configuration), with 1 minute of clock leeway. Self-contained tokens can't be revoked one at a time, so a short life limits what a stolen token can do. Changing the signing key revokes every token at once.
+- **There are no refresh tokens.** The client still has its secret, so it simply asks again.
+
+**What the webhook checks**, using `JsonWebTokenHandler` with the algorithm pinned to RS256, so the token's header can't choose it:
+
+| Check | If it fails |
+|---|---|
+| Signature, with the cached public key for the token's `kid` | 401 |
+| `exp`, `iss`, `aud` | 401 |
+| `platform` matches the route (`grab`), and `scope` includes `food.partner_api` | 403 `insufficient_scope` |
+
+**App Service Authentication is not switched on for the order plane**, because it could intercept Grab's webhook calls. The webhook checks the token in its own code, as above.
+
+**Rotation** is done by script, never by Key Vault's automated rotation ([ADR-0008](../general/0008-zero-cost-hosting.md#keeping-key-vault-at-cents)):
+- **The secret:** write the new hash and move the old one to `PreviousSecretHash`. Wait one configuration reload (30 minutes), give the new secret to the client, then delete the old hash.
+- **The signing key:** create a new key version. The webhook trusts both public keys until the last token signed with the old one has expired.
+
+### 2. Which store is this for? Authorization in the processor
+
+The token proves "this is Grab", not which store an order is for. **The store comes from the order**: Grab's `merchantID` is the platform's store ID.
+- The webhook stores it as text, without looking it up, so an order for a store that isn't set up yet is still saved ([ADR-0003 §2](0003-order-plane.md#2-ingest-save-then-send)).
+- The **processor** looks up `PlatformStores` by platform and store ID. That gives the POS store and the POS customer.
+- If there's no row, the order waits as `REQUIRE_SETUP` ([ADR-0003 §6](0003-order-plane.md#6-processing-an-order)).
+
+### 3. Processor → POS: the POS's contract
+
+- **The POS identifies its customers by API key.** One key per POS customer covers all of that customer's stores.
+- **The key is stored raw in Key Vault, as `PosKeys--{PosCustomerId}`, because we have to send it.** It's cached after the first read.
+- A missing key, or a 401 or 403 from the POS, parks the order as `REQUIRE_SETUP` ([ADR-0003 §7](0003-order-plane.md#7-classifying-results-did-the-pos-answer)).
+
+### 4. Ops app and owner's laptop → admin endpoints and `/health/ready`
+
+The admin endpoints (re-run, dead-letter re-queue, store setup) and `/health/ready` have two callers: the ops app and the owner's laptop. Both send a Microsoft Entra ID access token, and the order plane checks both the same way.
+
+**Flow B: the admin re-runs an order from the portal.**
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor A as Owner (signed in as admin)
+    participant EA as App Service Authentication
+    participant OA as Ops app code (BFF)
+    participant ME as Microsoft Entra ID
+    participant OP as Order plane admin endpoint
+    participant DB as Ops database
+
+    A->>EA: Confirm re-run: POST /api/orders/rerun (cookie attached)
+    EA->>EA: Session valid? Origin is our portal? (CSRF layer 1)
+    EA->>OA: Forward with identity headers
+    OA->>OA: Sec-Fetch-Site is same-origin? (CSRF layer 3)<br/>Role is admin? (Access:AdminUserIds)
+    OA->>ME: Token for the admin API (managed identity, no secret)
+    ME-->>OA: Access token: iss our directory, aud admin API, roles Orders.Admin
+    OA->>OP: POST /admin/orders/rerun, Authorization: Bearer token
+    OP->>OP: Signature, exp, iss is our directory, aud is the admin API (else 401)<br/>roles includes Orders.Admin (else 403)
+    OP->>OP: Re-run each order through the outbox (ADR-0003)
+    OP-->>OA: Per order: queued with re-run number, or skipped with why
+    OA->>DB: One audit entry per order
+    OA-->>A: "4 queued, 1 skipped"
+    Note over OP: The owner's laptop uses the same door: az login gets an Entra token with Orders.Admin.
+```
+
+The portal's steps (sign-in, CSRF and roles) are decided in [ADR-0023](../ops-portal/0023-ops-portal-security.md).
+
+**The ops app proves who it is with its managed identity.**
+1. It asks Azure for an Entra token for the order plane's admin API. Azure recognises the app by where it runs, so no secret is involved.
+2. It sends that token as a Bearer token.
+
+**The owner's laptop uses `az login`.**
+- The owner gets an Entra token for the admin API and calls the endpoint. There are no function keys and nothing to rotate.
+- This covers admin commands before the portal exists, and the warm-up call before a demo.
+- It needs one-time Entra setup: the admin API exposes a scope that the Azure CLI may request.
+
+**What the admin endpoints check**, in our own code, with the public keys Entra ID publishes:
+
+| Check | If it fails |
+|---|---|
+| Signature, `exp`, `aud` (the admin API), and `iss` (**our** directory). Microsoft signs tokens for every directory with the same keys, so "signed by Microsoft" alone isn't enough. | 401 |
+| `roles` includes `Orders.Admin` | 403 |
+
+`Orders.Admin` is an app role on the admin API's Entra registration, assigned only to the ops app's managed identity and to the owner's user. By default, Entra issues a token for an API to any app in the directory, and the role is what narrows the door to these two callers.
+
+**The order plane stays free of people.** Its admin API and the relay database hold no user details.
+- Who clicked in the portal lives only in the ops audit log, which is written even when the call to the order plane fails ([PRD RUN-3](../../product/prd.md#73-re-run), [ADR-0014 §6](../ops-portal/0014-ops-portal.md#6-audit-log-in-its-own-free-database)).
+- A re-run from the laptop has no ops audit entry. The order plane logs the caller's object ID to Application Insights, and never writes it to the relay database.
+
+### 5. The simulator's secret
+
+The simulator plays Grab, so it has to **send** the raw secret. The rule from §1 still holds: keep a hash of anything you only check, and the raw value of anything you must send. For the simulator, we're on both sides of the conversation:
+
+```
+Simulator--ClientId       the simulator's client ID
+Simulator--ClientSecret   the raw secret
+```
+
+- The simulator reads both with the owner's `az login`, so no secret files are kept on the laptop.
+- The Function App never loads them, because its prefix filter loads only `OAuthClients--`. Its identity *could* read them, since they're in the same vault. We accept that: code running inside the Function App can already write orders straight to SQL.
+- A real Grab client would have no `Simulator--` copy, because Grab sends its own secret.
+
+### 6. Recorded, not built
+
+- **An allow-list of Grab's published outbound IP addresses**, for a real Grab connection. It would block the simulator, which runs from a laptop. Check Flex Consumption's support for access restrictions before adding it.
+
+## Options considered
+
+### Option A: Our own token endpoint in Grab's dialect, with keys in Key Vault (chosen)
+
+| Dimension | Assessment |
+|---|---|
+| Complexity | Medium: a token endpoint and JWT checks of our own, each in one place |
+| Cost | Cents: Key Vault operations only |
+| Scalability | A real Grab connection or another platform adds one client entry, with no code change |
+| Team familiarity | Medium: JWT validation is new to the developer, and Flows B and C document it |
+
+**Pros:**
+- Grab gets exactly the contract it expects.
+- Nothing on the order path waits for SQL.
+- The private signing key never leaves Key Vault.
+
+**Cons:**
+- JWT validation is our own code and needs careful tests.
+
+### Other alternatives
+
+The whole-system options, Entra ID for every hop and static keys everywhere, are compared in [ADR-0010](../general/0010-security-boundaries.md#options-considered).
+
+| Option | Why not |
+|---|---|
+| Trusting a store ID in the payload as authentication | Anyone who knows an ID could post orders |
+| Duende IdentityServer as Grab's token issuer | The same JSON-body problem as Entra, plus a server and a database for a single caller |
+| A credentials table in SQL | There's one client, and the token endpoint would wait for a sleeping database |
+| The client ID in SQL and the secret in Key Vault | Two lookups, and it still needs SQL |
+| One set of credentials per brand | Grab configures credentials per project and would hold every set, so they'd prove nothing more. The store comes from the order. |
+| Storing the raw client secret | A leak would let anyone act as the client. We only check the secret, so a hash is enough. |
+| Looking up `OAuthClients--{id}` in Key Vault on each request | Callers choose the ID, so made-up IDs would cause paid, throttled Key Vault calls |
+| HS256 with a shared key | The key would sit in app memory, and a leak would let anyone forge tokens |
+| An RSA private key stored in the app | The complexity of a key pair, with the leak risk of a shared key |
+| A token lifetime of 24 hours or 7 days | A stolen token works for longer, and a signing-key rotation has to overlap for longer |
+| Accepting the scope and ignoring it | Checking it costs two lines and keeps Grab's token off any other door |
+| Looking up the store in the webhook | Brings a lookup, and a way to fail, into the part of the flow where an order can still be lost |
+| Finding the store by Grab's `partnerMerchantID` | It's our own store ID, which Grab repeats on each order once a store is activated through Grab's integration flow. It's optional in the payload, and Phase 1 doesn't simulate that flow. It stays in the raw payload, to revisit with the setup checklist ([PRD §10](../../product/prd.md#future-considerations-p2)). |
+| One POS key per store | The POS issues one key per customer. Per-store copies would multiply secrets with nothing gained. |
+| App Service Authentication on the order plane | It could intercept Grab's webhook calls |
+| Per-secret Key Vault permissions for the simulator's secret | Protects nothing extra, because code inside the Function App can already write orders |
+| Sending the user (`requestedBy`) to the order plane | Auditing belongs to the ops portal. Keeping the order plane free of people keeps its API and data model smaller. |
+| On-behalf-of tokens, so the order plane sees the user | Doesn't work for GitHub sign-ins, and would repeat the portal's role rules in the order plane |
+
+## Trade-off analysis
+
+Grab's JSON body, its 32-character client IDs and its optional scope rule out off-the-shelf issuers such as Entra ID or Duende IdentityServer, so the token endpoint is our own code. Rule 4 then decides where credentials live: nothing on the order path may wait for a sleeping database, which rules out every credential store in SQL and leaves Key Vault and configuration. The store comes from the order, not from the token, so an order for a store that isn't set up yet is still saved.
+
+## Consequences
+
+- **Easier:**
+  - The token endpoint and the webhook never touch SQL to check a caller, so the wake budget is spent only on orders.
+  - A real Grab connection is one more client entry, with no code change.
+  - One mechanism guards the admin endpoints, for the portal and the owner alike.
+- **Harder:**
+  - JWT validation is our own code and needs careful tests.
+  - The admin API's Entra setup (its app registration, the app role and the CLI scope) is manual one-time work, to be scripted.
+- **Revisit when:** a real Grab connection goes live (the IP allow-list, §6), or a second platform's authentication can't fit the token endpoint ([ADR-0007](0007-platform-adapters.md)).
+
+## Action items
+
+1. [ ] Script secret generation and rotation for OAuth clients and the signing key.
+2. [ ] Write the token endpoint and the JWT checks, with tests for each failure row above.
+3. [ ] Script the admin API's Entra setup: its app registration, the `Orders.Admin` role and the CLI scope. It's part of `infra/bootstrap.ps1` ([ADR-0025 §6](../general/0025-ci-cd-and-deployment.md#6-signing-in-to-azure-two-robot-identities-no-secrets)).
+
+## Sources
+
+- GrabFood API v1.1.3: https://developer.grab.com/docs/grabfood/api/v1-1-3
+- RFC 9068, JWT profile for OAuth 2.0 access tokens: https://www.rfc-editor.org/rfc/rfc9068
