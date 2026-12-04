@@ -1,7 +1,7 @@
 # ADR-0024: Monorepo layout: folders by product, shared contracts, and a reference check
 
 - **Status:** Accepted
-- **Date:** 2026-12-03
+- **Date:** 2026-12-03. Revised 2026-12-04: §4 gains rules for tests, `aspire/` and the other simulators.
 - **Deciders:** Project owner
 
 ## Context
@@ -80,11 +80,14 @@ Each app is one project, and its code is organized in folders. An app gets a sec
 
 ### 4. A reference check in CI
 
-The build fails if a project breaks these rules:
+The check fails if a project breaks these rules:
 - App code (`*/src/`, `simulators/MockPos`) references only `shared/`.
-- Tests may also reference `simulators/`.
+- Tests reference their own product's `src/`, `shared/` and `simulators/`.
+- The other simulators (`GrabSimulator`, `GrabOrders`) reference only `shared/` and `simulators/`.
 - `shared/` references no project outside `shared/`.
+- `aspire/` may reference any project, because the AppHost starts the apps and the scenario tests start the AppHost. Nothing outside `aspire/` references it.
 - `order-plane/` and `ops-portal/` never reference each other.
+- A project in a folder these rules don't cover fails the check, until a rule is added here.
 
 The repository's root `CLAUDE.md` states the same rules, so they guide placement before the check enforces it.
 
