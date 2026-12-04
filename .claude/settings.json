@@ -1,5 +1,14 @@
 {
   "enabledPlugins": {
     "microsoft-docs@claude-plugins-official": true
+  },
+  "permissions": {
+    "allow": [
+      "mcp__plugin_microsoft-docs_microsoft-learn__*",
+      "WebFetch(domain:aspire.dev)",
+      "WebFetch(domain:docs.github.com)",
+      "WebFetch(domain:xunit.net)",
+      "WebFetch(domain:dotnet.testcontainers.org)"
+    ]
   }
 }
