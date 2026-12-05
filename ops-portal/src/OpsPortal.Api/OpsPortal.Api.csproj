@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\shared\AdminApi\AdminApi.csproj" />
+    <ProjectReference Include="..\..\..\shared\SafeFields\SafeFields.csproj" />
+  </ItemGroup>
+</Project>

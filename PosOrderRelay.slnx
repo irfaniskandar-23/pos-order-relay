@@ -1,4 +1,7 @@
 <Solution>
+  <Folder Name="/ops-portal/">
+    <Project Path="ops-portal/src/OpsPortal.Api/OpsPortal.Api.csproj" />
+  </Folder>
   <Folder Name="/order-plane/">
     <Project Path="order-plane/src/OrderPlane.Functions/OrderPlane.Functions.csproj" />
   </Folder>
@@ -6,5 +9,10 @@
     <Project Path="shared/AdminApi/AdminApi.csproj" />
     <Project Path="shared/PosApi/PosApi.csproj" />
     <Project Path="shared/SafeFields/SafeFields.csproj" />
+  </Folder>
+  <Folder Name="/simulators/">
+    <Project Path="simulators/GrabOrders/GrabOrders.csproj" />
+    <Project Path="simulators/GrabSimulator/GrabSimulator.csproj" />
+    <Project Path="simulators/MockPos/MockPos.csproj" />
   </Folder>
 </Solution>
