@@ -40,6 +40,7 @@ The design is decided before the code. Read the relevant documents before design
 2. **The human merges.** Never merge a pull request yourself.
 3. **Every PR follows [the template](.github/pull_request_template.md).**
 4. **Readable over clever.** Comments explain why. No pattern the problem doesn't need.
+5. **Versions live in the root build files.** The .NET version and package versions are set only in the root build files ([ADR-0001](docs/adr/general/0001-platform-and-runtime.md#decision) decision 3). A `.csproj` never sets them.
 
 ## Docs
 

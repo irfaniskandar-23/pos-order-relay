@@ -4,7 +4,7 @@
 
 **Goal:** The root solution builds green with every app from ADR-0024 as an empty project, and a script fails when a project references one it isn't allowed to.
 
-**Architecture:** One solution, `PosOrderRelay.slnx`, at the root. Three root files hold what every project shares: `global.json` (the SDK), `Directory.Build.props` (the settings) and `Directory.Packages.props` (the package versions). A standard-library Python script, next to the link check, enforces the reference rules.
+**Architecture:** One solution, `PosOrderRelay.slnx`, at the root. Four root files hold what every project shares: `global.json` (the SDK), `Directory.Build.props` (the settings), `Directory.Build.targets` (the check that every project keeps the one .NET version) and `Directory.Packages.props` (the package versions). A standard-library Python script, next to the link check, enforces the reference rules.
 
 **Tech Stack:** .NET 10 SDK, Azure Functions isolated worker (`Azure.Functions.Sdk`), ASP.NET Core, Python 3.10+ (`unittest`).
 
@@ -16,7 +16,7 @@
 
 Every decision in the spec applies to every task. The ones a task most often touches:
 - `global.json`: `"version": "10.0.100"`, `"rollForward": "latestFeature"`. SDK versions live only here.
-- `Directory.Build.props` sets `net10.0`, nullable, implicit usings and `TreatWarningsAsErrors` for every project. A `.csproj` never repeats them.
+- `Directory.Build.props` sets the .NET version once (`DotNetVersion`, `net10.0`), nullable, implicit usings and `TreatWarningsAsErrors` for every project. A `.csproj` never repeats them, and `Directory.Build.targets` fails the build if one sets its own .NET version.
 - Package versions live only in `Directory.Packages.props`, at the latest stable release when the task runs. No `Version=` in any `.csproj`.
 - Folders, names and references exactly as [ADR-0024](../../../adr/general/0024-monorepo-layout.md) §1 and §4 say.
 - Template starter code only. No feature code and no folders inside an app: the code structure is [Q11](../../../open-questions.md).
@@ -195,13 +195,13 @@ git commit -m "build: add the reference check for ADR-0024's rules"
 ### Task 2: Build settings, the solution and the shared contracts
 
 **Files:**
-- Create: `global.json`, `Directory.Build.props`, `Directory.Packages.props`, `PosOrderRelay.slnx`
+- Create: `global.json`, `Directory.Build.props`, `Directory.Build.targets`, `Directory.Packages.props`, `PosOrderRelay.slnx`
 - Create: `shared/SafeFields/SafeFields.csproj`, `shared/AdminApi/AdminApi.csproj`, `shared/PosApi/PosApi.csproj`
 
 **Interfaces:**
 - Produces: `PosOrderRelay.slnx` with solution folders named after the top-level folders. Every later task adds its projects to it.
 
-- [ ] **Step 1: Write the three root files**
+- [ ] **Step 1: Write the four root files**
 
 `global.json`:
 ```json
@@ -217,11 +217,23 @@ git commit -m "build: add the reference check for ADR-0024's rules"
 ```xml
 <Project>
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <DotNetVersion>net10.0</DotNetVersion>
+    <TargetFramework>$(DotNetVersion)</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
+</Project>
+```
+
+`Directory.Build.targets` (`BeforeBuild` makes the check run before anything compiles):
+```xml
+<Project>
+  <!-- Read after each .csproj, so it sees the version the project really uses (ADR-0001). -->
+  <Target Name="CheckDotNetVersion" BeforeTargets="BeforeBuild">
+    <Error Condition="'$(TargetFramework)' != '$(DotNetVersion)' Or '$(TargetFrameworks)' != ''"
+           Text="$(MSBuildProjectName) sets its own .NET version. Every project uses $(DotNetVersion), set once in Directory.Build.props (ADR-0001). Remove TargetFramework or TargetFrameworks from the .csproj." />
+  </Target>
 </Project>
 ```
 
@@ -245,15 +257,20 @@ Expected: a version starting with `10.0.`, then `0 Warning(s)`, `0 Error(s)`
 Add `shared/AdminApi/WarningCheck.cs` containing `internal static class WarningCheck { internal static void Run() { int unused; } }`. Run `dotnet build PosOrderRelay.slnx`.
 Expected: FAIL with `error CS0168`. Then delete the file and build again: `0 Error(s)`.
 
-- [ ] **Step 5: Run the reference check**
+- [ ] **Step 5: Prove that a project can't set its own .NET version**
+
+In `shared/SafeFields/SafeFields.csproj`, add `<PropertyGroup><TargetFramework>net8.0</TargetFramework></PropertyGroup>`. Run `dotnet build PosOrderRelay.slnx`.
+Expected: FAIL with `SafeFields sets its own .NET version`. Then remove the line and build again: `0 Error(s)`.
+
+- [ ] **Step 6: Run the reference check**
 
 Run: `python .github/scripts/check_references.py .`
 Expected: `3 projects checked: every reference is allowed.`
 
-- [ ] **Step 6: Commit**
+- [ ] **Step 7: Commit**
 
 ```bash
-git add global.json Directory.Build.props Directory.Packages.props PosOrderRelay.slnx shared
+git add global.json Directory.Build.props Directory.Build.targets Directory.Packages.props PosOrderRelay.slnx shared
 git commit -m "build: add the root solution, shared build settings and the shared contracts"
 ```
 
