@@ -25,4 +25,10 @@
     <PackageVersion Include="Azure.Messaging.ServiceBus" Version="7.21.0" />
     <PackageVersion Include="xunit.v3" Version="4.0.4" />
   </ItemGroup>
+  <ItemGroup Label="Bicep">
+    <PackageVersion Include="Azure.Bicep.MSBuild" Version="0.49.2" />
+    <PackageVersion Include="Azure.Bicep.CommandLine.win-x64" Version="0.49.2" />
+    <PackageVersion Include="Azure.Bicep.CommandLine.linux-x64" Version="0.49.2" />
+    <PackageVersion Include="Azure.Bicep.CommandLine.osx-arm64" Version="0.49.2" />
+  </ItemGroup>
 </Project>

@@ -23,6 +23,7 @@ ZONES = [
     ("simulators", "simulators/", ["shared", "mock POS", "simulators"]),
     ("shared", "shared/", ["shared"]),
     ("aspire", "aspire/", EVERY_ZONE),
+    ("infra", "infra/", []),
 ]
 
 

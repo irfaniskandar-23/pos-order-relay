@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.Build.NoTargets">
+  <!-- Builds no code: it only compiles main.bicep, so a template error or a linter warning fails
+       `dotnet build` on the laptop and in CI, like a C# error (ADR-0025 §1, Microsoft's steps:
+       https://learn.microsoft.com/azure/azure-resource-manager/bicep/msbuild-bicep-file). -->
+  <PropertyGroup>
+    <!-- Bicep's linter warnings reach MSBuild as warnings, which TreatWarningsAsErrors doesn't cover:
+         it applies to the C# compiler only. This makes them fail the build too. -->
+    <MSBuildTreatWarningsAsErrors>true</MSBuildTreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Azure.Bicep.MSBuild" />
+    <!-- The Bicep compiler itself, one package per operating system. -->
+    <PackageReference Include="Azure.Bicep.CommandLine.win-x64" Condition="$([MSBuild]::IsOSPlatform('Windows'))" />
+    <PackageReference Include="Azure.Bicep.CommandLine.linux-x64" Condition="$([MSBuild]::IsOSPlatform('Linux'))" />
+    <PackageReference Include="Azure.Bicep.CommandLine.osx-arm64" Condition="$([MSBuild]::IsOSPlatform('OSX'))" />
+  </ItemGroup>
+  <ItemGroup>
+    <Bicep Include="main.bicep" />
+  </ItemGroup>
+</Project>

@@ -1,7 +1,7 @@
 # ADR-0008: Run live on Azure free tiers
 
 - **Status:** Accepted
-- **Date:** 2026-10-30. Revised 2026-11-30: the sweep triggers and the ops portal's hosting are folded in. Revised 2026-12-03: Key Vault's cost rules moved here from ADR-0010.
+- **Date:** 2026-10-30. Revised 2026-11-30: the sweep triggers and the ops portal's hosting are folded in. Revised 2026-12-03: Key Vault's cost rules moved here from ADR-0010. Revised 2026-12-05: the mock POS and the ops portal get their own F1 plan (former Q4).
 - **Deciders:** Project owner
 
 ## Context
@@ -15,7 +15,7 @@ The system has to stay **live in Azure all the time**, so it can be shown at any
 | Functions | **Flex Consumption**, with no always-ready instances. The free grant per subscription per month is 250,000 executions and 100,000 GB-s, roughly 250 full demo runs. | $0 |
 | Databases | **Azure SQL free tier** for each of the three databases: relay, mock POS and ops (audit log). Each gets 100,000 vCore-seconds and 32 GB a month, and a subscription can have up to 10. Each is set to *pause until next month* when its allowance runs out, so it can never bill. | $0 |
 | Queue | **Service Bus Basic**: no monthly fee, $0.05 per million operations. Service Bus has no free tier. | Cents |
-| Mock POS and ops portal | The **existing App Service F1** plan, which allows up to 10 apps. Functions can't run on F1. | $0 |
+| Mock POS and ops portal | **This project's own App Service F1 plan**, in its resource group. F1's CPU and memory limits are per plan, so sharing another project's plan would share its limits. A subscription can have 10 free plans per region ([limits](https://learn.microsoft.com/azure/azure-resource-manager/management/azure-subscription-service-limits#azure-app-service-limits)). Functions can't run on F1. | $0 |
 | Storage (required by Functions; also holds the `sweep-requests` queue), Key Vault | Pay per use | Cents ([Key Vault below](#keeping-key-vault-at-cents)) |
 | Alerts | **Metric alerts only**, which have a free allowance. Log-search alerts cost $0.50 to $3 each per month. | $0 |
 | Spending guard | An Azure budget alert at **$1** | $0 |
@@ -111,6 +111,7 @@ Option A costs design effort instead of money. The constraint it adds (no pollin
 ## Action items
 
 1. [ ] Set each database's auto-pause behaviour and *pause until next month* in Bicep.
-2. [ ] Create the free-amount-remaining metric alert for each database, and the $1 budget alert.
+2. [ ] Create the free-amount-remaining metric alert for each database, with the databases in M1.
+3. [x] Create the $1 budget alert, for this project's resource group only ([bootstrap.ps1](../../../infra/bootstrap.ps1)).
 
 Sources: [Functions pricing](https://azure.microsoft.com/en-us/pricing/details/functions/), [Flex Consumption billing](https://learn.microsoft.com/azure/azure-functions/flex-consumption-plan#billing), [Azure SQL free tier](https://learn.microsoft.com/azure/azure-sql/database/free-tier), [SQL auto-resume](https://learn.microsoft.com/azure/azure-sql/database/serverless-tier-auto-pause-resume), [Functions on dedicated plans](https://learn.microsoft.com/azure/azure-functions/dedicated-plan).

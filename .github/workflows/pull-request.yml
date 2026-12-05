@@ -24,6 +24,7 @@ jobs:
       pull-requests: read # to list the pull request's files
     outputs:
       code: ${{ steps.files.outputs.code }}
+      infra: ${{ steps.files.outputs.infra }}
     steps:
       - id: files
         env:
@@ -38,6 +39,12 @@ jobs:
             echo "code=true" >> "$GITHUB_OUTPUT"
           else
             echo "code=false" >> "$GITHUB_OUTPUT"
+          fi
+          # Infrastructure changed if any file is under infra/.
+          if echo "$files" | grep -q '^infra/'; then
+            echo "infra=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "infra=false" >> "$GITHUB_OUTPUT"
           fi
 
   link-check:
@@ -56,7 +63,8 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
-      # The same build as on a laptop: it also fails on .editorconfig rules, spacing included.
+      # The same build as on a laptop: it also fails on .editorconfig rules, spacing included,
+      # and compiles and lints the Bicep in infra/ (ADR-0025 §1).
       - run: dotnet build PosOrderRelay.slnx
       # Who may reference whom (ADR-0024 §4), then the check's own tests.
       - run: python3 .github/scripts/check_references.py .
@@ -96,11 +104,37 @@ jobs:
           echo "SSL_CERT_DIR=$HOME/.aspnet/dev-certs/trust:/usr/lib/ssl/certs" >> "$GITHUB_ENV"
       - run: dotnet test --project aspire/ScenarioTests
 
+  # What Bicep would change in Azure, for pull requests that change infra/ (ADR-0025 §5).
+  # There's no staging, so this is the one look at an infrastructure change before it goes live.
+  infra-preview:
+    needs: what-changed
+    if: needs.what-changed.outputs.infra == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write # to ask GitHub for the signed proof that this run is a pull request in this repository
+    steps:
+      - uses: actions/checkout@v7
+      # Signs in as the previewer, which Azure trusts only for this repository's pull requests,
+      # and which can only read (infra/bootstrap.ps1). The IDs are secrets so the public logs hide them.
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_PREVIEWER_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      # A reader can't check role assignments, so what-if skips that check (Microsoft Learn):
+      # https://learn.microsoft.com/azure/azure-resource-manager/bicep/deploy-what-if#what-if-commands
+      - run: >
+          az deployment group what-if
+          --resource-group pos-order-relay
+          --template-file infra/main.bicep
+          --validation-level ProviderNoRbac
+
   # The one check the ruleset requires (ADR-0025 §2), so adding a job never means editing the ruleset.
   # A job skipped by its `if:` counts as passed, so this job must never be skipped:
   # always(), not !cancelled(), which would skip it on a cancelled run and let the pull request merge.
   all-checks-passed:
-    needs: [what-changed, link-check, build, scenario-tests]
+    needs: [what-changed, link-check, build, scenario-tests, infra-preview]
     if: always()
     runs-on: ubuntu-24.04
     steps:

@@ -1,7 +1,7 @@
 # ADR-0025: CI/CD and deployment: test in containers, deploy only what changed, straight to live
 
 - **Status:** Accepted
-- **Date:** 2026-12-04
+- **Date:** 2026-12-04. Revised 2026-12-05: the build checks the Bicep, §5 corrects what the previewer needs, and §6 lists everything the bootstrap script sets up.
 - **Deciders:** Project owner
 
 ## Context
@@ -32,7 +32,7 @@ Problem [B3](../../product/discovery.md#b3) describes today's delivery:
 | Integration tests | Testcontainers ([ADR-0021](../order-plane/0021-order-plane-testing.md)) |
 | Scenario tests | S1–S10, started by Aspire ([PRD SM-1](../../product/prd.md#9-success-metrics)) |
 | Component tests | From M3 ([Q10](../../open-questions.md)) |
-| Bicep build and lint | Template errors are caught before anything reaches Azure |
+| Bicep build and lint | Part of the build: `infra/Infra.csproj` compiles `main.bicep`, and a template error or a linter warning fails it, on the laptop too. Template errors are caught before anything reaches Azure. |
 | Link check | Every relative link and anchor in the Markdown files resolves. The docs are Claude Code's source of truth. |
 
 - **Everything runs on GitHub's Linux runners, in throwaway containers** ([ADR-0009](0009-local-development.md)). No test runs in Azure. GitHub's Windows runners can't run the Linux containers for SQL Server and the Service Bus emulator.
@@ -79,7 +79,7 @@ flowchart LR
 ### 5. Bicep runs only when `infra/` changes, and is previewed on the pull request
 
 - A pull request that changes `infra/` shows Bicep's **what-if** result, the list of what would change in Azure, without changing anything. Because there's no staging, this is the one look before a change goes live.
-- The preview runs as a read-only identity, using `--validation-level ProviderNoRbac` ([Microsoft Learn](https://learn.microsoft.com/azure/azure-resource-manager/bicep/deploy-what-if#what-if-commands)).
+- The preview runs as an identity that can only read and preview. `--validation-level ProviderNoRbac` makes what-if check only read access on each resource, but the preview itself still needs the `Microsoft.Resources/deployments/whatIf/action` permission ([Microsoft Learn](https://learn.microsoft.com/azure/azure-resource-manager/bicep/deploy-what-if#required-permissions)), which Reader lacks. So the previewer has Reader plus a custom role with that one permission. A preview changes nothing.
 - So CI touches Azure in only two ways: this read-only preview, and the deploy after a merge.
 
 ### 6. Signing in to Azure: two robot identities, no secrets
@@ -88,14 +88,16 @@ There are no publish profiles and no stored passwords. GitHub proves on each run
 
 | Identity | Trusted for | Can do |
 |---|---|---|
-| **Deployer** | Runs on `main` only | Change this project's resource group, including granting the apps' managed identities their roles. Nothing outside the resource group. |
-| **Previewer** | Pull requests | Read only |
+| **Deployer** | Runs on `main` only | Change this project's resource group, including granting the apps' managed identities their roles, but never a role that grants roles, and never to a person. Nothing outside the resource group. |
+| **Previewer** | Pull requests | Read, and preview with what-if. Nothing else. |
 
 Pull requests from forks get no sign-in.
 
-**Both are created once by `infra/bootstrap.ps1`**, run from the owner's laptop with `az login`. Bicep can't create the identity that runs it. The script also creates:
-- the resource group;
-- the Entra setup from [ADR-0010](0010-security-boundaries.md#action-items).
+**Both are created once by [`infra/bootstrap.ps1`](../../../infra/bootstrap.ps1)**, run from the owner's laptop with `az login`. Bicep can't create the identity that runs it. The script also:
+- registers the resource providers the Bicep uses, which the deployer can't do from inside the resource group;
+- creates the resource group and its $1 budget alert ([ADR-0008](0008-zero-cost-hosting.md#decision));
+- saves the IDs the workflows sign in with as GitHub secrets. They're IDs, not passwords, and as secrets GitHub hides them in this public repository's logs;
+- from M4, creates the Entra setup from [ADR-0010](0010-security-boundaries.md#action-items) ([ADR-0022 action item 3](../order-plane/0022-order-plane-security.md#action-items)).
 
 It's rerun after a rebuild, a new subscription or a renamed repository.
 
@@ -193,10 +195,10 @@ Option B buys an early look at Azure-only problems with a second environment and
 
 ## Action items
 
-1. [ ] Write `infra/bootstrap.ps1`: the resource group, the two identities with their OIDC trust and roles, and ADR-0010's Entra setup.
+1. [x] Write `infra/bootstrap.ps1`: the resource group, the two identities with their OIDC trust and roles ([bootstrap.ps1](../../../infra/bootstrap.ps1)). ADR-0010's Entra setup joins it in M4.
 2. [x] Write the pull-request workflow: `what-changed`, the checks in §1, and `all-checks-passed` ([pull-request.yml](../../../.github/workflows/pull-request.yml)). Each later check joins it when its code arrives.
 3. [ ] Write the deploy workflow, after deciding [Q13](../../open-questions.md): build and test `main`, the map and order in §4, the alive checks, and the manual "deploy everything" button.
-4. [ ] Require `all-checks-passed` in the ruleset **only after** the workflow that produces it is on `main`. Until then, every pull request would wait for a check that never runs.
-5. [ ] Switch on CodeQL's default setup.
+4. [x] Require `all-checks-passed` in the ruleset **only after** the workflow that produces it is on `main`. Until then, every pull request would wait for a check that never runs.
+5. [x] Switch on CodeQL's default setup.
 6. [ ] Expose `/alive` in production from `shared/ServiceDefaults`. Aspire's template maps it in development only.
 7. [x] Measure the scenario tests on GitHub's runners: about 2½ minutes for the job ([measured](../../engineering/developer-experience.md#continuous-integration)).

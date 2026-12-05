@@ -1,7 +1,7 @@
 # ADR-0014: Ops portal: a separate app with one page, reading the relay database's views
 
 - **Status:** Accepted
-- **Date:** 2026-11-29. Revised 2026-11-30: template, flow diagrams and the audit-log shape added, and per-merchant counts became per-store counts. Revised 2026-12-03: sign-in moved to ADR-0023, and the safe-field lists to `shared/SafeFields`.
+- **Date:** 2026-11-29. Revised 2026-11-30: template, flow diagrams and the audit-log shape added, and per-merchant counts became per-store counts. Revised 2026-12-03: sign-in moved to ADR-0023, and the safe-field lists to `shared/SafeFields`. Revised 2026-12-05: the F1 plan is this project's own ([ADR-0008](../general/0008-zero-cost-hosting.md#decision)).
 - **Deciders:** Project owner
 
 ## Context
@@ -26,7 +26,7 @@ flowchart LR
     API -- "audit entries" --> ODB[("Ops DB<br/>audit log")]
 ```
 
-### 1. A separate app on the existing App Service F1 plan
+### 1. A separate app on the free App Service F1 plan
 
 - One **ASP.NET Core** app holds the API (a backend for frontend, or BFF) and serves a **React + TypeScript** page from the same origin.
 - It's **separate from the order plane's Function App**, so a portal deploy or crash can't touch ingestion. The F1 plan already hosts the mock POS, and it allows up to 10 apps.
@@ -122,7 +122,7 @@ sequenceDiagram
 | Dimension | Assessment |
 |---|---|
 | Complexity | Low: one app, one data path, one page |
-| Cost | $0: the existing F1 plan, plus a third free database for the audit log |
+| Cost | $0: the free F1 plan, plus a third free database for the audit log |
 | Scalability | Demo scale. Reviewer traffic shares the relay database's wake budget. |
 | Team familiarity | High for ASP.NET Core. Medium for React and TypeScript. |
 
