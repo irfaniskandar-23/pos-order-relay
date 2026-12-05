@@ -1,7 +1,7 @@
 # ADR-0000: AI development workflow
 
 - **Status:** Accepted
-- **Date:** 2026-10-30
+- **Date:** 2026-10-30. Revised 2026-12-05: specs added between the ADRs and the plans (decision 6).
 - **Deciders:** Project owner
 
 ## Context
@@ -21,6 +21,17 @@ The project has to show an AI-driven development lifecycle (planning, architectu
 3. **We add the Operations phase ourselves**, because Superpowers stops at the merge. It covers Bicep, alert rules, a runbook and a lessons-learned log.
 4. **Two ideas are borrowed without installing their tools:** EARS-style acceptance criteria (from Kiro and cc-sdd), and a lessons-learned log (from Compound Engineering).
 5. **Code is built with `executing-plans`**, which works inline with one review at the end. It's the cheapest mode on a Pro plan. Plans are kept small, so each one produces one readable pull request.
+6. **Three kinds of document, each answering one question:**
+
+   | Document | Answers | Written by |
+   |---|---|---|
+   | ADR | **Why** a technical choice was made, for the whole project | Inception, or an ADR edit |
+   | Spec | **What exactly** one piece of work builds: the details the ADRs leave open, such as which library and why, each with its official-docs link | `brainstorming` |
+   | Plan | **How**, step by step, with the tests for each step | `writing-plans` |
+
+   - Specs and plans live in `docs/superpowers/<group>/specs/` and `docs/superpowers/<group>/plans/`. The groups match the ADR folders: `general`, `order-plane` and `ops-portal`. The simulators belong to `order-plane`, and work that spans both products (`shared/`, `aspire/`, `infra/`, all of M0) belongs to `general`.
+   - A spec builds on its group's ADRs and the general ones, and never contradicts them. A decision that would matter across milestones, or change the architecture, becomes an ADR instead.
+   - Exact package versions never go in a spec. They live only in `Directory.Packages.props` and `global.json`.
 
 How this works day to day is in [ai-development-lifecycle.md](../../process/ai-development-lifecycle.md).
 
@@ -110,7 +121,7 @@ Twelve frameworks were surveyed on 2026-10-30. Star counts are as of that date.
 
 ## Action items
 
-1. [ ] Add the repository's `CLAUDE.md` with the working rules from [ai-development-lifecycle.md](../../process/ai-development-lifecycle.md).
+1. [x] Add the repository's `CLAUDE.md` with the working rules ([ai-development-lifecycle.md](../../process/ai-development-lifecycle.md#working-rules)).
 2. [ ] Create `docs/process/lessons-learned.md` at the first construction lesson.
 
 Sources: [Uvik SDD benchmark](https://uvik.net/spec-driven-development-benchmark/), [Böckeler on martinfowler.com](https://www.martinfowler.com/articles/exploring-gen-ai/sdd-3-tools.html), [AWS AI-DLC](https://aws.amazon.com/blogs/devops/ai-driven-development-life-cycle/), [Superpowers](https://github.com/obra/superpowers).

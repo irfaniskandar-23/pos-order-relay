@@ -9,6 +9,7 @@ Each topic has exactly one home. Other documents link to that home instead of re
 | [architecture/architecture.md](architecture/architecture.md) | **What the system is**: the big-picture diagrams for each product, how the two products talk, the components, the tech stack, deployment and reliability |
 | [architecture/data-model.md](architecture/data-model.md) | Every table and column in the relay and ops databases, with ERDs: type, keys, constraints, an example value, and why each was chosen |
 | [adr/README.md](adr/README.md) | **Why** each significant technical choice was made, what else was considered, and the detailed flow diagrams. ADRs sit in three folders: general, the order plane and the ops portal. |
+| [superpowers/](superpowers/) | **What exactly** each piece of work builds (a spec, with the details the ADRs leave open) and **how**, step by step (a plan). Grouped like the ADRs: general, the order plane and the ops portal. |
 | [engineering/developer-experience.md](engineering/developer-experience.md) | How do I run and test it on my own machine? |
 | [engineering/demo.md](engineering/demo.md) | How is it demonstrated, live and recorded? |
 | [process/ai-development-lifecycle.md](process/ai-development-lifecycle.md) | How is AI used to *build* the project, and where does the human decide? |

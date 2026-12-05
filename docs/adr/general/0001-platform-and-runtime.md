@@ -1,7 +1,7 @@
 # ADR-0001: Platform and runtime: Azure, Functions on the isolated worker model, Service Bus, Azure SQL
 
 - **Status:** Accepted
-- **Date:** 2026-10-30. Revised 2026-11-29: merged with the former ADR-0002 (runtime stack), and the .NET version decided.
+- **Date:** 2026-10-30. Revised 2026-11-29: merged with the former ADR-0002 (runtime stack), and the .NET version decided. Revised 2026-12-05: an outdated reason removed from the .NET 11 row, and decision 3 says how the build enforces one .NET version.
 - **Deciders:** Project owner
 
 The stack itself, with current versions and tiers, is listed once in the [tech stack](../../architecture/architecture.md#3-tech-stack). This ADR records why it looks that way.
@@ -19,7 +19,7 @@ It has to run live for about $0 a month ([ADR-0008](0008-zero-cost-hosting.md)).
 
 1. **Cloud:** Azure, region Southeast Asia.
 2. **Order plane:** Azure Functions on the **.NET isolated worker model**, Functions runtime 4.x. **One Function App** holds the HTTP, Service Bus, Storage-queue and timer triggers.
-3. **.NET:** the **current LTS release**, today .NET 10, for every app (the order plane, the mock POS and the ops portal). Moving to the next LTS is a planned upgrade.
+3. **.NET:** the **current LTS release**, today .NET 10, for every app (the order plane, the mock POS and the ops portal). Moving to the next LTS is a planned upgrade. The build enforces one version: `global.json` picks the SDK, `Directory.Build.props` sets the version once, and `Directory.Build.targets` fails any project that sets its own ([M0.1 spec](../../superpowers/general/specs/2026-12-05-m0-1-solution-skeleton-design.md#decisions-the-adrs-leave-open)).
 4. **Queue:** Azure Service Bus, with one `orders` queue and its dead-letter queue. A Storage queue carries only sweep requests ([ADR-0003 §5](../order-plane/0003-order-plane.md#5-who-sends-outbox-rows)).
 5. **Database:** Azure SQL Database (the SQL Server engine).
 6. **Mock POS:** an ASP.NET Core minimal API. The ops portal's stack is decided in [ADR-0014](../ops-portal/0014-ops-portal.md).
@@ -86,7 +86,7 @@ Evaluated on 2026-10-30 against Render's own documentation.
 |---|---|
 | AWS or GCP | Not evaluated, because the project's purpose is the Azure stack |
 | The Functions in-process model | Support ended on 10 November 2026, and Flex Consumption doesn't run it |
-| .NET 11 | Same end of support as .NET 10 (November 2028), but newly released, and it needs the newer Functions project SDK. .NET 10 has the more mature tooling (Aspire, Testcontainers, App Service images). |
+| .NET 11 | Same end of support as .NET 10 (November 2028), but newly released. .NET 10 has the more mature tooling (Aspire, Testcontainers, App Service images). |
 | Separate Function Apps for the webhook and the processor | More resources to deploy and secure, with no benefit at this scale |
 | Azure Storage Queues as the main queue | No peek-lock with a maximum delivery count and dead-letter queue in the broker, and messages are limited to 64 KB |
 | RabbitMQ or NATS JetStream | Must be self-hosted, which costs money and adds operations work |

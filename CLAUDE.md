@@ -11,6 +11,7 @@ The design is decided before the code. Read the relevant documents before design
 | What gets built, and in which milestone | [PRD](docs/product/prd.md) (milestones in §10) |
 | What the system is, and the contracts between the two products | [architecture.md](docs/architecture/architecture.md) |
 | Why each technical choice was made | [ADRs](docs/adr/README.md), in `general/`, `order-plane/` and `ops-portal/` |
+| What exactly one piece of work builds, and its steps | Specs and plans in `docs/superpowers/<group>/`, grouped like the ADRs ([ADR-0000](docs/adr/general/0000-ai-development-workflow.md#decision) decision 6) |
 | Tables, columns and why each was chosen | [data-model.md](docs/architecture/data-model.md) |
 | What's still undecided, and by which milestone | [open-questions.md](docs/open-questions.md) |
 | How AI is used to build the project | [ADR-0000](docs/adr/general/0000-ai-development-workflow.md), [AI development lifecycle](docs/process/ai-development-lifecycle.md) |
@@ -27,13 +28,27 @@ The design is decided before the code. Read the relevant documents before design
    - Share knowledge (records, lists), never a product's behaviour.
 5. **Plain-word names.** Names in code, data and the UI should make sense to support staff in Malaysia, for example "health check", not "probe".
 6. **Demo scale.** Size risks and solutions for a demo running on free tiers ([ADR-0008](docs/adr/general/0008-zero-cost-hosting.md)), and prefer the option that needs nothing built.
+7. **Check every tool against its official docs, never memory.** SDKs, limits and best practices change.
+   - **Microsoft technology** (.NET, C#, ASP.NET Core, Azure Functions, Azure services, Entra ID, Bicep, Visual Studio): use the microsoft-docs plugin, which searches Microsoft Learn.
+   - **Tools whose docs aren't on Microsoft Learn** (Aspire at aspire.dev, GitHub Actions, xUnit, Testcontainers): use their own official docs.
+   - **Evidence:** when a decision or fix depends on the docs, link the page in the ADR or PR.
+   - **The docs explain how a tool works. The ADRs decide what gets built.** If the docs show an ADR is wrong, follow rule 1.
+
+## Building
+
+1. **Small plans, small PRs.** A plan runs without stopping, so its size is how much code the human reads at once: one PR, read in one sitting.
+2. **The human merges.** Never merge a pull request yourself.
+3. **Every PR follows [the template](.github/pull_request_template.md).**
+4. **Readable over clever.** Comments explain why. No pattern the problem doesn't need.
+5. **Versions live in the root build files.** The .NET version and package versions are set only in the root build files ([ADR-0001](docs/adr/general/0001-platform-and-runtime.md#decision) decision 3). A `.csproj` never sets them.
 
 ## Docs
 
 - Each topic has one home. Link to it instead of repeating it. Every reference to an ADR, a problem, a requirement or a scenario is a link.
 - Documents carry no change logs. The [inception log](docs/process/inception-log.md) records the history, and an ADR's date line says when it changed.
+- Save specs to `docs/superpowers/<group>/specs/` and plans to `docs/superpowers/<group>/plans/`, where `<group>` is `general`, `order-plane` or `ops-portal`, as for the ADRs. Exact package versions never go in a spec.
 - After any doc change, run the link check: `python .github/scripts/check_links.py .`
 
 ## Git
 
-`main` is protected. Every change arrives through a pull request and is merged with a merge commit (no squash, no rebase). Commit messages follow Conventional Commits.
+`main` is protected. Every change arrives through a pull request and is merged with a merge commit (no squash, no rebase). Commit messages follow Conventional Commits. Never push code that doesn't build.
