@@ -2,6 +2,7 @@
 
 - **Group:** general
 - **Builds on:** [ADR-0009](../../../adr/general/0009-local-development.md) (a throwaway copy of everything, run by Aspire), [ADR-0024](../../../adr/general/0024-monorepo-layout.md) (`aspire/`, `shared/ServiceDefaults`), [ADR-0021](../../../adr/order-plane/0021-order-plane-testing.md) (scenario tests), the [M0.1 skeleton](2026-12-05-m0-1-solution-skeleton-design.md)
+- **Plan:** [M0.2 local run](../plans/2026-12-05-m0-2-local-run.md)
 
 ## Why
 
@@ -53,7 +54,7 @@ Exact package versions are not decided here. They are the latest stable releases
 | The first test | Waits until the web apps' health checks pass, the queue is healthy and the Function App is running, then sends "hello" to `orders` and receives it | The owner's choice B. The Function App has no health check yet, so "running" is the most it can show. | Trial runs, 2026-12-05: 83 to 99 seconds, including a Function App with no functions |
 | A time limit on the test | 10 minutes | A first run downloads about 3 GB of images. Without a limit, a stuck container would hang CI. | — |
 | Solution and reference check | The three new projects join `PosOrderRelay.slnx` under `/aspire/` and `/shared/`. The reference check needs no change. | ADR-0024 §4 already has rules for `aspire/` and `shared/` | [ADR-0024 §4](../../../adr/general/0024-monorepo-layout.md#4-a-reference-check-in-ci) |
-| Docs in the code PR | [developer-experience.md](../../../engineering/developer-experience.md#running-locally) replaces "Exact commands will be added once the solution exists" with the commands to start the system and run the test. ADR-0009's action item 1 is ticked. | The commands exist only once the code does | — |
+| Docs in the code PR | [developer-experience.md](../../../engineering/developer-experience.md#running-locally) replaces "Exact commands will be added once the solution exists" with the commands to start the system and run the test. ADR-0009's action item 1 is ticked. `CLAUDE.md`'s Git section names the scenario test command next to the build and reference check commands. | The commands exist only once the code does. Until CI runs the test (M0.3), it's run before pushing. | — |
 
 ## Notes for later steps
 
