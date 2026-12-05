@@ -28,5 +28,4 @@ The one list of what's still undecided. When a question is decided, its answer m
 | V1 | GrabFood's webhook retry policy: how often it retries, and how many times. The cold-database exception in S1 relies on it. | M1 |
 | V3 | GrabFood's accept/reject endpoint path. The docs show both `/order/prepare` and `/order/state`. Needed only in a later phase. | Later |
 | V4 | Flex Consumption instance size (512 MB or 2,048 MB), and whether an always-ready instance is needed. Decide from measured webhook latency. | M1 |
-| V5 | Whether the scenario tests (Aspire, the Functions host and the emulators) run reliably on GitHub-hosted runners, and how long they take | M0 |
 | V6 | Which `SameSite` value App Service sets on its session cookie ([ADR-0023 §1](adr/ops-portal/0023-ops-portal-security.md#1-people--ops-portal-sign-in-bff-and-csrf), CSRF layer 4) | M3 |

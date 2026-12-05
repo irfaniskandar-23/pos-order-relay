@@ -34,6 +34,7 @@ Prerequisites:
 - The .NET 10 SDK.
 - Docker Desktop on the WSL 2 engine. SQL Server needs at least 2 GB of memory ([Learn: SQL Server in Docker](https://learn.microsoft.com/sql/linux/install-upgrade/quickstart-install-docker#prerequisites)). WSL 2 gives Docker half the laptop's memory by default ([Learn: WSL settings](https://learn.microsoft.com/windows/wsl/wsl-config#main-wsl-settings)). Docker Desktop's other engine (`docker-vmm`) gave it less than 2 GB on the owner's laptop.
 - Azure Functions Core Tools.
+- A trusted .NET development certificate, because the apps serve HTTPS and the scenario test checks their health over it. `dotnet dev-certs https --check --trust` says whether you have one, and `dotnet dev-certs https --trust` creates and trusts it ([Learn: dotnet dev-certs](https://learn.microsoft.com/dotnet/core/tools/dotnet-dev-certs)).
 - The Aspire CLI is optional, only for typing `aspire run`. The build doesn't need it installed: it fetches the CLI version that matches the Aspire packages ([aspire.dev: `AspireCliInvocationMode`](https://aspire.dev/get-started/aspire-sdk/)).
 
 Working with Claude Code: the repository switches on the microsoft-docs plugin in `.claude/settings.json` ([CLAUDE.md rule 7](../../CLAUDE.md#rules)), but each clone still has to install it once: `claude plugin install microsoft-docs@claude-plugins-official --scope project`. If Claude Code doesn't know that marketplace yet, run `claude plugin marketplace add anthropics/claude-plugins-official` first.
@@ -56,3 +57,5 @@ For queues, locks and dead-lettering, the emulator behaves like Service Bus. It 
 ## Continuous integration
 
 On every pull request, CI runs the build and every test in containers on GitHub's Linux runners. A docs-only pull request runs only the link check. On merge to `main`, CI builds and tests `main` again, then deploys only the apps that changed. `main` is protected, so every change arrives through a pull request, and the one required check is `all-checks-passed`. The decisions behind this are in [ADR-0025](../adr/general/0025-ci-cd-and-deployment.md).
+
+The checks are in [`.github/workflows/pull-request.yml`](../../.github/workflows/pull-request.yml). They take about 3 minutes. Almost all of that is the scenario test's job, which installs Core Tools and starts the whole system on a fresh machine. The test itself takes under 2 minutes (two runs on 2026-12-05: the job took 2 min 38 s and 2 min 24 s).
