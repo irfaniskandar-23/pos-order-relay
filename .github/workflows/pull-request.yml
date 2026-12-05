@@ -84,6 +84,14 @@ jobs:
           sudo sh -c 'echo "deb [arch=amd64] https://packages.microsoft.com/repos/microsoft-ubuntu-$(lsb_release -cs)-prod $(lsb_release -cs) main" > /etc/apt/sources.list.d/dotnetdev.list'
           sudo apt-get update
           sudo apt-get install -y azure-functions-core-tools-4
+      # The apps serve HTTPS with .NET's development certificate, and the test checks their health over it.
+      # A laptop trusts that certificate; this machine must too. .NET uses OpenSSL on Linux, which finds
+      # the trusted copy through SSL_CERT_DIR (Learn's steps for Ubuntu):
+      # https://learn.microsoft.com/aspnet/core/security/enforcing-ssl#linux-specific-considerations
+      - name: Trust the development certificate
+        run: |
+          dotnet dev-certs https --trust --verbose
+          echo "SSL_CERT_DIR=$HOME/.aspnet/dev-certs/trust:/usr/lib/ssl/certs" >> "$GITHUB_ENV"
       - run: dotnet test --project aspire/ScenarioTests
 
   # The one check the ruleset requires (ADR-0025 §2), so adding a job never means editing the ruleset.
