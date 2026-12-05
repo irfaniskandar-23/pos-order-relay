@@ -1,0 +1,7 @@
+<Solution>
+  <Folder Name="/shared/">
+    <Project Path="shared/AdminApi/AdminApi.csproj" />
+    <Project Path="shared/PosApi/PosApi.csproj" />
+    <Project Path="shared/SafeFields/SafeFields.csproj" />
+  </Folder>
+</Solution>
