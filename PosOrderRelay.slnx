@@ -6,6 +6,10 @@
     <File Path="Directory.Packages.props" />
     <File Path="Directory.Solution.targets" />
   </Folder>
+  <Folder Name="/aspire/">
+    <Project Path="aspire/AppHost/AppHost.csproj" />
+    <Project Path="aspire/ScenarioTests/ScenarioTests.csproj" />
+  </Folder>
   <Folder Name="/ops-portal/">
     <Project Path="ops-portal/src/OpsPortal.Api/OpsPortal.Api.csproj" />
   </Folder>
@@ -16,6 +20,7 @@
     <Project Path="shared/AdminApi/AdminApi.csproj" />
     <Project Path="shared/PosApi/PosApi.csproj" />
     <Project Path="shared/SafeFields/SafeFields.csproj" />
+    <Project Path="shared/ServiceDefaults/ServiceDefaults.csproj" />
   </Folder>
   <Folder Name="/simulators/">
     <Project Path="simulators/GrabOrders/GrabOrders.csproj" />

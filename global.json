@@ -5,5 +5,8 @@
   },
   "msbuild-sdks": {
     "Azure.Functions.Sdk": "1.1.0"
+  },
+  "test": {
+    "runner": "Microsoft.Testing.Platform"
   }
 }
