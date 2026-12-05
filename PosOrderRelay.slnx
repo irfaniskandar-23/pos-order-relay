@@ -6,6 +6,10 @@
     <File Path="Directory.Packages.props" />
     <File Path="Directory.Solution.targets" />
   </Folder>
+  <Folder Name="/aspire/">
+    <Project Path="aspire/AppHost/AppHost.csproj" />
+    <Project Path="aspire/ScenarioTests/ScenarioTests.csproj" />
+  </Folder>
   <Folder Name="/ops-portal/">
     <Project Path="ops-portal/src/OpsPortal.Api/OpsPortal.Api.csproj" />
   </Folder>
