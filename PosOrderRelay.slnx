@@ -1,4 +1,11 @@
 <Solution>
+  <Folder Name="/Solution Items/">
+    <File Path="global.json" />
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Build.targets" />
+    <File Path="Directory.Packages.props" />
+    <File Path="Directory.Solution.targets" />
+  </Folder>
   <Folder Name="/ops-portal/">
     <Project Path="ops-portal/src/OpsPortal.Api/OpsPortal.Api.csproj" />
   </Folder>
