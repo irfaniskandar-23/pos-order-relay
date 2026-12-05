@@ -33,6 +33,9 @@ jobs:
       order_plane: ${{ steps.files.outputs.order_plane }}
       ops_portal: ${{ steps.files.outputs.ops_portal }}
     steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
       - id: files
         env:
           GH_TOKEN: ${{ github.token }}
@@ -52,28 +55,8 @@ jobs:
           fi
           echo "Changed since the last deploy:"
           echo "$files"
-
-          # Code changed if any file is outside docs/ and doesn't end in .md, as in the pull-request checks.
-          if grep -qvE '^docs/|\.md$' <<< "$files"; then code=true; else code=false; fi
-          # Bicep runs, then all three apps deploy, when infra/ changes, or the build files at the root:
-          # they hold the .NET version, which Bicep reads, and the package versions.
-          if grep -qE '^(infra/|Directory\.Build\.props$|Directory\.Packages\.props$|global\.json$)' <<< "$files"; then
-            bicep=true
-          else
-            bicep=false
-          fi
-          # shared/ deploys all three apps, without Bicep.
-          if [ "$bicep" = true ] || grep -q '^shared/' <<< "$files"; then all=true; else all=false; fi
-          deploy() {
-            if [ "$all" = true ] || grep -q "^$1" <<< "$files"; then echo true; else echo false; fi
-          }
-          {
-            echo "code=$code"
-            echo "bicep=$bicep"
-            echo "mock_pos=$(deploy simulators/MockPos/)"
-            echo "order_plane=$(deploy order-plane/)"
-            echo "ops_portal=$(deploy ops-portal/)"
-          } | tee --append "$GITHUB_OUTPUT"
+          # The same script as the pull-request checks, so the two agree on what a change touches.
+          python3 .github/scripts/what_changed.py <<< "$files" | tee --append "$GITHUB_OUTPUT"
 
   # main is built and tested again after the merge, and only this build is deployed (ADR-0025 §3).
   build-and-test:

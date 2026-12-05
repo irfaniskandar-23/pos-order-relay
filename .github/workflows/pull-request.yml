@@ -21,31 +21,24 @@ jobs:
   what-changed:
     runs-on: ubuntu-24.04
     permissions:
+      contents: read # to check out the script
       pull-requests: read # to list the pull request's files
     outputs:
       code: ${{ steps.files.outputs.code }}
-      infra: ${{ steps.files.outputs.infra }}
+      bicep: ${{ steps.files.outputs.bicep }}
     steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
       - id: files
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
         run: |
           # A moved file counts with both its old and its new path.
-          files=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --paginate \
-            --jq '.[] | .filename, (.previous_filename // empty)')
-          # Code changed if any file is outside docs/ and doesn't end in .md.
-          if echo "$files" | grep -qvE '^docs/|\.md$'; then
-            echo "code=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "code=false" >> "$GITHUB_OUTPUT"
-          fi
-          # Infrastructure changed if any file is under infra/.
-          if echo "$files" | grep -q '^infra/'; then
-            echo "infra=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "infra=false" >> "$GITHUB_OUTPUT"
-          fi
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --paginate \
+            --jq '.[] | .filename, (.previous_filename // empty)' |
+            python3 .github/scripts/what_changed.py | tee --append "$GITHUB_OUTPUT"
 
   link-check:
     runs-on: ubuntu-24.04
@@ -87,11 +80,11 @@ jobs:
       - uses: ./.github/actions/prepare-scenario-tests
       - run: dotnet test --project aspire/ScenarioTests
 
-  # What Bicep would change in Azure, for pull requests that change infra/ (ADR-0025 §5).
-  # There's no staging, so this is the one look at an infrastructure change before it goes live.
+  # What Bicep would change in Azure, for pull requests that change infra/ or the root build files
+  # the Bicep reads (ADR-0025 §4, §5). There's no staging, so this is the one look before it goes live.
   infra-preview:
     needs: what-changed
-    if: needs.what-changed.outputs.infra == 'true'
+    if: needs.what-changed.outputs.bicep == 'true'
     runs-on: ubuntu-24.04
     permissions:
       contents: read

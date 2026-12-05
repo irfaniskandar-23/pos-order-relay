@@ -14,6 +14,7 @@ M0 ends with the empty apps deployed from `main` ([PRD §10](../../../product/pr
   - `what-changed` applies the map in [ADR-0025 §4](../../../adr/general/0025-ci-cd-and-deployment.md#4-deploy-only-what-changed);
   - `build-and-test` runs the pull request's build, checks and scenario test again on `main`, then publishes the three apps;
   - `deploy` runs Bicep, then the mock POS, the order plane and the portal, each followed by its alive check.
+- **[`what_changed.py`](../../../../.github/scripts/what_changed.py)**, the map as a tested script, as agreed in M0.3. Both workflows use it, so they can't disagree about what a change touches. Its tests caught a gap: a `.md` file inside an app's folder would have deployed that app.
 - **[`check_alive.sh`](../../../../.github/scripts/check_alive.sh)**, which waits until an app's `/alive` answers with the commit just deployed.
 - **`/alive` in every environment**, answering `{"status":"Healthy","version":"1.0.0+<commit>"}`:
   - the web apps get it from [`ServiceDefaults`](../../../../shared/ServiceDefaults/Extensions.cs);
