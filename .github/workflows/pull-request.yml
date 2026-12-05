@@ -88,12 +88,11 @@ jobs:
       # A laptop trusts that certificate; this machine must too. .NET uses OpenSSL on Linux, which finds
       # the trusted copy through SSL_CERT_DIR (Learn's steps for Ubuntu):
       # https://learn.microsoft.com/aspnet/core/security/enforcing-ssl#linux-specific-considerations
-      # The tool also trusts it in the browsers this machine has, which needs certutil (libnss3-tools);
-      # without it, the trust is only partial and the tool fails with exit code 4.
       - name: Trust the development certificate
         run: |
-          sudo apt-get install -y libnss3-tools
-          dotnet dev-certs https --trust --verbose
+          # Exit code 4 means "trusted by some clients": .NET and OpenSSL, which the test uses, but not
+          # the browsers installed on this machine. Any other exit code still stops the job.
+          dotnet dev-certs https --trust --verbose || test $? -eq 4
           echo "SSL_CERT_DIR=$HOME/.aspnet/dev-certs/trust:/usr/lib/ssl/certs" >> "$GITHUB_ENV"
       - run: dotnet test --project aspire/ScenarioTests
 
