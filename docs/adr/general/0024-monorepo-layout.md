@@ -1,7 +1,7 @@
 # ADR-0024: Monorepo layout: folders by product, shared contracts, and a reference check
 
 - **Status:** Accepted
-- **Date:** 2026-12-03. Revised 2026-12-04: §4 gains rules for tests, `aspire/` and the other simulators.
+- **Date:** 2026-12-03. Revised 2026-12-04: §4 gains rules for tests, `aspire/` and the other simulators. Revised 2026-12-05: §4 gains the rule for `infra/`.
 - **Deciders:** Project owner
 
 ## Context
@@ -51,7 +51,7 @@ pos-order-relay/
 ├── aspire/
 │   ├── AppHost/                       aspire run
 │   └── ScenarioTests/                 S1–S10, which span both products
-├── infra/                             Bicep
+├── infra/                             main.bicep, compiled by Infra.csproj; bootstrap.ps1
 └── docs/
 ```
 
@@ -86,6 +86,7 @@ The check fails if a project breaks these rules:
 - The other simulators (`GrabSimulator`, `GrabOrders`) reference only `shared/` and `simulators/`.
 - `shared/` references no project outside `shared/`.
 - `aspire/` may reference any project, because the AppHost starts the apps and the scenario tests start the AppHost. Nothing outside `aspire/` references it.
+- `infra/` references no project. Its one project only compiles the Bicep, so the build checks it ([ADR-0025 §1](0025-ci-cd-and-deployment.md#1-what-every-pull-request-checks)).
 - `order-plane/` and `ops-portal/` never reference each other.
 - A project in a folder these rules don't cover fails the check, until a rule is added here.
 

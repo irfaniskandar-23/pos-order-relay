@@ -70,8 +70,8 @@ The one list of what the system uses. Versions and tiers change here, in place. 
 | Queue | Azure Service Bus: `orders` queue + dead-letter queue | Basic, with a `CanNotDelete` lock on the namespace | [ADR-0001](../adr/general/0001-platform-and-runtime.md), [ADR-0003](../adr/order-plane/0003-order-plane.md) |
 | Sweep requests | Azure Queue Storage (`sweep-requests`) | The storage account Functions already uses | [ADR-0003 §5](../adr/order-plane/0003-order-plane.md#5-who-sends-outbox-rows) |
 | Databases | Azure SQL Database: **relay**, **mock POS**, **ops** (audit log) | Free tier, each set to pause when its monthly allowance runs out | [ADR-0001](../adr/general/0001-platform-and-runtime.md), [ADR-0008](../adr/general/0008-zero-cost-hosting.md) |
-| Ops portal | ASP.NET Core API (BFF) + React and TypeScript | .NET 10, the existing App Service F1 plan | [ADR-0014](../adr/ops-portal/0014-ops-portal.md) |
-| Mock POS | ASP.NET Core minimal API | .NET 10, the existing App Service F1 plan | [ADR-0001](../adr/general/0001-platform-and-runtime.md) |
+| Ops portal | ASP.NET Core API (BFF) + React and TypeScript | .NET 10, this project's free App Service F1 plan | [ADR-0014](../adr/ops-portal/0014-ops-portal.md) |
+| Mock POS | ASP.NET Core minimal API | .NET 10, this project's free App Service F1 plan | [ADR-0001](../adr/general/0001-platform-and-runtime.md) |
 | Secrets and signing keys | Azure Key Vault | Standard, no automated rotation | [ADR-0010](../adr/general/0010-security-boundaries.md), [ADR-0008](../adr/general/0008-zero-cost-hosting.md#keeping-key-vault-at-cents) |
 | Identity | Managed identity, Microsoft Entra ID, App Service sign-in (GitHub and Microsoft) | Entra free tier | [ADR-0010](../adr/general/0010-security-boundaries.md), [ADR-0022](../adr/order-plane/0022-order-plane-security.md), [ADR-0023](../adr/ops-portal/0023-ops-portal-security.md) |
 | Telemetry | OpenTelemetry, exported to Application Insights (Azure) and the Aspire dashboard (local) | Free metric alerts; $1 budget alert | [ADR-0009](../adr/general/0009-local-development.md), [ADR-0008](../adr/general/0008-zero-cost-hosting.md) |
