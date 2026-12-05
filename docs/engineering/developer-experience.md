@@ -29,11 +29,18 @@ Most logic is plain code with no I/O, so most tests need no containers and run i
 
 ## Running locally
 
-Prerequisites: the .NET 10 SDK, Docker Desktop (WSL2 backend), Azure Functions Core Tools and the Aspire CLI.
+Prerequisites:
+
+- The .NET 10 SDK.
+- Docker Desktop on the WSL 2 engine. SQL Server needs at least 2 GB of memory ([Learn: SQL Server in Docker](https://learn.microsoft.com/sql/linux/install-upgrade/quickstart-install-docker#prerequisites)). WSL 2 gives Docker half the laptop's memory by default ([Learn: WSL settings](https://learn.microsoft.com/windows/wsl/wsl-config#main-wsl-settings)). Docker Desktop's other engine (`docker-vmm`) gave it less than 2 GB on the owner's laptop.
+- Azure Functions Core Tools.
+- The Aspire CLI is optional, only for typing `aspire run`. The build doesn't need it installed: it fetches the CLI version that matches the Aspire packages ([aspire.dev: `AspireCliInvocationMode`](https://aspire.dev/get-started/aspire-sdk/)).
 
 Working with Claude Code: the repository switches on the microsoft-docs plugin in `.claude/settings.json` ([CLAUDE.md rule 7](../../CLAUDE.md#rules)), but each clone still has to install it once: `claude plugin install microsoft-docs@claude-plugins-official --scope project`. If Claude Code doesn't know that marketplace yet, run `claude plugin marketplace add anthropics/claude-plugins-official` first.
 
 A single `aspire run` starts SQL Server, the Service Bus emulator with the `orders` queue, Azurite (Storage), the Function App, the mock POS and the ops app. It also opens the Aspire dashboard, which shows logs and traces. The Grab simulator isn't started with them: it sends orders when you run it ([ADR-0021](../adr/order-plane/0021-order-plane-testing.md#stand-ins-for-grab-and-the-pos)).
+
+The emulator keeps its own data in the same SQL Server as the apps, so only one SQL Server runs. The first run downloads about 3 GB of container images. After that, everything starts in about a minute and a half, and the containers use a little over 1 GB of memory, almost all of it SQL Server (measured on the owner's laptop, 2026-12-05).
 
 Exact commands will be added once the solution exists.
 
