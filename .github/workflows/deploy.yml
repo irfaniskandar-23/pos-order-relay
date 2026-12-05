@@ -1,0 +1,187 @@
+# Deploys main to the live demo (ADR-0025 §3, §4 and §7): builds and tests main again,
+# then deploys only what changed, in a fixed order, and checks that each app is alive.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  # The "deploy everything" button (ADR-0025 §4), for the first deploy and for repairs.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deploy at a time. A new run waits for the one in progress instead of cancelling it:
+# a deploy stopped halfway would leave the apps on different builds.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+# Every job runs on ubuntu-24.04, like the pull-request checks: Learn's install steps
+# for Azure Functions Core Tools, which the scenario test needs, stop at 24.04.
+jobs:
+  # What to deploy: the map in ADR-0025 §4.
+  what-changed:
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read # to find the last deploy that succeeded
+      contents: read # to compare two commits
+    outputs:
+      code: ${{ steps.files.outputs.code }}
+      bicep: ${{ steps.files.outputs.bicep }}
+      mock_pos: ${{ steps.files.outputs.mock_pos }}
+      order_plane: ${{ steps.files.outputs.order_plane }}
+      ops_portal: ${{ steps.files.outputs.ops_portal }}
+    steps:
+      - id: files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          # Compared with the last deploy that succeeded, not only the previous commit, so a change
+          # whose deploy failed, or whose run GitHub dropped while another deploy ran, goes out with the next.
+          last=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow deploy.yml --branch main --status success \
+            --limit 1 --json headSha --jq '.[0].headSha // empty')
+          if [ "$EVENT" = workflow_dispatch ] || [ -z "$last" ]; then
+            # The button, or the first deploy: everything, as if infra/ had changed.
+            files="infra/"
+          else
+            # A moved file counts with both its old and its new path.
+            files=$(gh api "repos/$GITHUB_REPOSITORY/compare/$last...$GITHUB_SHA" \
+              --jq '.files[] | .filename, (.previous_filename // empty)')
+          fi
+          echo "Changed since the last deploy:"
+          echo "$files"
+
+          # Code changed if any file is outside docs/ and doesn't end in .md, as in the pull-request checks.
+          if grep -qvE '^docs/|\.md$' <<< "$files"; then code=true; else code=false; fi
+          # Bicep runs, then all three apps deploy, when infra/ changes, or the build files at the root:
+          # they hold the .NET version, which Bicep reads, and the package versions.
+          if grep -qE '^(infra/|Directory\.Build\.props$|Directory\.Packages\.props$|global\.json$)' <<< "$files"; then
+            bicep=true
+          else
+            bicep=false
+          fi
+          # shared/ deploys all three apps, without Bicep.
+          if [ "$bicep" = true ] || grep -q '^shared/' <<< "$files"; then all=true; else all=false; fi
+          deploy() {
+            if [ "$all" = true ] || grep -q "^$1" <<< "$files"; then echo true; else echo false; fi
+          }
+          {
+            echo "code=$code"
+            echo "bicep=$bicep"
+            echo "mock_pos=$(deploy simulators/MockPos/)"
+            echo "order_plane=$(deploy order-plane/)"
+            echo "ops_portal=$(deploy ops-portal/)"
+          } | tee --append "$GITHUB_OUTPUT"
+
+  # main is built and tested again after the merge, and only this build is deployed (ADR-0025 §3).
+  build-and-test:
+    needs: what-changed
+    if: needs.what-changed.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      # Built once, in Release: the tests run against this build, and it's the one deployed.
+      - run: dotnet build PosOrderRelay.slnx --configuration Release
+      - run: python3 .github/scripts/check_references.py .
+      - run: python3 -m unittest discover -s .github/scripts
+      - uses: ./.github/actions/prepare-scenario-tests
+      - run: dotnet test --project aspire/ScenarioTests --configuration Release --no-build
+      # --no-build: the files deployed are the ones the tests ran.
+      - name: Publish the three apps
+        run: |
+          dotnet publish simulators/MockPos --configuration Release --no-build --output published/mock-pos
+          dotnet publish order-plane/src/OrderPlane.Functions --configuration Release --no-build --output published/order-plane
+          dotnet publish ops-portal/src/OpsPortal.Api --configuration Release --no-build --output published/ops-portal
+      - uses: actions/upload-artifact@v7
+        with:
+          name: published
+          path: published/
+          # The order plane's .azurefunctions folder is hidden, and the Functions host needs it.
+          include-hidden-files: true
+          if-no-files-found: error
+
+  # Bicep, then the mock POS, the order plane and the portal: each server before the app that calls it
+  # (ADR-0025 §4). The steps run in order and stop at the first failure.
+  deploy:
+    needs: [what-changed, build-and-test]
+    if: >
+      needs.what-changed.outputs.bicep == 'true' || needs.what-changed.outputs.mock_pos == 'true' ||
+      needs.what-changed.outputs.order_plane == 'true' || needs.what-changed.outputs.ops_portal == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write # to ask GitHub for the signed proof that this run is on main in this repository
+    env:
+      RESOURCE_GROUP: pos-order-relay
+    steps:
+      # For the Bicep files and the alive-check script.
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: published
+          path: published
+      # Signs in as the deployer, which Azure trusts only for runs on main (infra/bootstrap.ps1).
+      # The IDs are secrets so the public logs hide them.
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_DEPLOYER_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Bicep
+        if: needs.what-changed.outputs.bicep == 'true'
+        run: >
+          az deployment group create
+          --resource-group "$RESOURCE_GROUP"
+          --template-file infra/main.bicep
+          --output none
+
+      # The names end with a code Bicep makes unique to the resource group (infra/main.bicep).
+      - name: Find the apps
+        run: |
+          app() {
+            az "$1" list --resource-group "$RESOURCE_GROUP" \
+              --query "[?starts_with(name, '$2-')] | [0].[name, defaultHostName]" --output tsv
+          }
+          read -r name host <<< "$(app webapp mock-pos)"
+          echo "MOCK_POS=$name" >> "$GITHUB_ENV"; echo "MOCK_POS_HOST=$host" >> "$GITHUB_ENV"
+          read -r name host <<< "$(app functionapp order-plane)"
+          echo "ORDER_PLANE=$name" >> "$GITHUB_ENV"; echo "ORDER_PLANE_HOST=$host" >> "$GITHUB_ENV"
+          read -r name host <<< "$(app webapp ops-portal)"
+          echo "OPS_PORTAL=$name" >> "$GITHUB_ENV"; echo "OPS_PORTAL_HOST=$host" >> "$GITHUB_ENV"
+
+      - name: Deploy the mock POS
+        if: needs.what-changed.outputs.mock_pos == 'true'
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ env.MOCK_POS }}
+          package: published/mock-pos
+      - name: Alive check, mock POS
+        if: needs.what-changed.outputs.mock_pos == 'true'
+        run: bash .github/scripts/check_alive.sh "$MOCK_POS_HOST" "$GITHUB_SHA"
+
+      - name: Deploy the order plane
+        if: needs.what-changed.outputs.order_plane == 'true'
+        uses: Azure/functions-action@v1
+        with:
+          app-name: ${{ env.ORDER_PLANE }}
+          package: published/order-plane
+      - name: Alive check, order plane
+        if: needs.what-changed.outputs.order_plane == 'true'
+        run: bash .github/scripts/check_alive.sh "$ORDER_PLANE_HOST" "$GITHUB_SHA"
+
+      - name: Deploy the ops portal
+        if: needs.what-changed.outputs.ops_portal == 'true'
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ env.OPS_PORTAL }}
+          package: published/ops-portal
+      - name: Alive check, ops portal
+        if: needs.what-changed.outputs.ops_portal == 'true'
+        run: bash .github/scripts/check_alive.sh "$OPS_PORTAL_HOST" "$GITHUB_SHA"
