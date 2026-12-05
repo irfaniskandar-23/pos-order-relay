@@ -365,7 +365,7 @@ Expected: `0 Warning(s)`, `0 Error(s)`
 
 Run `dotnet add ops-portal/src/OpsPortal.Api reference order-plane/src/OrderPlane.Functions`, then `python .github/scripts/check_references.py .`
 Expected: exit 1, printing `ops-portal/src/OpsPortal.Api/OpsPortal.Api.csproj references order-plane/src/OrderPlane.Functions/OrderPlane.Functions.csproj: …`
-Then run `dotnet remove ops-portal/src/OpsPortal.Api reference order-plane/src/OrderPlane.Functions`, and check again.
+Then run `dotnet remove ops-portal/src/OpsPortal.Api reference order-plane/src/OrderPlane.Functions/OrderPlane.Functions.csproj` (the folder alone isn't found by `remove`), and check again.
 Expected: `8 projects checked: every reference is allowed.`
 
 - [ ] **Step 4: Commit**
