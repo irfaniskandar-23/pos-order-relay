@@ -1,11 +1,13 @@
-var builder = DistributedApplication.CreateBuilder(args);
+using Aspire.Hosting.Azure;
 
-var sqlServer = builder.AddSqlServer("sql-server");
+IDistributedApplicationBuilder builder = DistributedApplication.CreateBuilder(args);
+
+IResourceBuilder<SqlServerServerResource> sqlServer = builder.AddSqlServer("sql-server");
 sqlServer.AddDatabase("relay");
 sqlServer.AddDatabase("ops");
 
 // The emulator keeps its data in the same SQL Server, so only one runs (M0.2 spec).
-var serviceBus = builder.AddAzureServiceBus("service-bus")
+IResourceBuilder<AzureServiceBusResource> serviceBus = builder.AddAzureServiceBus("service-bus")
     .RunAsEmulator(emulator => emulator.WithSqlServer(sqlServer));
 serviceBus.AddServiceBusQueue("orders");
 
