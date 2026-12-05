@@ -189,14 +189,14 @@ Option B buys an early look at Azure-only problems with a second environment and
 - **Revisit when:**
   - a second developer joins;
   - downtime starts to cost money (deployment slots);
-  - the scenario tests prove too slow on GitHub's runners ([V5](../../open-questions.md)).
+  - the scenario tests prove too slow on GitHub's runners ([measured](../../engineering/developer-experience.md#continuous-integration)).
 
 ## Action items
 
 1. [ ] Write `infra/bootstrap.ps1`: the resource group, the two identities with their OIDC trust and roles, and ADR-0010's Entra setup.
-2. [ ] Write the pull-request workflow: `what-changed`, the checks in §1, and `all-checks-passed`.
+2. [x] Write the pull-request workflow: `what-changed`, the checks in §1, and `all-checks-passed` ([pull-request.yml](../../../.github/workflows/pull-request.yml)). Each later check joins it when its code arrives.
 3. [ ] Write the deploy workflow, after deciding [Q13](../../open-questions.md): build and test `main`, the map and order in §4, the alive checks, and the manual "deploy everything" button.
 4. [ ] Require `all-checks-passed` in the ruleset **only after** the workflow that produces it is on `main`. Until then, every pull request would wait for a check that never runs.
 5. [ ] Switch on CodeQL's default setup.
 6. [ ] Expose `/alive` in production from `shared/ServiceDefaults`. Aspire's template maps it in development only.
-7. [ ] Measure the scenario tests on GitHub's runners ([V5](../../open-questions.md)).
+7. [x] Measure the scenario tests on GitHub's runners: about 2½ minutes for the job ([measured](../../engineering/developer-experience.md#continuous-integration)).

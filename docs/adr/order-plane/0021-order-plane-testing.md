@@ -96,12 +96,12 @@ Option A costs a Docker dependency and some start-up time per integration run. I
 
 - **Easier:** the tests and the demo send the same orders, and the same tests run on the laptop and in CI.
 - **Harder:** identity and alerting can only be verified in Azure.
-- **Revisit when:** the CI pipeline is set up and the scenario tests' duration on GitHub-hosted runners is known ([V5](../../open-questions.md)).
+- **Revisit when:** the CI pipeline is set up and the scenario tests' duration on GitHub-hosted runners is known ([measured](../../engineering/developer-experience.md#continuous-integration)).
 
 ## Action items
 
 1. [ ] Create a Testcontainers fixture shared by the integration tests.
 2. [ ] Build the Grab simulator and `simulators/GrabOrders`, the order builder it shares with the tests.
-3. [ ] Measure the scenario tests' duration and reliability on GitHub-hosted runners ([V5](../../open-questions.md)).
+3. [x] Measure the scenario tests' duration and reliability on GitHub-hosted runners: about 2½ minutes for the job, green twice ([measured](../../engineering/developer-experience.md#continuous-integration)).
 4. [ ] Decide how the mock POS's failure-mode switches are protected ([Q5](../../open-questions.md)).
 5. [ ] Accept, change or drop each parked idea before M1.

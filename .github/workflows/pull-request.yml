@@ -1,0 +1,109 @@
+# The checks every pull request to main must pass (ADR-0025 §1).
+name: Pull request checks
+
+on:
+  pull_request:
+    branches: [main]
+
+# The checks only read the code, so the token can only read.
+permissions:
+  contents: read
+
+# A new push to the same pull request cancels the old run: its result no longer matters.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+# Every job runs on ubuntu-24.04, not ubuntu-latest (now 26.04): Learn's install
+# steps for Azure Functions Core Tools, which the scenario test needs, stop at 24.04.
+jobs:
+  # Docs-only pull requests skip the build and the tests (ADR-0025 §1).
+  what-changed:
+    runs-on: ubuntu-24.04
+    permissions:
+      pull-requests: read # to list the pull request's files
+    outputs:
+      code: ${{ steps.files.outputs.code }}
+    steps:
+      - id: files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          # A moved file counts with both its old and its new path.
+          files=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --paginate \
+            --jq '.[] | .filename, (.previous_filename // empty)')
+          # Code changed if any file is outside docs/ and doesn't end in .md.
+          if echo "$files" | grep -qvE '^docs/|\.md$'; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "code=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  link-check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 .github/scripts/check_links.py .
+
+  build:
+    needs: what-changed
+    if: needs.what-changed.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      # The SDK version has one home: global.json (ADR-0001 decision 3).
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      # The same build as on a laptop: it also fails on .editorconfig rules, spacing included.
+      - run: dotnet build PosOrderRelay.slnx
+      # Who may reference whom (ADR-0024 §4), then the check's own tests.
+      - run: python3 .github/scripts/check_references.py .
+      - run: python3 -m unittest discover -s .github/scripts
+
+  # The end-to-end tests: Aspire starts the whole system in containers (ADR-0009).
+  # They need Docker and take minutes, so they run here, not before every push.
+  scenario-tests:
+    needs: what-changed
+    if: needs.what-changed.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    # The test stops itself after 10 minutes. This also covers the build and about 3 GB of images.
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      # Aspire starts the Function App with Core Tools. These are Learn's steps for Ubuntu:
+      # https://learn.microsoft.com/azure/azure-functions/functions-run-local#install-the-azure-functions-core-tools
+      - name: Install Azure Functions Core Tools
+        run: |
+          curl -sSL https://packages.microsoft.com/keys/microsoft.asc | gpg --dearmor > microsoft.gpg
+          sudo mv microsoft.gpg /etc/apt/trusted.gpg.d/microsoft.gpg
+          sudo sh -c 'echo "deb [arch=amd64] https://packages.microsoft.com/repos/microsoft-ubuntu-$(lsb_release -cs)-prod $(lsb_release -cs) main" > /etc/apt/sources.list.d/dotnetdev.list'
+          sudo apt-get update
+          sudo apt-get install -y azure-functions-core-tools-4
+      # The apps serve HTTPS with .NET's development certificate, and the test checks their health over it.
+      # A laptop trusts that certificate; this machine must too. .NET uses OpenSSL on Linux, which finds
+      # the trusted copy through SSL_CERT_DIR (Learn's steps for Ubuntu):
+      # https://learn.microsoft.com/aspnet/core/security/enforcing-ssl#linux-specific-considerations
+      - name: Trust the development certificate
+        run: |
+          # Exit code 4 means "trusted by some clients": .NET and OpenSSL, which the test uses, but not
+          # the browsers installed on this machine. Any other exit code still stops the job.
+          dotnet dev-certs https --trust --verbose || test $? -eq 4
+          echo "SSL_CERT_DIR=$HOME/.aspnet/dev-certs/trust:/usr/lib/ssl/certs" >> "$GITHUB_ENV"
+      - run: dotnet test --project aspire/ScenarioTests
+
+  # The one check the ruleset requires (ADR-0025 §2), so adding a job never means editing the ruleset.
+  # A job skipped by its `if:` counts as passed, so this job must never be skipped:
+  # always(), not !cancelled(), which would skip it on a cancelled run and let the pull request merge.
+  all-checks-passed:
+    needs: [what-changed, link-check, build, scenario-tests]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Fail if any check failed or was cancelled
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1

@@ -73,7 +73,7 @@ Option B is exactly the problem [P6](../../product/prd.md#p6) describes: shared 
 - **Harder:**
   - Docker Desktop (WSL2 backend) is required on development machines.
   - Identity and alerting can only be verified in Azure.
-- **Revisit when:** the repository ([ADR-0024](0024-monorepo-layout.md)) and the CI pipeline ([ADR-0025](0025-ci-cd-and-deployment.md)) are set up ([V5](../../open-questions.md)).
+- **Revisit when:** the repository ([ADR-0024](0024-monorepo-layout.md)) and the CI pipeline ([ADR-0025](0025-ci-cd-and-deployment.md)) are set up ([scenario tests measured on GitHub's runners](../../engineering/developer-experience.md#continuous-integration)).
 
 ## Action items
 
