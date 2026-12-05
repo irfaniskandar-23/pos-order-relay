@@ -11,6 +11,7 @@ The design is decided before the code. Read the relevant documents before design
 | What gets built, and in which milestone | [PRD](docs/product/prd.md) (milestones in §10) |
 | What the system is, and the contracts between the two products | [architecture.md](docs/architecture/architecture.md) |
 | Why each technical choice was made | [ADRs](docs/adr/README.md), in `general/`, `order-plane/` and `ops-portal/` |
+| What exactly one piece of work builds, and its steps | Specs and plans in `docs/superpowers/<group>/`, grouped like the ADRs ([ADR-0000](docs/adr/general/0000-ai-development-workflow.md#decision) decision 6) |
 | Tables, columns and why each was chosen | [data-model.md](docs/architecture/data-model.md) |
 | What's still undecided, and by which milestone | [open-questions.md](docs/open-questions.md) |
 | How AI is used to build the project | [ADR-0000](docs/adr/general/0000-ai-development-workflow.md), [AI development lifecycle](docs/process/ai-development-lifecycle.md) |
@@ -44,6 +45,7 @@ The design is decided before the code. Read the relevant documents before design
 
 - Each topic has one home. Link to it instead of repeating it. Every reference to an ADR, a problem, a requirement or a scenario is a link.
 - Documents carry no change logs. The [inception log](docs/process/inception-log.md) records the history, and an ADR's date line says when it changed.
+- Save specs to `docs/superpowers/<group>/specs/` and plans to `docs/superpowers/<group>/plans/`, where `<group>` is `general`, `order-plane` or `ops-portal`, as for the ADRs. Exact package versions never go in a spec.
 - After any doc change, run the link check: `python .github/scripts/check_links.py .`
 
 ## Git

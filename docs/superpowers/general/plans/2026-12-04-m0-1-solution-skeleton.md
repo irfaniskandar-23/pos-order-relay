@@ -8,30 +8,19 @@
 
 **Tech Stack:** .NET 10 SDK, Azure Functions isolated worker (`Azure.Functions.Sdk`), ASP.NET Core, Python 3.10+ (`unittest`).
 
-**Spec:** [ADR-0024](../../adr/general/0024-monorepo-layout.md) (§1 folders, §4 reference rules), [ADR-0025 §1](../../adr/general/0025-ci-cd-and-deployment.md#1-what-every-pull-request-checks), [PRD §10 M0](../../product/prd.md#10-release-plan), [CLAUDE.md](../../../CLAUDE.md). Decisions made while planning are in the [inception log](../../process/inception-log.md#2026-12-04-m01-planning).
+**Spec:** [M0.1 solution skeleton: design](../specs/2026-12-05-m0-1-solution-skeleton-design.md). It holds the decisions, their reasons and sources, and what is left out of this step. Read it first.
 
 **Prerequisites:** the .NET 10 SDK and Python 3.10 or later. Nothing else: no Docker, Aspire or Functions Core Tools.
 
 ## Global Constraints
 
+Every decision in the spec applies to every task. The ones a task most often touches:
 - `global.json`: `"version": "10.0.100"`, `"rollForward": "latestFeature"`. SDK versions live only here.
-- Every project targets `net10.0` with nullable and implicit usings on and `TreatWarningsAsErrors` true, set once in `Directory.Build.props` and never repeated in a `.csproj`.
-- Package versions live only in `Directory.Packages.props`. No `Version=` in any `.csproj`.
-- Folders and project names exactly as [ADR-0024 §1](../../adr/general/0024-monorepo-layout.md#1-top-level-folders-by-what-the-code-belongs-to). References only as [ADR-0024 §4](../../adr/general/0024-monorepo-layout.md#4-a-reference-check-in-ci) allows.
-- Template starter code only. No feature code and no folders inside an app: the code structure is [Q11](../../open-questions.md).
-- Microsoft facts come from Microsoft Learn ([CLAUDE.md rule 7](../../../CLAUDE.md#rules)). Plain-word names (rule 5).
+- `Directory.Build.props` sets `net10.0`, nullable, implicit usings and `TreatWarningsAsErrors` for every project. A `.csproj` never repeats them.
+- Package versions live only in `Directory.Packages.props`, at the latest stable release when the task runs. No `Version=` in any `.csproj`.
+- Folders, names and references exactly as [ADR-0024](../../../adr/general/0024-monorepo-layout.md) §1 and §4 say.
+- Template starter code only. No feature code and no folders inside an app: the code structure is [Q11](../../../open-questions.md).
 - Work on the branch `chore/m0-1-solution-skeleton`, made from `main`. Conventional Commits.
-
-## Not in this plan
-
-| Item | Where it goes | Why |
-|---|---|---|
-| Test projects (`OrderPlane.UnitTests`, `OrderPlane.IntegrationTests`, `OpsPortal.Tests`) | Each arrives with its first test: M1 for the order plane, after [Q10](../../open-questions.md) for the portal | An empty test project fails `dotnet test`: exit code 8, "zero tests ran". This was tried on 2026-12-04. |
-| `shared/ServiceDefaults`, `aspire/` | M0.2 | They're Aspire's pieces, and nothing calls them until the local run |
-| The React page (`ops-portal/src/web`) | Later | Not needed for an empty deploy |
-| The CI workflow | M0.3 | It runs the commands this plan adds |
-
-**For M0.2, learned while planning:** xUnit v3 (4.x) runs only on the new Microsoft Testing Platform under the .NET 10 SDK. `global.json` needs `"test": { "runner": "Microsoft.Testing.Platform" }`, and the package `xunit.v3` alone is enough ([Learn: choose a test runner](https://learn.microsoft.com/dotnet/core/tools/dotnet-test#choose-a-test-runner)).
 
 ## Review Focus
 
@@ -277,11 +266,11 @@ git commit -m "build: add the root solution, shared build settings and the share
 **Interfaces:**
 - Consumes: `shared/AdminApi`, `shared/PosApi` (Task 2).
 
-Source: [Learn: project and package references](https://learn.microsoft.com/azure/azure-functions/dotnet-isolated-process-guide#project-and-package-references). `Azure.Functions.Sdk` is the project SDK and replaces the old `Microsoft.Azure.Functions.Worker.Sdk` package.
+The project's shape, and the Learn pages behind it, are in the spec.
 
 - [ ] **Step 1: Pin the versions**
 
-In `global.json`, add `"msbuild-sdks": { "Azure.Functions.Sdk": "<latest stable>" }`. In `Directory.Packages.props`, add `Microsoft.Azure.Functions.Worker` at its latest stable version. On 2026-12-04 these were 1.1.0 and 2.52.0.
+In `global.json`, add `"msbuild-sdks": { "Azure.Functions.Sdk": "<latest stable>" }`. In `Directory.Packages.props`, add `Microsoft.Azure.Functions.Worker` at its latest stable version. Look both up on nuget.org when the task runs.
 
 - [ ] **Step 2: Write the project**
 
@@ -309,7 +298,7 @@ builder.Build().Run();
 
 `host.json`: `{ "version": "2.0" }`
 
-Add `local.settings.json` to `.gitignore`, because Learn says it can hold secrets and must stay out of source control. Run `dotnet sln PosOrderRelay.slnx add order-plane/src/OrderPlane.Functions --solution-folder order-plane`.
+Add `local.settings.json` to `.gitignore`. Run `dotnet sln PosOrderRelay.slnx add order-plane/src/OrderPlane.Functions --solution-folder order-plane`.
 
 - [ ] **Step 3: Check that it builds**
 
@@ -346,7 +335,7 @@ git commit -m "chore: add the empty order plane Function App"
 | `GrabOrders` | `dotnet new classlib --output simulators/GrabOrders` | delete `Class1.cs` |
 | `GrabSimulator` | `dotnet new console --output simulators/GrabSimulator` | reference `GrabOrders` |
 
-`OpsPortal.Api` uses the empty web template, not the Web API one, because the Web API template's sample code and setup would decide [Q11](../../open-questions.md) early. In each `.csproj`, remove the three properties `Directory.Build.props` sets. Add references with `dotnet add <project> reference <project>`. Add each project to the solution with `--solution-folder ops-portal` or `--solution-folder simulators`.
+`OpsPortal.Api` uses the empty web template, not the Web API one (the spec says why). In each `.csproj`, remove the three properties `Directory.Build.props` sets. Add references with `dotnet add <project> reference <project>`. Add each project to the solution with `--solution-folder ops-portal` or `--solution-folder simulators`.
 
 - [ ] **Step 2: Check that it builds**
 

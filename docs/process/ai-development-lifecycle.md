@@ -7,7 +7,7 @@ AI proposes, and a human decides and reads every line. The reasons for choosing 
 | Phase (AWS AI-DLC terms) | What runs (Superpowers skills in Claude Code) | What it leaves in the repo |
 |---|---|---|
 | Inception | `brainstorming`, plus the engineering and product-management plugins for the ADR and PRD templates | `docs/product`, `docs/architecture`, `docs/adr` and the [inception log](inception-log.md) |
-| Construction | `writing-plans` → `test-driven-development` → `executing-plans` → `requesting-code-review` → `finishing-a-development-branch` | Plans, tests named after the [acceptance scenarios](../product/prd.md#8-acceptance-scenarios), and pull requests with reading guides |
+| Construction | `brainstorming` → `writing-plans` → `test-driven-development` → `executing-plans` → `requesting-code-review` → `finishing-a-development-branch` | Specs and plans in `docs/superpowers/` ([ADR-0000](../adr/general/0000-ai-development-workflow.md#decision) decision 6), tests named after the [acceptance scenarios](../product/prd.md#8-acceptance-scenarios), and pull requests with reading guides |
 | Operations | Added by this project | Bicep, alert rules, a runbook and `lessons-learned.md` |
 
 ## Working rules
