@@ -41,6 +41,7 @@ The design is decided before the code. Read the relevant documents before design
 3. **Every PR follows [the template](.github/pull_request_template.md).**
 4. **Readable over clever.** Comments explain why. No pattern the problem doesn't need.
 5. **Versions live in the root build files.** The .NET version and package versions are set only in the root build files ([ADR-0001](docs/adr/general/0001-platform-and-runtime.md#decision) decision 3). A `.csproj` never sets them.
+6. **Code follows [.editorconfig](.editorconfig).** The build enforces it, so a broken style rule fails the build like a compile error. `dotnet format PosOrderRelay.slnx` fixes most of them.
 
 ## Docs
 
@@ -48,7 +49,3 @@ The design is decided before the code. Read the relevant documents before design
 - Documents carry no change logs. The [inception log](docs/process/inception-log.md) records the history, and an ADR's date line says when it changed.
 - Save specs to `docs/superpowers/<group>/specs/` and plans to `docs/superpowers/<group>/plans/`, where `<group>` is `general`, `order-plane` or `ops-portal`, as for the ADRs. Exact package versions never go in a spec.
 - After any doc change, run the link check: `python .github/scripts/check_links.py .`
-
-## Git
-
-`main` is protected. Every change arrives through a pull request and is merged with a merge commit (no squash, no rebase). Commit messages follow Conventional Commits. Never push code that doesn't build. Before pushing code, run `dotnet build PosOrderRelay.slnx` and `python .github/scripts/check_references.py .` With Docker running, the scenario test runs with `dotnet test --project aspire/ScenarioTests`. The check's own tests run with `python -m unittest discover -s .github/scripts`.

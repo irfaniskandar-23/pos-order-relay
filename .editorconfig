@@ -1,0 +1,84 @@
+# The code style for the whole repository. Editors look upward from each file and stop
+# at the first .editorconfig with root = true, so this one file covers every project.
+# Rules set to warning fail the build (EnforceCodeStyleInBuild + TreatWarningsAsErrors).
+root = true
+
+# Every file: UTF-8 without the hidden BOM marker. Visual Studio once added one to a .csproj (M0.1).
+# Editors follow this when they save. The build doesn't check encodings.
+[*]
+charset = utf-8
+
+[*.cs]
+
+# var only when the type is written on the same line:
+#   var orders = new List<Order>();   int retryCount = 3;   Order order = GetOrder(id);
+csharp_style_var_for_built_in_types = false
+csharp_style_var_when_type_is_apparent = true
+csharp_style_var_elsewhere = false
+# IDE0007 "use var" and IDE0008 "use the explicit type"
+dotnet_diagnostic.IDE0007.severity = warning
+dotnet_diagnostic.IDE0008.severity = warning
+
+# Braces always, even around one line, so a second line can't slip outside the if.
+csharp_prefer_braces = true
+# IDE0011 "add braces"
+dotnet_diagnostic.IDE0011.severity = warning
+
+# Naming. Each rule = which names (symbols) + how they must look (style).
+# When two rules match a name, the more specific one wins: a private const is PascalCase.
+
+# Private fields: _camelCase, e.g. _orderStore
+dotnet_naming_symbols.private_fields.applicable_kinds = field
+dotnet_naming_symbols.private_fields.applicable_accessibilities = private
+dotnet_naming_style.underscore_camel_case.capitalization = camel_case
+dotnet_naming_style.underscore_camel_case.required_prefix = _
+dotnet_naming_rule.private_fields_are_underscore_camel_case.symbols = private_fields
+dotnet_naming_rule.private_fields_are_underscore_camel_case.style = underscore_camel_case
+dotnet_naming_rule.private_fields_are_underscore_camel_case.severity = warning
+
+# Constants: PascalCase, e.g. MaxRetryCount
+dotnet_naming_symbols.constants.applicable_kinds = field, local
+dotnet_naming_symbols.constants.applicable_accessibilities = *
+dotnet_naming_symbols.constants.required_modifiers = const
+dotnet_naming_style.pascal_case.capitalization = pascal_case
+dotnet_naming_rule.constants_are_pascal_case.symbols = constants
+dotnet_naming_rule.constants_are_pascal_case.style = pascal_case
+dotnet_naming_rule.constants_are_pascal_case.severity = warning
+
+# Interfaces: I + PascalCase, e.g. IOrderStore
+dotnet_naming_symbols.interfaces.applicable_kinds = interface
+dotnet_naming_symbols.interfaces.applicable_accessibilities = *
+dotnet_naming_style.i_pascal_case.capitalization = pascal_case
+dotnet_naming_style.i_pascal_case.required_prefix = I
+dotnet_naming_rule.interfaces_are_i_pascal_case.symbols = interfaces
+dotnet_naming_rule.interfaces_are_i_pascal_case.style = i_pascal_case
+dotnet_naming_rule.interfaces_are_i_pascal_case.severity = warning
+
+# Classes, records, methods, properties and the like: PascalCase, e.g. OrderRelay, SendAsync()
+dotnet_naming_symbols.types_and_members.applicable_kinds = namespace, class, struct, enum, delegate, method, property, event, local_function
+dotnet_naming_symbols.types_and_members.applicable_accessibilities = *
+dotnet_naming_rule.types_and_members_are_pascal_case.symbols = types_and_members
+dotnet_naming_rule.types_and_members_are_pascal_case.style = pascal_case
+dotnet_naming_rule.types_and_members_are_pascal_case.severity = warning
+
+# Local variables and parameters: camelCase, e.g. retryCount, orderId
+dotnet_naming_symbols.locals_and_parameters.applicable_kinds = local, parameter
+dotnet_naming_symbols.locals_and_parameters.applicable_accessibilities = *
+dotnet_naming_style.camel_case.capitalization = camel_case
+dotnet_naming_rule.locals_and_parameters_are_camel_case.symbols = locals_and_parameters
+dotnet_naming_rule.locals_and_parameters_are_camel_case.style = camel_case
+dotnet_naming_rule.locals_and_parameters_are_camel_case.severity = warning
+
+# IDE1006 "naming rule violation": the build reads this line, not the severities above.
+dotnet_diagnostic.IDE1006.severity = warning
+
+# Empty lines. Microsoft marks these three rules experimental: they may change or go away.
+# No two empty lines in a row (IDE2000)
+dotnet_style_allow_multiple_blank_lines_experimental = false
+dotnet_diagnostic.IDE2000.severity = warning
+# An empty line after a closing } before the next statement (IDE2003)
+dotnet_style_allow_statement_immediately_after_block_experimental = false
+dotnet_diagnostic.IDE2003.severity = warning
+# No empty line between two closing } (IDE2002)
+csharp_style_allow_blank_lines_between_consecutive_braces_experimental = false
+dotnet_diagnostic.IDE2002.severity = warning
