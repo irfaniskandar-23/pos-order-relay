@@ -24,6 +24,10 @@ csharp_prefer_braces = true
 # IDE0011 "add braces"
 dotnet_diagnostic.IDE0011.severity = warning
 
+# Spacing and indentation, as Visual Studio's Format Document (Ctrl+K, Ctrl+D) lays them out.
+# IDE0055 "fix formatting"
+dotnet_diagnostic.IDE0055.severity = warning
+
 # Naming. Each rule = which names (symbols) + how they must look (style).
 # When two rules match a name, the more specific one wins: a private const is PascalCase.
 
