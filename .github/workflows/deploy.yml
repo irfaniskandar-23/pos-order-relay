@@ -128,9 +128,11 @@ jobs:
       # The names end with a code Bicep makes unique to the resource group (infra/main.bicep).
       - name: Find the apps
         run: |
+          # Asked for as one record, so tsv prints "name<tab>host" on one line. A list would print
+          # one value per line, and read would get only the name.
           app() {
             az "$1" list --resource-group "$RESOURCE_GROUP" \
-              --query "[?starts_with(name, '$2-')] | [0].[name, defaultHostName]" --output tsv
+              --query "[?starts_with(name, '$2-')] | [0].{name: name, host: defaultHostName}" --output tsv
           }
           read -r name host <<< "$(app webapp mock-pos)"
           echo "MOCK_POS=$name" >> "$GITHUB_ENV"; echo "MOCK_POS_HOST=$host" >> "$GITHUB_ENV"
