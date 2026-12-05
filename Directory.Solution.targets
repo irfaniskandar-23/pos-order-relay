@@ -1,0 +1,12 @@
+<Project>
+  <!-- Restoring the solution skips the Function App's own after-restore step, which prepares the
+       Functions extensions, so a clean build would warn AZFW0108. This target walks the solution's
+       projects and runs that step. It's Microsoft's fix, copied as-is:
+       https://learn.microsoft.com/azure/azure-functions/errors-diagnostics/msbuild-sdk-rules/azfw0108 -->
+  <Target Name="_RecursiveGenerateFunctionsExtensionProject" AfterTargets="Restore">
+    <MSBuild Projects="@(ProjectReference)" Targets="_RecursiveGenerateFunctionsExtensionProject"
+      SkipNonexistentProjects="true" SkipNonexistentTargets="true" />
+    <MSBuild Projects="@(ProjectReference)" Targets="GenerateFunctionsExtensionProject"
+      SkipNonexistentProjects="true" SkipNonexistentTargets="true" />
+  </Target>
+</Project>

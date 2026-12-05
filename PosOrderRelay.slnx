@@ -1,4 +1,7 @@
 <Solution>
+  <Folder Name="/order-plane/">
+    <Project Path="order-plane/src/OrderPlane.Functions/OrderPlane.Functions.csproj" />
+  </Folder>
   <Folder Name="/shared/">
     <Project Path="shared/AdminApi/AdminApi.csproj" />
     <Project Path="shared/PosApi/PosApi.csproj" />
