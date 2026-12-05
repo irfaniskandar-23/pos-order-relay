@@ -1,5 +1,6 @@
+using System.Net.Http.Json;
+using System.Reflection;
 using Aspire.Hosting;
-using Aspire.Hosting.ApplicationModel;
 using Aspire.Hosting.Testing;
 using Azure.Messaging.ServiceBus;
 using Xunit;
@@ -15,12 +16,21 @@ public class LocalRunTests
         await using DistributedApplication app = await appHost.BuildAsync(ct);
         await app.StartAsync(ct);
 
-        foreach (string name in new[] { "service-bus", "ops-portal", "mock-pos" })
+        foreach (string name in new[] { "service-bus", "order-plane", "ops-portal", "mock-pos" })
         {
             await app.ResourceNotifications.WaitForResourceHealthyAsync(name, ct);
         }
-        // The Function App has no health check until /health/ready, so running is the most it can show.
-        await app.ResourceNotifications.WaitForResourceAsync("order-plane", KnownResourceStates.Running, ct);
+
+        // Each app's alive check answers with the build it runs: the same build as this test,
+        // since one build compiles them all (ADR-0025 §7).
+        string thisBuild = typeof(LocalRunTests).Assembly
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion;
+        foreach (string name in new[] { "order-plane", "ops-portal", "mock-pos" })
+        {
+            using HttpClient http = app.CreateHttpClient(name);
+            AliveAnswer? alive = await http.GetFromJsonAsync<AliveAnswer>("/alive", ct);
+            Assert.Equal(new AliveAnswer("Healthy", thisBuild), alive);
+        }
 
         string? connectionString = await app.GetConnectionStringAsync("service-bus", ct);
         await using var client = new ServiceBusClient(connectionString);
@@ -30,3 +40,6 @@ public class LocalRunTests
         Assert.Equal("hello", received?.Body.ToString());
     }
 }
+
+// What /alive answers. The test reads it as an outside caller would, so it doesn't reuse the apps' type.
+internal sealed record AliveAnswer(string Status, string Version);

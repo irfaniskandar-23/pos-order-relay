@@ -1,7 +1,7 @@
 # ADR-0025: CI/CD and deployment: test in containers, deploy only what changed, straight to live
 
 - **Status:** Accepted
-- **Date:** 2026-12-04. Revised 2026-12-05: the build checks the Bicep, §5 corrects what the previewer needs, and §6 lists everything the bootstrap script sets up.
+- **Date:** 2026-12-04. Revised 2026-12-05: the build checks the Bicep, §5 corrects what the previewer needs, §6 lists everything the bootstrap script sets up, §4 adds the root build files and counts changes since the last deploy that succeeded, and §8 decides how each build is identified ([Q13](../../open-questions.md)).
 - **Deciders:** Project owner
 
 ## Context
@@ -69,10 +69,12 @@ flowchart LR
 | `simulators/MockPos/` | The mock POS is deployed |
 | Anything in `shared/` | All three apps are deployed |
 | `infra/` | Bicep runs, then all three apps are deployed |
+| The build files at the root: `Directory.Build.props`, `Directory.Packages.props`, `global.json` | The same as `infra/`. They hold the .NET version, which the Bicep reads, and the package versions. |
 | Only docs | Nothing |
 
 - **The order is fixed: Bicep, then the mock POS, then the order plane, then the portal.** Infrastructure comes before apps, and each server comes before the app that calls it, so a caller never sends a new request shape to a server still running the old one.
 - **The `shared/` and `infra/` rows are blunt on purpose.** Deploying all three is always correct, and a precise map of which shared project goes to which app would drift.
+- **Changes are counted since the last deploy that succeeded**, not only since the previous commit. A change whose deploy failed, or whose run GitHub dropped while another deploy was running, goes out with the next deploy.
 - **A manual "deploy everything" button** runs the full sequence, for the first deploy and for repairs.
 - The Grab simulator is never deployed.
 
@@ -103,14 +105,16 @@ It's rerun after a rebuild, a new subscription or a renamed repository.
 
 ### 7. After a deploy: the alive check; when something breaks: revert
 
-- **Each deployed app answers `/alive`** if it started. It doesn't touch the database, so it costs no wakes. The workflow calls it after each deploy, and if an app doesn't answer, the run goes red and GitHub e-mails the owner.
+- **Each deployed app answers `/alive`** if it started, with the build it runs (§8). It doesn't touch the database, so it costs no wakes. The workflow calls it after each deploy and waits until the new build answers. If it doesn't, the run goes red and GitHub e-mails the owner.
 - **This is called the "alive check"**, because "health check" already names the circuit breaker's call to the POS ([ADR-0003 §9](../order-plane/0003-order-plane.md#9-automatic-recovery)). The deeper `/health/ready` wakes the database, and stays a manual step before a demo ([ADR-0022 §4](../order-plane/0022-order-plane-security.md#4-ops-app-and-owners-laptop--admin-endpoints-and-healthready)).
 - **A bad deploy is undone with `git revert` in a pull request.** It's tested and deployed like any change, and it never rewrites history.
 - How a database change is undone belongs to schema deployment ([Q8](../../open-questions.md)).
 
-### 8. Not decided here: versioning and releases
+### 8. Each build is identified by its commit
 
-What identifies each deployed build, Git tags, GitHub Releases and release notes are open ([Q13](../../open-questions.md)). They're decided before the deploy workflow is written, because the alive check and the portal header ([PRD OPS-1](../../product/prd.md#72-ops-portal-page)) show the deployed version.
+- **The commit identifies each deployed build.** The .NET SDK adds the commit's SHA to every app's version, for example `1.0.0+3f2a9c…` ([Microsoft Learn](https://learn.microsoft.com/dotnet/core/compatibility/sdk/8.0/source-link)), so there's nothing to build. `/alive` answers with it (§7), and the portal header shows it ([PRD OPS-1](../../product/prd.md#72-ops-portal-page)).
+- **Every merge that changes an app is a release.** There's no separate release step. The deploy workflow's runs on GitHub record what went live, and when ([B3](../../product/discovery.md#b3)).
+- **No Git tags, GitHub Releases or release notes for now.** Semantic versions and release notes are P2 ([PRD §10](../../product/prd.md#future-considerations-p2)).
 
 ## Options considered
 
@@ -197,8 +201,8 @@ Option B buys an early look at Azure-only problems with a second environment and
 
 1. [x] Write `infra/bootstrap.ps1`: the resource group, the two identities with their OIDC trust and roles ([bootstrap.ps1](../../../infra/bootstrap.ps1)). ADR-0010's Entra setup joins it in M4.
 2. [x] Write the pull-request workflow: `what-changed`, the checks in §1, and `all-checks-passed` ([pull-request.yml](../../../.github/workflows/pull-request.yml)). Each later check joins it when its code arrives.
-3. [ ] Write the deploy workflow, after deciding [Q13](../../open-questions.md): build and test `main`, the map and order in §4, the alive checks, and the manual "deploy everything" button.
+3. [x] Write the deploy workflow: build and test `main`, the map and order in §4, the alive checks, and the manual "deploy everything" button ([deploy.yml](../../../.github/workflows/deploy.yml)).
 4. [x] Require `all-checks-passed` in the ruleset **only after** the workflow that produces it is on `main`. Until then, every pull request would wait for a check that never runs.
 5. [x] Switch on CodeQL's default setup.
-6. [ ] Expose `/alive` in production from `shared/ServiceDefaults`. Aspire's template maps it in development only.
+6. [x] Expose `/alive` in production from `shared/ServiceDefaults`. Aspire's template maps it in development only ([Extensions.cs](../../../shared/ServiceDefaults/Extensions.cs)). The order plane answers it with a function of its own ([Alive.cs](../../../order-plane/src/OrderPlane.Functions/Alive.cs)).
 7. [x] Measure the scenario tests on GitHub's runners: about 2½ minutes for the job ([measured](../../engineering/developer-experience.md#continuous-integration)).
