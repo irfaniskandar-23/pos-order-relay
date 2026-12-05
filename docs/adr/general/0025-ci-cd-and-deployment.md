@@ -1,7 +1,7 @@
 # ADR-0025: CI/CD and deployment: test in containers, deploy only what changed, straight to live
 
 - **Status:** Accepted
-- **Date:** 2026-12-04. Revised 2026-12-05: the build checks the Bicep, and §6 lists everything the bootstrap script sets up.
+- **Date:** 2026-12-04. Revised 2026-12-05: the build checks the Bicep, §5 corrects what the previewer needs, and §6 lists everything the bootstrap script sets up.
 - **Deciders:** Project owner
 
 ## Context
@@ -79,7 +79,7 @@ flowchart LR
 ### 5. Bicep runs only when `infra/` changes, and is previewed on the pull request
 
 - A pull request that changes `infra/` shows Bicep's **what-if** result, the list of what would change in Azure, without changing anything. Because there's no staging, this is the one look before a change goes live.
-- The preview runs as a read-only identity, using `--validation-level ProviderNoRbac` ([Microsoft Learn](https://learn.microsoft.com/azure/azure-resource-manager/bicep/deploy-what-if#what-if-commands)).
+- The preview runs as an identity that can only read and preview. `--validation-level ProviderNoRbac` makes what-if check only read access on each resource, but the preview itself still needs the `Microsoft.Resources/deployments/whatIf/action` permission ([Microsoft Learn](https://learn.microsoft.com/azure/azure-resource-manager/bicep/deploy-what-if#required-permissions)), which Reader lacks. So the previewer has Reader plus a custom role with that one permission. A preview changes nothing.
 - So CI touches Azure in only two ways: this read-only preview, and the deploy after a merge.
 
 ### 6. Signing in to Azure: two robot identities, no secrets
@@ -89,7 +89,7 @@ There are no publish profiles and no stored passwords. GitHub proves on each run
 | Identity | Trusted for | Can do |
 |---|---|---|
 | **Deployer** | Runs on `main` only | Change this project's resource group, including granting the apps' managed identities their roles, but never a role that grants roles, and never to a person. Nothing outside the resource group. |
-| **Previewer** | Pull requests | Read only |
+| **Previewer** | Pull requests | Read, and preview with what-if. Nothing else. |
 
 Pull requests from forks get no sign-in.
 

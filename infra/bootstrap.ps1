@@ -10,7 +10,8 @@
     1. Registers the resource providers that main.bicep uses. The deployer can't: it sees only the resource group.
     2. Creates the resource group.
     3. Creates the resource group's $1 monthly budget alert (ADR-0008).
-    4. Creates the two robot identities that GitHub Actions signs in as, with their roles and OIDC trust.
+    4. Creates the two robot identities that GitHub Actions signs in as, with their roles and OIDC trust,
+       and the custom role that lets the previewer run what-if.
     5. Saves the IDs the workflows sign in with as GitHub secrets.
 
     The admin API's Entra setup (ADR-0022 action item 3) joins this script in M4, with the admin API.
@@ -109,9 +110,26 @@ function Grant-Role($identity, [string] $role, [string] $condition) {
     Write-Host "Role: $role for $($identity.name)"
 }
 
-# The previewer runs the what-if preview on pull requests (ADR-0025 §5). Reader: it can't change anything.
+# The previewer runs the what-if preview on pull requests (ADR-0025 §5). It can read, and preview, nothing else.
+# Reader alone isn't enough: what-if needs one more permission (Microsoft Learn, "Required permissions":
+# https://learn.microsoft.com/azure/azure-resource-manager/bicep/deploy-what-if#required-permissions).
+# A custom role holds just that permission. A preview changes nothing in Azure.
+$previewRole = 'Bicep what-if preview (pos-order-relay)'
+if (-not (az role definition list --name $previewRole --custom-role-only --output json | ConvertFrom-Json)) {
+    $roleFile = New-TemporaryFile
+    @{
+        Name             = $previewRole
+        Description      = 'Previews Bicep changes with what-if. Changes nothing.'
+        Actions          = @('Microsoft.Resources/deployments/whatIf/action')
+        AssignableScopes = @($groupId)
+    } | ConvertTo-Json | Set-Content $roleFile
+    az role definition create --role-definition "@$roleFile" --output none
+    Remove-Item $roleFile
+    Write-Host "Custom role: $previewRole created"
+}
 $previewer = New-RobotIdentity 'github-previewer' 'pull_request'
 Grant-Role $previewer 'Reader'
+Grant-Role $previewer $previewRole
 
 # The deployer runs Bicep and the deploys after a merge to main, and only there.
 $deployer = New-RobotIdentity 'github-deployer' 'ref:refs/heads/main'
