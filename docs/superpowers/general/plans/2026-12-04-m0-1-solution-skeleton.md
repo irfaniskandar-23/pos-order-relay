@@ -278,7 +278,7 @@ git commit -m "build: add the root solution, shared build settings and the share
 
 **Files:**
 - Modify: `global.json`, `Directory.Packages.props`, `.gitignore`, `PosOrderRelay.slnx`
-- Create: `order-plane/src/OrderPlane.Functions/OrderPlane.Functions.csproj`, `Program.cs`, `host.json`
+- Create: `order-plane/src/OrderPlane.Functions/OrderPlane.Functions.csproj`, `Program.cs`, `host.json`; `Directory.Solution.targets`
 
 **Interfaces:**
 - Consumes: `shared/AdminApi`, `shared/PosApi` (Task 2).
@@ -317,10 +317,12 @@ builder.Build().Run();
 
 Add `local.settings.json` to `.gitignore`. Run `dotnet sln PosOrderRelay.slnx add order-plane/src/OrderPlane.Functions --solution-folder order-plane`.
 
+`Directory.Solution.targets`: the `_RecursiveGenerateFunctionsExtensionProject` target from [Learn: AZFW0108](https://learn.microsoft.com/azure/azure-functions/errors-diagnostics/msbuild-sdk-rules/azfw0108#how-to-fix), option 2, copied as-is, with a comment saying why. Without it, restoring the solution skips the Function App's after-restore step, and every clean build warns AZFW0108.
+
 - [ ] **Step 3: Check that it builds**
 
-Run: `dotnet restore PosOrderRelay.slnx`, then `dotnet build PosOrderRelay.slnx --no-restore`
-Expected: `0 Warning(s)`, `0 Error(s)`. Building without restoring first shows warning AZFW0108 once. It doesn't fail the build, and restoring first avoids it.
+Delete `order-plane/src/OrderPlane.Functions/obj` so the build starts clean. Run: `dotnet restore PosOrderRelay.slnx`, then `dotnet build PosOrderRelay.slnx --no-restore`
+Expected: `0 Warning(s)`, `0 Error(s)`
 
 - [ ] **Step 4: Run the reference check**
 
@@ -330,7 +332,7 @@ Expected: `4 projects checked: every reference is allowed.`
 - [ ] **Step 5: Commit**
 
 ```bash
-git add global.json Directory.Packages.props .gitignore PosOrderRelay.slnx order-plane
+git add global.json Directory.Packages.props .gitignore PosOrderRelay.slnx order-plane Directory.Solution.targets
 git commit -m "chore: add the empty order plane Function App"
 ```
 
@@ -363,7 +365,7 @@ Expected: `0 Warning(s)`, `0 Error(s)`
 
 Run `dotnet add ops-portal/src/OpsPortal.Api reference order-plane/src/OrderPlane.Functions`, then `python .github/scripts/check_references.py .`
 Expected: exit 1, printing `ops-portal/src/OpsPortal.Api/OpsPortal.Api.csproj references order-plane/src/OrderPlane.Functions/OrderPlane.Functions.csproj: …`
-Then run `dotnet remove ops-portal/src/OpsPortal.Api reference order-plane/src/OrderPlane.Functions`, and check again.
+Then run `dotnet remove ops-portal/src/OpsPortal.Api reference order-plane/src/OrderPlane.Functions/OrderPlane.Functions.csproj` (the folder alone isn't found by `remove`), and check again.
 Expected: `8 projects checked: every reference is allowed.`
 
 - [ ] **Step 4: Commit**

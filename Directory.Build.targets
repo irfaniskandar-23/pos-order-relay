@@ -1,0 +1,7 @@
+<Project>
+  <!-- Read after each .csproj, so it sees the version the project really uses (ADR-0001). -->
+  <Target Name="CheckDotNetVersion" BeforeTargets="BeforeBuild">
+    <Error Condition="'$(TargetFramework)' != '$(DotNetVersion)' Or '$(TargetFrameworks)' != ''"
+           Text="$(MSBuildProjectName) sets its own .NET version. Every project uses $(DotNetVersion), set once in Directory.Build.props (ADR-0001). Remove TargetFramework or TargetFrameworks from the .csproj." />
+  </Target>
+</Project>

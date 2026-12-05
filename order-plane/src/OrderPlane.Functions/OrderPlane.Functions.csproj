@@ -1,0 +1,9 @@
+<Project Sdk="Azure.Functions.Sdk">
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Azure.Functions.Worker" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\shared\AdminApi\AdminApi.csproj" />
+    <ProjectReference Include="..\..\..\shared\PosApi\PosApi.csproj" />
+  </ItemGroup>
+</Project>

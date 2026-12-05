@@ -51,4 +51,4 @@ The design is decided before the code. Read the relevant documents before design
 
 ## Git
 
-`main` is protected. Every change arrives through a pull request and is merged with a merge commit (no squash, no rebase). Commit messages follow Conventional Commits. Never push code that doesn't build.
+`main` is protected. Every change arrives through a pull request and is merged with a merge commit (no squash, no rebase). Commit messages follow Conventional Commits. Never push code that doesn't build. Before pushing code, run `dotnet build PosOrderRelay.slnx` and `python .github/scripts/check_references.py .` The check's own tests run with `python -m unittest discover -s .github/scripts`.
