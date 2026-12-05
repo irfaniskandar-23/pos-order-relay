@@ -1,7 +1,7 @@
 # ADR-0001: Platform and runtime: Azure, Functions on the isolated worker model, Service Bus, Azure SQL
 
 - **Status:** Accepted
-- **Date:** 2026-10-30. Revised 2026-11-29: merged with the former ADR-0002 (runtime stack), and the .NET version decided.
+- **Date:** 2026-10-30. Revised 2026-11-29: merged with the former ADR-0002 (runtime stack), and the .NET version decided. Revised 2026-12-05: an outdated reason removed from the .NET 11 row.
 - **Deciders:** Project owner
 
 The stack itself, with current versions and tiers, is listed once in the [tech stack](../../architecture/architecture.md#3-tech-stack). This ADR records why it looks that way.
@@ -86,7 +86,7 @@ Evaluated on 2026-10-30 against Render's own documentation.
 |---|---|
 | AWS or GCP | Not evaluated, because the project's purpose is the Azure stack |
 | The Functions in-process model | Support ended on 10 November 2026, and Flex Consumption doesn't run it |
-| .NET 11 | Same end of support as .NET 10 (November 2028), but newly released, and it needs the newer Functions project SDK. .NET 10 has the more mature tooling (Aspire, Testcontainers, App Service images). |
+| .NET 11 | Same end of support as .NET 10 (November 2028), but newly released. .NET 10 has the more mature tooling (Aspire, Testcontainers, App Service images). |
 | Separate Function Apps for the webhook and the processor | More resources to deploy and secure, with no benefit at this scale |
 | Azure Storage Queues as the main queue | No peek-lock with a maximum delivery count and dead-letter queue in the broker, and messages are limited to 64 KB |
 | RabbitMQ or NATS JetStream | Must be self-hosted, which costs money and adds operations work |
