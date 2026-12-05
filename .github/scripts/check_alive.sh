@@ -4,6 +4,11 @@
 # take a minute or two to wake, so it tries for up to 5 minutes.
 # Usage: check_alive.sh <app's host name> <commit SHA>
 set -uo pipefail
+# An empty host name or commit is a bug in the workflow, not a sleeping app: fail now, not in 5 minutes.
+if [ -z "${1:-}" ] || [ -z "${2:-}" ]; then
+    echo "::error::check_alive.sh needs the app's host name and the commit, and got '${1:-}' and '${2:-}'."
+    exit 1
+fi
 url="https://$1/alive"
 commit=$2
 
