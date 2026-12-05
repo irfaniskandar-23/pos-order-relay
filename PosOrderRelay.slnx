@@ -10,6 +10,9 @@
     <Project Path="aspire/AppHost/AppHost.csproj" />
     <Project Path="aspire/ScenarioTests/ScenarioTests.csproj" />
   </Folder>
+  <Folder Name="/infra/">
+    <Project Path="infra/Infra.csproj" />
+  </Folder>
   <Folder Name="/ops-portal/">
     <Project Path="ops-portal/src/OpsPortal.Api/OpsPortal.Api.csproj" />
   </Folder>

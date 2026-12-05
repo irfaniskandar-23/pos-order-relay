@@ -11,6 +11,7 @@ MOCK_POS = "simulators/MockPos/MockPos.csproj"
 GRAB_ORDERS = "simulators/GrabOrders/GrabOrders.csproj"
 GRAB_SIMULATOR = "simulators/GrabSimulator/GrabSimulator.csproj"
 APP_HOST = "aspire/AppHost/AppHost.csproj"
+INFRA = "infra/Infra.csproj"
 
 def write_project(root, path, includes=()):
     """A .csproj whose ProjectReference Include values are written exactly as given."""
@@ -58,6 +59,9 @@ class ForbiddenReferences(unittest.TestCase):
 
     def test_nothing_outside_aspire_references_it(self):
         self.assert_problems(make_repo((FUNCTIONS, APP_HOST)), 1, APP_HOST)
+
+    def test_infra_references_no_project(self):
+        self.assert_problems(make_repo((INFRA, ADMIN_API)), 1, INFRA)
 
 class ReviewFocus(unittest.TestCase):
     def one_problem(self, root):
