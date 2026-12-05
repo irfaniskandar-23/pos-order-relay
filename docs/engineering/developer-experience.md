@@ -42,7 +42,12 @@ A single `aspire run` starts SQL Server, the Service Bus emulator with the `orde
 
 The emulator keeps its own data in the same SQL Server as the apps, so only one SQL Server runs. The first run downloads about 3 GB of container images. After that, everything starts in about a minute and a half, and the containers use a little over 1 GB of memory, almost all of it SQL Server (measured on the owner's laptop, 2026-12-05).
 
-Exact commands will be added once the solution exists.
+With Docker Desktop running, from the repository root:
+
+- `aspire run` starts everything and prints the dashboard's address. Without the CLI, `dotnet run --project aspire/AppHost` does the same. Ctrl+C stops it and removes the containers.
+- `dotnet test --project aspire/ScenarioTests` runs the scenario test, which starts and stops its own copy.
+
+A run that is killed instead of stopped can leave its containers behind. Remove them in Docker Desktop's Containers tab.
 
 ## Emulator limits
 

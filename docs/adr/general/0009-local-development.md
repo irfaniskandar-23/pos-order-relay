@@ -77,4 +77,4 @@ Option B is exactly the problem [P6](../../product/prd.md#p6) describes: shared 
 
 ## Action items
 
-1. [ ] Create the Aspire AppHost: SQL Server, the Service Bus emulator, Azurite, the Function App, the mock POS and the ops app. The Grab simulator isn't started with them, because it only sends orders when asked ([ADR-0021](../order-plane/0021-order-plane-testing.md#stand-ins-for-grab-and-the-pos)).
+1. [x] Create the Aspire AppHost: SQL Server, the Service Bus emulator, Azurite, the Function App, the mock POS and the ops app. The Grab simulator isn't started with them, because it only sends orders when asked ([ADR-0021](../order-plane/0021-order-plane-testing.md#stand-ins-for-grab-and-the-pos)).
