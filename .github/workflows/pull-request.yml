@@ -59,6 +59,8 @@ jobs:
       # The same build as on a laptop: it also fails on .editorconfig rules, spacing included,
       # and compiles and lints the Bicep in infra/ (ADR-0025 §1).
       - run: dotnet build PosOrderRelay.slnx
+      # The unit tests need no containers, so they run here, on the build just made (ADR-0021).
+      - run: dotnet test --project order-plane/tests/OrderPlane.UnitTests --no-build
       # Who may reference whom (ADR-0024 §4), then the check's own tests.
       - run: python3 .github/scripts/check_references.py .
       - run: python3 -m unittest discover -s .github/scripts

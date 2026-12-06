@@ -71,6 +71,7 @@ jobs:
           global-json-file: global.json
       # Built once, in Release: the tests run against this build, and it's the one deployed.
       - run: dotnet build PosOrderRelay.slnx --configuration Release
+      - run: dotnet test --project order-plane/tests/OrderPlane.UnitTests --configuration Release --no-build
       - run: python3 .github/scripts/check_references.py .
       - run: python3 -m unittest discover -s .github/scripts
       - uses: ./.github/actions/prepare-scenario-tests
