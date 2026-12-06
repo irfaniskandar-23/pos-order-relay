@@ -1,7 +1,7 @@
 # ADR-0021: Order plane: local tooling and testing
 
 - **Status:** Accepted
-- **Date:** 2026-12-02. Revised 2026-12-03: became the order plane's testing ADR, taking in the testing parts of [ADR-0009](../general/0009-local-development.md) and the Grab simulator. Revised 2026-12-06: the parked test ideas were accepted as the data model tests, and services gained unit tests with fake repositories ([ADR-0026](0026-order-plane-code-structure.md)).
+- **Date:** 2026-12-02. Revised 2026-12-03: became the order plane's testing ADR, taking in the testing parts of [ADR-0009](../general/0009-local-development.md) and the Grab simulator. Revised 2026-12-06: the parked test ideas were accepted as the data model tests, and services gained unit tests with fakes ([ADR-0026](0026-order-plane-code-structure.md)).
 - **Deciders:** Project owner
 
 ## Context
@@ -14,7 +14,7 @@ Some behaviour only shows up with a real broker: locks, retries, dead-lettering 
 
 ### Test levels
 
-1. **Unit tests** cover pure logic (mapping, failure classification, status changes) with no queue, and each service's branches with fake repositories ([ADR-0026 §4](0026-order-plane-code-structure.md#4-tests)).
+1. **Unit tests** cover the rules (failure classification, status changes), the platform adapters' mapping and the access checks, with no queue. They also cover each service's branches, with fakes in place of every piece that touches the outside world ([ADR-0026 §4](0026-order-plane-code-structure.md#4-tests)).
 2. **Integration tests use Testcontainers** to start the Service Bus emulator and SQL Server in Docker for each run, both locally and in CI.
 3. **Scenario tests** run the acceptance scenarios against the whole system started by Aspire, with the Grab simulator sending the orders.
 

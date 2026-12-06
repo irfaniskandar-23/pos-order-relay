@@ -123,10 +123,12 @@ flowchart LR
 
 ### 4.2 Components
 
+The order plane's components below are one Function App, built as ports and adapters. How its code is organized is in [ADR-0026](../adr/order-plane/0026-order-plane-code-structure.md#1-ports-and-adapters-in-one-project).
+
 | Component | Runs as | Responsibility | Detail |
 |---|---|---|---|
 | **Token endpoint** | HTTP function | Issues 1-hour tokens to Grab with OAuth client credentials, in Grab's JSON dialect. Never touches SQL. | [ADR-0022 §1](../adr/order-plane/0022-order-plane-security.md#1-grab--order-plane-oauth-client-credentials-in-grabs-dialect) |
-| **Webhook** | HTTP function | Checks the token, reads three envelope fields, and saves the order, its version and an outbox row in one transaction. Sends the message, and replies 2xx once the order is saved. | [ADR-0003 §2–3](../adr/order-plane/0003-order-plane.md#2-ingest-save-then-send) |
+| **Webhook** | HTTP function | Checks the token, reads the envelope (order ID, store ID, edit flag and, if present, the short order number), and saves the order, its version and an outbox row in one transaction. Sends the message, and replies 2xx once the order is saved. | [ADR-0003 §2–3](../adr/order-plane/0003-order-plane.md#2-ingest-save-then-send) |
 | **Outbox sweep** | Storage-queue trigger, daily timer, and called after each processor run | Sends outbox rows still unsubmitted. The daily run also tries one parked order per store. | [ADR-0003 §5](../adr/order-plane/0003-order-plane.md#5-who-sends-outbox-rows) |
 | **Processor** | Service Bus trigger | Claims the order's lease, finds the store, checks its breaker, maps the payload, and creates or updates the POS order. Classifies the result, and writes the result row, the status and any follow-up message. | [ADR-0003 §6–7](../adr/order-plane/0003-order-plane.md#6-processing-an-order) |
 | **Circuit breaker** | One `PosStoreBreakers` row per POS store | Opens after repeated "POS down" results. While it's open, the store's orders wait without using attempts, and a health check checks the POS. | [ADR-0003 §9](../adr/order-plane/0003-order-plane.md#9-automatic-recovery) |
