@@ -1,7 +1,7 @@
 # ADR-0021: Order plane: local tooling and testing
 
-- **Status:** Accepted, except the [parked test ideas](#parked-ideas-decided-before-m1), which are decided before M1.
-- **Date:** 2026-12-02. Revised 2026-12-03: became the order plane's testing ADR, taking in the testing parts of [ADR-0009](../general/0009-local-development.md) and the Grab simulator.
+- **Status:** Accepted
+- **Date:** 2026-12-02. Revised 2026-12-03: became the order plane's testing ADR, taking in the testing parts of [ADR-0009](../general/0009-local-development.md) and the Grab simulator. Revised 2026-12-06: the parked test ideas were accepted as the data model tests, and services gained unit tests with fakes ([ADR-0026](0026-order-plane-code-structure.md)).
 - **Deciders:** Project owner
 
 ## Context
@@ -14,7 +14,7 @@ Some behaviour only shows up with a real broker: locks, retries, dead-lettering 
 
 ### Test levels
 
-1. **Unit tests** cover pure logic (mapping, failure classification, status changes) with no queue.
+1. **Unit tests** cover the rules (failure classification, status changes), the platform adapters' mapping and the access checks, with no queue. They also cover each service's branches, with fakes in place of every piece that touches the outside world ([ADR-0026 §4](0026-order-plane-code-structure.md#4-tests)).
 2. **Integration tests use Testcontainers** to start the Service Bus emulator and SQL Server in Docker for each run, both locally and in CI.
 3. **Scenario tests** run the acceptance scenarios against the whole system started by Aspire, with the Grab simulator sending the orders.
 
@@ -29,12 +29,13 @@ The commands, and the emulators' limits, are in [developer-experience.md](../../
   - It runs when asked, and `aspire run` doesn't start it. The demo script, `demo.ps1`, tells the story and calls the simulator to send orders ([demo](../../engineering/demo.md#the-outage-script)).
   - A `.http` file next to it sends a single request by hand.
 - **The mock POS is an ASP.NET Core minimal API with its own database** ([architecture §4.2](../../architecture/architecture.md#42-components)). Its failure-mode switches let the tests and the demo cause each failure on purpose ([PRD DEMO-2](../../product/prd.md#76-demo-data-and-failure-modes)).
+  - It reaches its database with EF Core and applies its own migrations when it starts. It's a stand-in, so Learn's trade-offs for migrating at startup are accepted there, and its deploy needs no extra step. The order plane does it differently ([ADR-0026 §3](0026-order-plane-code-structure.md#3-schema-changes-ef-core-migrations-applied-by-the-deploy)).
 
-### Parked ideas, decided before M1
+### Data model tests
 
-These were parked during the [data model](../../architecture/data-model.md) review so they aren't lost. Each one will be accepted, changed or dropped before M1.
+These integration tests run against SQL Server in Testcontainers, and guard the [data model](../../architecture/data-model.md)'s rules. They were parked during its review and accepted on 2026-12-06.
 
-| Idea | What it guards | Raised at |
+| Test | What it guards | Raised at |
 |---|---|---|
 | **Matching columns have one type and one collation in every table.** A query on `sys.columns` fails the build if, for example, `OrderId` or `PosStoreId` differs between tables. | Joins never need a hidden conversion (`CONVERT_IMPLICIT`), which can stop an index being used | [Keys and relationships](../../architecture/data-model.md#keys-and-relationships) |
 | **Every value of a C# enum is accepted by its `CHECK`**, for `Orders.Status` and `OutboxMessages.ProcessingType` | The enum and the database's list can't drift apart | [`Orders`](../../architecture/data-model.md#dboorders), [`OutboxMessages`](../../architecture/data-model.md#dbooutboxmessages) |
@@ -104,4 +105,5 @@ Option A costs a Docker dependency and some start-up time per integration run. I
 2. [ ] Build the Grab simulator and `simulators/GrabOrders`, the order builder it shares with the tests.
 3. [x] Measure the scenario tests' duration and reliability on GitHub-hosted runners: about 2½ minutes for the job, green twice ([measured](../../engineering/developer-experience.md#continuous-integration)).
 4. [ ] Decide how the mock POS's failure-mode switches are protected ([Q5](../../open-questions.md)).
-5. [ ] Accept, change or drop each parked idea before M1.
+5. [x] Accept, change or drop each parked idea before M1: all accepted, as the [data model tests](#data-model-tests).
+6. [ ] Write the data model tests with the first migration ([ADR-0026](0026-order-plane-code-structure.md#action-items)).

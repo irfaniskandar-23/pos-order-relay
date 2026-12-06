@@ -59,7 +59,7 @@ There's one solution file at the root, so a single `dotnet build` builds and che
 
 ### 2. One project per app, split only for a reference
 
-Each app is one project, and its code is organized in folders. An app gets a second project only when something outside it must reference part of it. How the code inside each app is organized is decided before its first feature ([Q11](../../open-questions.md)).
+Each app is one project, and its code is organized in folders. An app gets a second project only when something outside it must reference part of it. How the code inside each app is organized is decided before its first feature: for the order plane in [ADR-0026](../order-plane/0026-order-plane-code-structure.md), and for the ops portal before M3 ([Q11](../../open-questions.md)).
 
 ### 3. Code two projects need goes into a small project of its own
 
@@ -173,4 +173,4 @@ Option B is familiar, but it hides the boundary this design depends on: two prod
 1. [ ] Scaffold the folders, projects and root solution in M0.
 2. [ ] Add the reference check to CI in M0.
 3. [ ] Write the root `CLAUDE.md` with these rules, plus "every design decision follows the ADRs".
-4. [ ] Decide the code structure inside each app before its first feature ([Q11](../../open-questions.md)).
+4. [ ] Decide the code structure inside each app before its first feature: the order plane's is [ADR-0026](../order-plane/0026-order-plane-code-structure.md), and the ops portal's is still open ([Q11](../../open-questions.md)).

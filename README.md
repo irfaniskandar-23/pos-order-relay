@@ -2,7 +2,7 @@
 
 Get delivery-platform orders into a restaurant POS reliably, and give support a clear view of every order. Built on Azure Functions, Azure Service Bus, Azure SQL and an ASP.NET Core + React ops portal.
 
-> **Status: Design complete.** The product, the architecture, the [repository layout](docs/adr/general/0024-monorepo-layout.md) and [CI/CD](docs/adr/general/0025-ci-cd-and-deployment.md) are decided. Next comes milestone M0: the scaffold, local development and the pipeline ([release plan](docs/product/prd.md#10-release-plan)).
+> **Status: M1 in progress.** M0 is done: the three apps run locally with one `aspire run`, every pull request is tested in containers, and each merge to `main` deploys what changed to Azure for about $0 ([CI/CD](docs/adr/general/0025-ci-cd-and-deployment.md)). M1 builds the orders flow: the token endpoint, the webhook, the outbox, the processor, the Grab adapter and the mock POS ([release plan](docs/product/prd.md#10-release-plan)).
 
 ## The problem in one paragraph
 

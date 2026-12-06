@@ -1,7 +1,7 @@
 # ADR-0007: One adapter per delivery platform
 
 - **Status:** Accepted
-- **Date:** 2026-10-30. Revised 2026-11-30: "channel" renamed to "platform" everywhere. Revised 2026-12-03: the safe-field lists moved out of the adapter into `shared/SafeFields`.
+- **Date:** 2026-10-30. Revised 2026-11-30: "channel" renamed to "platform" everywhere. Revised 2026-12-03: the safe-field lists moved out of the adapter into `shared/SafeFields`. Revised 2026-12-06: `CanonicalOrder` renamed `StandardOrder`, a plain name.
 - **Deciders:** Project owner
 
 ## Context
@@ -18,7 +18,7 @@ if (platform == "grab") { /* ... */ } else if (platform == "foodpanda") { /* ...
 
 ## Decision
 
-Each platform gets **one adapter** behind a shared interface (the Strategy pattern). Everything platform-specific lives inside its adapter, and the rest of the pipeline only ever sees a platform code and a canonical order.
+Each platform gets **one adapter** behind a shared interface (the Strategy pattern). Everything platform-specific lives inside its adapter, and the rest of the pipeline only ever sees a platform code and a standard order: every platform's order in our one shape.
 
 ```mermaid
 flowchart LR
@@ -36,7 +36,7 @@ public interface IPlatformAdapter
 {
     string Platform { get; }                            // short code: "grab"
     InboundEnvelope ReadEnvelope(string rawBody);       // ingest: order ID, store ID, edit flag, optional short order number
-    CanonicalOrder ToCanonical(string rawPayload);      // processor: full mapping
+    StandardOrder ToStandardOrder(string rawPayload);   // processor: full mapping
 }
 ```
 
@@ -61,7 +61,7 @@ public interface IPlatformAdapter
 - The pipeline is written and tested once.
 
 **Cons:**
-- The canonical order model has to be general enough for several platforms, and only Grab's shape is known today.
+- The standard order shape has to be general enough for several platforms, and only Grab's shape is known today.
 
 ### Option B: `if`/`else` per platform in each stage
 
@@ -101,11 +101,11 @@ Option A isolates platforms at the boundary, where their differences actually ar
 
 - **Easier:** adding a platform means writing one adapter plus its tests.
 - **Harder:** a platform's knowledge sits in two places, its adapter and its list in `shared/SafeFields`. Forgetting the list is safe, because an unlisted field stays masked.
-- **Harder:** the canonical order model must stay general, and it's checked against a second platform's shape only when one is added.
+- **Harder:** the standard order shape must stay general, and it's checked against a second platform's shape only when one is added.
 - **Revisit when:** a second platform's authentication can't fit the order plane's token endpoint ([ADR-0022 §1](0022-order-plane-security.md#1-grab--order-plane-oauth-client-credentials-in-grabs-dialect)).
 
 ## Action items
 
-1. [ ] Define `IPlatformAdapter`, `InboundEnvelope` and `CanonicalOrder` in the first build slice.
+1. [ ] Define `IPlatformAdapter`, `InboundEnvelope` and `StandardOrder` in the first build slice.
 2. [ ] Write the Grab adapter from GrabFood API v1.1.3, with contract tests.
 3. [ ] Write a fake adapter test proving that the pipeline needs no change for a second platform.

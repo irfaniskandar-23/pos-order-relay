@@ -1,7 +1,7 @@
 # ADR-0022: Order plane security: Grab's token, the store check, the POS key and admin access
 
 - **Status:** Accepted
-- **Date:** 2026-12-03. Split from [ADR-0010](../general/0010-security-boundaries.md), where these decisions were made between 2026-10-30 and 2026-11-30. Revised 2026-12-04, when the admin endpoints' checks moved here from ADR-0010.
+- **Date:** 2026-12-03. Split from [ADR-0010](../general/0010-security-boundaries.md), where these decisions were made between 2026-10-30 and 2026-11-30. Revised 2026-12-04, when the admin endpoints' checks moved here from ADR-0010. Revised 2026-12-06: how the token endpoint runs locally (§1), and the POS key confirmed (§3).
 - **Deciders:** Project owner
 
 ## Context
@@ -101,6 +101,12 @@ sequenceDiagram
 
 **App Service Authentication is not switched on for the order plane**, because it could intercept Grab's webhook calls. The webhook checks the token in its own code, as above.
 
+**Running locally** (on a laptop under Aspire, and in the tests) there is no Key Vault, because it has no local emulator and each run gets a throwaway copy of everything ([ADR-0009](../general/0009-local-development.md)):
+- **In the Development environment only, the token endpoint signs with an RSA key created in memory at startup.** The webhook checks tokens against that key's public half. The key dies with the process.
+- **The OAuth clients come from the AppHost's configuration**, under the same `OAuthClients` names, so the code that checks them is the same.
+- **Outside Development, only the Key Vault signer is registered**, so a live app can never sign with an in-memory key.
+- The Key Vault path is therefore checked only in Azure, once deployed.
+
 **Rotation** is done by script, never by Key Vault's automated rotation ([ADR-0008](../general/0008-zero-cost-hosting.md#keeping-key-vault-at-cents)):
 - **The secret:** write the new hash and move the old one to `PreviousSecretHash`. Wait one configuration reload (30 minutes), give the new secret to the client, then delete the old hash.
 - **The signing key:** create a new key version. The webhook trusts both public keys until the last token signed with the old one has expired.
@@ -117,6 +123,8 @@ The token proves "this is Grab", not which store an order is for. **The store co
 - **The POS identifies its customers by API key.** One key per POS customer covers all of that customer's stores.
 - **The key is stored raw in Key Vault, as `PosKeys--{PosCustomerId}`, because we have to send it.** It's cached after the first read.
 - A missing key, or a 401 or 403 from the POS, parks the order as `REQUIRE_SETUP` ([ADR-0003 §7](0003-order-plane.md#7-classifying-results-did-the-pos-answer)).
+- **Confirmed on 2026-12-06.** The POS API is our own company's, but its one contract identifies each customer by its own key. `REQUIRE_SETUP` for a missing or refused key, and the demo's expired-key switch ([PRD DEMO-2](../../product/prd.md#76-demo-data-and-failure-modes)), rest on that. A single identity for the relay was rejected: it would let a relay bug write into the wrong customer's POS.
+- **Running locally,** the keys come from the AppHost's configuration under the same `PosKeys` names, matching the keys the mock POS is seeded with.
 
 ### 4. Ops app and owner's laptop → admin endpoints and `/health/ready`
 

@@ -57,7 +57,7 @@ The order plane works without the ops portal, and the portal never writes order 
 | Re-running orders | Ops app → order plane's admin endpoint | An Entra token with the `Orders.Admin` role, and the request and response records in `shared/AdminApi`. The order plane stores no people; who clicked is in the ops audit log. | [ADR-0022 §4](../adr/order-plane/0022-order-plane-security.md#4-ops-app-and-owners-laptop--admin-endpoints-and-healthready), [ADR-0014 §4](../adr/ops-portal/0014-ops-portal.md#4-re-runs-go-through-the-order-planes-admin-endpoint) |
 | Safe fields for masking | `shared/SafeFields` → ops app's masker | One list per platform of the payload fields that are safe to show. The masker masks everything else. A pull request that changes a platform's adapter checks its list too. | [ADR-0024](../adr/general/0024-monorepo-layout.md#3-code-two-projects-need-goes-into-a-small-project-of-its-own), [ADR-0007](../adr/order-plane/0007-platform-adapters.md), [ADR-0014 §5](../adr/ops-portal/0014-ops-portal.md#5-masking-on-the-server-with-an-allow-list-per-platform) |
 
-The code both apps use sits in `shared/`, and neither app references the other's projects ([ADR-0024](../adr/general/0024-monorepo-layout.md)). Who creates and changes the `ops` views is still open ([Q8](../open-questions.md)).
+The code both apps use sits in `shared/`, and neither app references the other's projects ([ADR-0024](../adr/general/0024-monorepo-layout.md)). The order plane owns the `ops` views, and creates and changes them in its EF Core migrations, like its tables ([ADR-0026 §3](../adr/order-plane/0026-order-plane-code-structure.md#3-schema-changes-ef-core-migrations-applied-by-the-deploy)).
 
 ## 3. Tech stack
 
@@ -123,10 +123,12 @@ flowchart LR
 
 ### 4.2 Components
 
+The order plane's components below are one Function App, built as ports and adapters. How its code is organized is in [ADR-0026](../adr/order-plane/0026-order-plane-code-structure.md#1-ports-and-adapters-in-one-project).
+
 | Component | Runs as | Responsibility | Detail |
 |---|---|---|---|
 | **Token endpoint** | HTTP function | Issues 1-hour tokens to Grab with OAuth client credentials, in Grab's JSON dialect. Never touches SQL. | [ADR-0022 §1](../adr/order-plane/0022-order-plane-security.md#1-grab--order-plane-oauth-client-credentials-in-grabs-dialect) |
-| **Webhook** | HTTP function | Checks the token, reads three envelope fields, and saves the order, its version and an outbox row in one transaction. Sends the message, and replies 2xx once the order is saved. | [ADR-0003 §2–3](../adr/order-plane/0003-order-plane.md#2-ingest-save-then-send) |
+| **Webhook** | HTTP function | Checks the token, reads the envelope (order ID, store ID, edit flag and, if present, the short order number), and saves the order, its version and an outbox row in one transaction. Sends the message, and replies 2xx once the order is saved. | [ADR-0003 §2–3](../adr/order-plane/0003-order-plane.md#2-ingest-save-then-send) |
 | **Outbox sweep** | Storage-queue trigger, daily timer, and called after each processor run | Sends outbox rows still unsubmitted. The daily run also tries one parked order per store. | [ADR-0003 §5](../adr/order-plane/0003-order-plane.md#5-who-sends-outbox-rows) |
 | **Processor** | Service Bus trigger | Claims the order's lease, finds the store, checks its breaker, maps the payload, and creates or updates the POS order. Classifies the result, and writes the result row, the status and any follow-up message. | [ADR-0003 §6–7](../adr/order-plane/0003-order-plane.md#6-processing-an-order) |
 | **Circuit breaker** | One `PosStoreBreakers` row per POS store | Opens after repeated "POS down" results. While it's open, the store's orders wait without using attempts, and a health check checks the POS. | [ADR-0003 §9](../adr/order-plane/0003-order-plane.md#9-automatic-recovery) |

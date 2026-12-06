@@ -1,7 +1,7 @@
 # ADR-0025: CI/CD and deployment: test in containers, deploy only what changed, straight to live
 
 - **Status:** Accepted
-- **Date:** 2026-12-04. Revised 2026-12-05: the build checks the Bicep, §5 corrects what the previewer needs, §6 lists everything the bootstrap script sets up, §4 adds the root build files and counts changes since the last deploy that succeeded, and §8 decides how each build is identified ([Q13](../../open-questions.md)).
+- **Date:** 2026-12-04. Revised 2026-12-05: the build checks the Bicep, §5 corrects what the previewer needs, §6 lists everything the bootstrap script sets up, §4 adds the root build files and counts changes since the last deploy that succeeded, and §8 decides how each build is identified ([Q13](../../open-questions.md)). Revised 2026-12-06: the relay database's migrations joined the deploy order (§4).
 - **Deciders:** Project owner
 
 ## Context
@@ -72,7 +72,7 @@ flowchart LR
 | The build files at the root: `Directory.Build.props`, `Directory.Packages.props`, `global.json` | The same as `infra/`. They hold the .NET version, which the Bicep reads, and the package versions. |
 | Only docs | Nothing |
 
-- **The order is fixed: Bicep, then the mock POS, then the order plane, then the portal.** Infrastructure comes before apps, and each server comes before the app that calls it, so a caller never sends a new request shape to a server still running the old one.
+- **The order is fixed: Bicep, then the mock POS, then the relay database's migrations, then the order plane, then the portal.** Infrastructure comes before apps, the schema before the code that uses it, and each server before the app that calls it, so a caller never sends a new request shape to a server still running the old one. The migrations run whenever the order plane is deployed, and do nothing when the database already has them ([ADR-0026 §3](../order-plane/0026-order-plane-code-structure.md#3-schema-changes-ef-core-migrations-applied-by-the-deploy)).
 - **The `shared/` and `infra/` rows are blunt on purpose.** Deploying all three is always correct, and a precise map of which shared project goes to which app would drift.
 - **Changes are counted since the last deploy that succeeded**, not only since the previous commit. A change whose deploy failed, or whose run GitHub dropped while another deploy was running, goes out with the next deploy.
 - **A manual "deploy everything" button** runs the full sequence, for the first deploy and for repairs.
@@ -108,7 +108,7 @@ It's rerun after a rebuild, a new subscription or a renamed repository.
 - **Each deployed app answers `/alive`** if it started, with the build it runs (§8). It doesn't touch the database, so it costs no wakes. The workflow calls it after each deploy and waits until the new build answers. If it doesn't, the run goes red and GitHub e-mails the owner.
 - **This is called the "alive check"**, because "health check" already names the circuit breaker's call to the POS ([ADR-0003 §9](../order-plane/0003-order-plane.md#9-automatic-recovery)). The deeper `/health/ready` wakes the database, and stays a manual step before a demo ([ADR-0022 §4](../order-plane/0022-order-plane-security.md#4-ops-app-and-owners-laptop--admin-endpoints-and-healthready)).
 - **A bad deploy is undone with `git revert` in a pull request.** It's tested and deployed like any change, and it never rewrites history.
-- How a database change is undone belongs to schema deployment ([Q8](../../open-questions.md)).
+- **A database change is undone by a new migration** in the revert pull request, and each migration keeps the code it replaces working ([ADR-0026 §3](../order-plane/0026-order-plane-code-structure.md#3-schema-changes-ef-core-migrations-applied-by-the-deploy)).
 
 ### 8. Each build is identified by its commit
 

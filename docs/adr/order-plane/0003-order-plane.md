@@ -171,7 +171,7 @@ sequenceDiagram
    - It's looked up again on every attempt, so a setup change applies to the next one.
    - Once found, the result write saves the POS store and customer on the order (§11). A past order then stays with the customer it was processed for, even if its store moves later.
 3. **Check the store's circuit breaker** (§9). If it's open, the order becomes `RETRY_SCHEDULED` for after the next health check. No attempt is used and the POS isn't called.
-4. **Map** the latest version's raw payload to a canonical order, through the platform adapter. A mapping error makes the order `REJECTED`.
+4. **Map** the latest version's raw payload to a standard order (`StandardOrder`, our one shape for every platform), through the platform adapter. A mapping error makes the order `REJECTED`.
 5. **Get the POS key** `PosKeys--{PosCustomerId}` from Key Vault (cached). If it isn't found, the order becomes `REQUIRE_SETUP`.
 6. **Call the POS.** Create the order, or update it if its POS order ID is already known. If a create gets **409** (the POS already has this order), look up the existing POS order and update it with the latest version (see below). The `Idempotency-Key` header is built from the order key, the version and the re-run count, for example `grab:123-CYNKLPCVRN5:v2:r0`.
    - Every retry of the same version sends the same key.
@@ -416,7 +416,7 @@ The central choice was how an order gets from the webhook to the POS without bei
 | Sweep | A background delay inside the function | Flex Consumption can stop the instance |
 | Sweep | Post a new, longer-delayed request when the sweep fails | The queue trigger already retries the same request, so both together multiply the copies |
 | Duplicates | Look up the hash before inserting | Two copies can both pass the check |
-| Duplicates | Hash a parsed, canonical payload | Needs the whole payload parsed in the webhook. A missed duplicate costs only one harmless update. |
+| Duplicates | Hash the payload after parsing it into one fixed format | Needs the whole payload parsed in the webhook. A missed duplicate costs only one harmless update. |
 | Duplicates | An in-memory cache of recent orders | Each instance has its own memory and the app scales to zero. Filled before the commit, it can drop Grab's retry after a failed commit. |
 | Duplicates | Redis | Not free, and SQL is already the shared state |
 | Duplicates | Service Bus duplicate detection | Standard tier only (about $9.81 a month), and it would drop legitimate edits, which reuse `orderID` |
