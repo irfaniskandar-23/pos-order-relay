@@ -57,7 +57,7 @@ The order plane works without the ops portal, and the portal never writes order 
 | Re-running orders | Ops app → order plane's admin endpoint | An Entra token with the `Orders.Admin` role, and the request and response records in `shared/AdminApi`. The order plane stores no people; who clicked is in the ops audit log. | [ADR-0022 §4](../adr/order-plane/0022-order-plane-security.md#4-ops-app-and-owners-laptop--admin-endpoints-and-healthready), [ADR-0014 §4](../adr/ops-portal/0014-ops-portal.md#4-re-runs-go-through-the-order-planes-admin-endpoint) |
 | Safe fields for masking | `shared/SafeFields` → ops app's masker | One list per platform of the payload fields that are safe to show. The masker masks everything else. A pull request that changes a platform's adapter checks its list too. | [ADR-0024](../adr/general/0024-monorepo-layout.md#3-code-two-projects-need-goes-into-a-small-project-of-its-own), [ADR-0007](../adr/order-plane/0007-platform-adapters.md), [ADR-0014 §5](../adr/ops-portal/0014-ops-portal.md#5-masking-on-the-server-with-an-allow-list-per-platform) |
 
-The code both apps use sits in `shared/`, and neither app references the other's projects ([ADR-0024](../adr/general/0024-monorepo-layout.md)). Who creates and changes the `ops` views is still open ([Q8](../open-questions.md)).
+The code both apps use sits in `shared/`, and neither app references the other's projects ([ADR-0024](../adr/general/0024-monorepo-layout.md)). The order plane owns the `ops` views, and creates and changes them in its EF Core migrations, like its tables ([ADR-0026 §3](../adr/order-plane/0026-order-plane-code-structure.md#3-schema-changes-ef-core-migrations-applied-by-the-deploy)).
 
 ## 3. Tech stack
 

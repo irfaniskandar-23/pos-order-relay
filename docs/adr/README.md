@@ -25,8 +25,9 @@ An ADR records one significant technical decision: its context, the options cons
 |---|---|
 | [0003](order-plane/0003-order-plane.md) | Architecture: one queue, transactional outbox, latest version wins, duplicates, lease, retries, statuses, circuit breaker, data model |
 | [0007](order-plane/0007-platform-adapters.md) | One adapter per delivery platform; Grab first |
-| [0021](order-plane/0021-order-plane-testing.md) | Local tooling and testing: test levels, Testcontainers, the Grab simulator and the mock POS. Its parked test ideas are decided before M1. |
+| [0021](order-plane/0021-order-plane-testing.md) | Local tooling and testing: test levels, Testcontainers, the data model tests, the Grab simulator and the mock POS |
 | [0022](order-plane/0022-order-plane-security.md) | Security: Grab's token and the webhook, the store check, the POS key, the admin endpoints and the simulator's secret |
+| [0026](order-plane/0026-order-plane-code-structure.md) | Code structure: function → service → repository in folders; EF Core with the `DbContext` as the unit of work; schema changes as migrations the deploy applies |
 
 ### [Ops portal](ops-portal/)
 
@@ -35,9 +36,9 @@ An ADR records one significant technical decision: its context, the options cons
 | [0014](ops-portal/0014-ops-portal.md) | Architecture: a separate app with one page, reading the relay database's views; masking, re-run and audit |
 | [0023](ops-portal/0023-ops-portal-security.md) | Security: sign-in, BFF, CSRF and roles |
 
-The ops portal's local sign-in and its testing aren't decided yet. They're [open questions](../open-questions.md) (Q9, Q10), needed before M3. The code structure inside each app is Q11, needed before each app's first feature.
+The ops portal's local sign-in and its testing aren't decided yet. They're [open questions](../open-questions.md) (Q9, Q10), needed before M3. The ops portal's code structure is Q11, needed before M3.
 
-All ADRs are **Accepted**, except 0021's parked test ideas. Gaps in the numbering are intentional, and numbers are never reused. Merges and splits so far:
+All ADRs are **Accepted**. Gaps in the numbering are intentional, and numbers are never reused. Merges and splits so far:
 - 0002 was merged into 0001 on 2026-11-29.
 - 0011, 0019 and 0020 were merged into 0003 on 2026-11-30.
 - On 2026-12-03, 0010 was split into 0010, 0022 and 0023, 0009's testing parts moved into 0021, and 0010's Key Vault cost rules moved into 0008.
