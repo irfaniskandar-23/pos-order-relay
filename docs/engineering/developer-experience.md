@@ -21,7 +21,7 @@ What each layer covers is decided per app: the order plane in [ADR-0021](../adr/
 | Layer | What it checks | Needs a queue? | Tools |
 |---|---|---|---|
 | Unit | Payload mapping, failure classification, status transitions | No | xUnit |
-| Integration | Real broker behaviour: lock, retry, dead-letter after N deliveries, replay, a duplicate producing one order | Yes, a throwaway one | Testcontainers: Service Bus emulator + SQL Server |
+| Integration | The data model's rules ([ADR-0021](../adr/order-plane/0021-order-plane-testing.md)); real broker behaviour: lock, retry, dead-letter after N deliveries, replay, a duplicate producing one order | Yes, a throwaway one | Testcontainers: Service Bus emulator + SQL Server |
 | Scenario (end to end) | S1–S10 against the running system ([acceptance scenarios](../product/prd.md#8-acceptance-scenarios)) | Yes | Aspire + Grab simulator |
 | Component | The ops page's React components | No | A JavaScript test runner, chosen before M3 ([Q10](../open-questions.md)) |
 
@@ -47,8 +47,18 @@ With Docker Desktop running, from the repository root:
 
 - `aspire run` starts everything and prints the dashboard's address. Without the CLI, `dotnet run --project aspire/AppHost` does the same. Ctrl+C stops it and removes the containers.
 - `dotnet test --project aspire/ScenarioTests` runs the scenario test, which starts and stops its own copy.
+- `dotnet test --project order-plane/tests/OrderPlane.IntegrationTests` runs the order plane's integration tests against their own SQL Server container (about 40 seconds).
 
 A run that is killed instead of stopped can leave its containers behind. Remove them in Docker Desktop's Containers tab.
+
+### Changing the relay database
+
+The schema is EF Core's model in `order-plane/src/OrderPlane.Functions/Data/` plus its migrations ([ADR-0026 §3](../adr/order-plane/0026-order-plane-code-structure.md#3-schema-changes-ef-core-migrations-applied-by-the-deploy)). [data-model.md](../architecture/data-model.md) explains each choice, so a change updates it too. From the repository root:
+
+1. `dotnet tool restore`, once per clone, installs `dotnet ef` at the version in `dotnet-tools.json`.
+2. Change the entity and its table definition in `Data/`.
+3. `dotnet ef migrations add <WhatChanged> --project order-plane/src/OrderPlane.Functions --output-dir Data/Migrations` writes the migration, then `dotnet format PosOrderRelay.slnx` makes it pass the build's style rules.
+4. `dotnet ef migrations script --project order-plane/src/OrderPlane.Functions` prints the SQL. Read it before committing: it's what runs against the live database.
 
 ## Emulator limits
 

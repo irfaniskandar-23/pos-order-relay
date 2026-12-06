@@ -63,8 +63,9 @@ jobs:
       - run: python3 .github/scripts/check_references.py .
       - run: python3 -m unittest discover -s .github/scripts
 
-  # The end-to-end tests: Aspire starts the whole system in containers (ADR-0009).
-  # They need Docker and take minutes, so they run here, not before every push.
+  # The tests that need Docker: the order plane's integration tests against SQL Server, then the end-to-end
+  # tests, where Aspire starts the whole system in containers (ADR-0009, ADR-0021). Both use the same SQL Server
+  # image, so it's downloaded once. They take minutes, so they run here, not before every push.
   scenario-tests:
     needs: what-changed
     if: needs.what-changed.outputs.code == 'true'
@@ -78,6 +79,7 @@ jobs:
           global-json-file: global.json
       # Core Tools and the development certificate, shared with the deploy workflow.
       - uses: ./.github/actions/prepare-scenario-tests
+      - run: dotnet test --project order-plane/tests/OrderPlane.IntegrationTests
       - run: dotnet test --project aspire/ScenarioTests
 
   # What Bicep would change in Azure, for pull requests that change infra/ or the root build files

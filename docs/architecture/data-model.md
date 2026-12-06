@@ -519,16 +519,18 @@ CREATE TABLE dbo.OrderVersions (
     Version      smallint              NOT NULL,
     IsEdit       bit                   NOT NULL,
     RawPayload   varchar(max) COLLATE Latin1_General_100_CI_AS_SC_UTF8 NOT NULL,
-    PayloadHash  AS CAST(HASHBYTES('SHA2_256', RawPayload) AS binary(32)) PERSISTED NOT NULL,
+    PayloadHash  AS CAST(HASHBYTES('SHA2_256', RawPayload) AS binary(32)) PERSISTED,   -- never empty, because RawPayload isn't
     CreatedAt    datetimeoffset(3)     NOT NULL CONSTRAINT DF_OrderVersions_CreatedAt DEFAULT (TODATETIMEOFFSET(SYSUTCDATETIME(), '+00:00')),
     CONSTRAINT PK_OrderVersions PRIMARY KEY (Id),
     CONSTRAINT FK_OrderVersions_Orders_OrderId FOREIGN KEY (OrderId) REFERENCES dbo.Orders (Id),
-    CONSTRAINT UQ_OrderVersions_OrderId_Version     UNIQUE (OrderId, Version),
-    CONSTRAINT UQ_OrderVersions_OrderId_PayloadHash UNIQUE (OrderId, PayloadHash),
+    CONSTRAINT UQ_OrderVersions_OrderId_Version UNIQUE (OrderId, Version),
     CONSTRAINT CK_OrderVersions_Version CHECK (Version >= 1),
     CONSTRAINT CK_OrderVersions_IsEdit  CHECK (Version = 1 OR IsEdit = 1),
     CONSTRAINT CK_OrderVersions_CreatedAt_Utc CHECK (DATEPART(TZOFFSET, CreatedAt) = 0)
 );
+
+-- A unique index, not a constraint: EF Core refuses a computed column in a key. A duplicate raises 2601.
+CREATE UNIQUE INDEX UQ_OrderVersions_OrderId_PayloadHash ON dbo.OrderVersions (OrderId, PayloadHash);
 
 -- Payloads live on their own pages, so queries that don't read them stay fast
 EXEC sys.sp_tableoption 'dbo.OrderVersions', 'large value types out of row', 1;
