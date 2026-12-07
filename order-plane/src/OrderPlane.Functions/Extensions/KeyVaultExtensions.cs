@@ -7,11 +7,13 @@ namespace Microsoft.Extensions.Hosting;
 public static class KeyVaultExtensions
 {
     private const string VaultUriSetting = "KeyVault:Uri";
+    private const string IdentityClientIdSetting = "Identity:ClientId";
     private const string OAuthClientsPrefix = "OAuthClients--";
     private const string TokensPrefix = "Tokens--";
 
     /// <summary>
-    /// Loads the OAuth clients and the signing key from Key Vault, when a vault is configured (ADR-0022 §1).
+    /// Loads the OAuth clients and the signing key from Key Vault, when a vault is configured (ADR-0022 §1),
+    /// signing in with the app's user-assigned identity.
     /// </summary>
     public static IHostApplicationBuilder AddKeyVaultSecrets(this IHostApplicationBuilder builder)
     {
@@ -21,7 +23,14 @@ public static class KeyVaultExtensions
             return builder;
         }
 
-        ManagedIdentityCredential credential = new(ManagedIdentityId.SystemAssigned);
+        string? clientId = builder.Configuration[IdentityClientIdSetting];
+        if (string.IsNullOrEmpty(clientId))
+        {
+            throw new InvalidOperationException($"A Key Vault is configured, so {IdentityClientIdSetting} must name the app's identity.");
+        }
+
+        var identity = ManagedIdentityId.FromUserAssignedClientId(clientId);
+        ManagedIdentityCredential credential = new(identity);
 
         AzureKeyVaultConfigurationOptions options = new()
         {
