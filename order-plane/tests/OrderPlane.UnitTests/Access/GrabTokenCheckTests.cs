@@ -3,7 +3,7 @@ using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 using OrderPlane.Functions.Config;
 using OrderPlane.Functions.Core.Tokens;
-using OrderPlane.Functions.Functions.Access;
+using OrderPlane.Functions.Access;
 using Xunit;
 
 namespace OrderPlane.UnitTests.Access;

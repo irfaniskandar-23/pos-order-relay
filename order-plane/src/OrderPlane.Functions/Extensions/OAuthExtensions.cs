@@ -4,7 +4,7 @@ using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using OrderPlane.Functions.Config;
 using OrderPlane.Functions.Core.Tokens;
-using OrderPlane.Functions.Functions.Access;
+using OrderPlane.Functions.Access;
 
 namespace Microsoft.Extensions.Hosting;
 

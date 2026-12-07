@@ -4,7 +4,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using OrderPlane.Functions.Core.Tokens;
-using OrderPlane.Functions.Functions.Access;
+using OrderPlane.Functions.Access;
 using Xunit;
 
 namespace OrderPlane.UnitTests.Access;
