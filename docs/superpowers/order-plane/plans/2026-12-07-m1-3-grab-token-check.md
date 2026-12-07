@@ -6,7 +6,7 @@
 
 ## Task 1: the decision and the check
 
-**Files:** `Functions/Access/AccessDecision.cs`, `Functions/Access/GrabTokenCheck.cs`
+**Files:** `Access/AccessDecision.cs`, `Access/GrabTokenCheck.cs`
 
 - [x] `AccessDecision`: `Allowed`, `MissingToken`, `InvalidToken`, `InsufficientScope`.
 - [x] `GrabTokenCheck`: read the bearer token, validate it, then check `platform` and `scope`.

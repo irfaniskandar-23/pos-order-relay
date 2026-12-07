@@ -22,7 +22,7 @@ Every webhook call carries the token from [M1.2](2026-12-07-m1-2-token-endpoint-
 
 ## Design
 
-`Functions/Access/GrabTokenCheck.cs`, a singleton (ADR-0026's lifetimes table):
+`Access/GrabTokenCheck.cs`, a singleton (ADR-0026's lifetimes table):
 
 | Step | Fails when | Decision |
 |---|---|---|
@@ -33,5 +33,5 @@ Every webhook call carries the token from [M1.2](2026-12-07-m1-2-token-endpoint-
 - **The check gets only the public half of the signing key.** `AddOAuth` derives it, with the same `kid`, so the check can never sign a token (ADR-0026: "they share only facts").
 - **The algorithm is pinned** with `ValidAlgorithms = [RS256]`, so a token's header can't choose a weaker one ([TokenValidationParameters](https://learn.microsoft.com/dotnet/api/microsoft.identitymodel.tokens.tokenvalidationparameters?view=msal-web-dotnet-latest)).
 - **A new `JsonWebTokenHandler` per call.** Learn doesn't say whether a shared handler is thread-safe, and one handler is cheap to create.
-- `AccessDecision` lives in `Functions/Access/`, because a status code is HTTP's word, not the core's.
+- `AccessDecision` lives in `Access/`, because a status code is HTTP's word, not the core's.
 - The claim names move into `Core/Tokens/TokenClaims.cs`, shared by the service that writes them and the check that reads them.

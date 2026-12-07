@@ -3,7 +3,7 @@ using Microsoft.IdentityModel.Tokens;
 using OrderPlane.Functions.Config;
 using OrderPlane.Functions.Core.Tokens;
 
-namespace OrderPlane.Functions.Functions.Access;
+namespace OrderPlane.Functions.Access;
 
 /// <summary>
 /// Checks the token on each Grab webhook call (ADR-0022 §1, "What the webhook checks").

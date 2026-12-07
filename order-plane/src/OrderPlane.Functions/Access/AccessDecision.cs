@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Http;
 
-namespace OrderPlane.Functions.Functions.Access;
+namespace OrderPlane.Functions.Access;
 
 /// <summary>
 /// Whether a caller may go on, and if not, the reply it gets.
