@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace OrderPlane.Functions.Functions.Tokens;
+namespace OrderPlane.Functions.Models.Tokens;
 
 /// <summary>
 /// What Grab expects back (ADR-0022 §1).

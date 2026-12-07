@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Azure.Functions.Worker;
 using OrderPlane.Functions.Core.Tokens;
+using OrderPlane.Functions.Models.Tokens;
 
 namespace OrderPlane.Functions.Functions.Tokens;
 
