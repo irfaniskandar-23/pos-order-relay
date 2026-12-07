@@ -114,7 +114,7 @@ The names are ADR-0022 §1's, with `:` (or `__` in an environment variable) wher
 
 | Where | Holds | Used by |
 |---|---|---|
-| `aspire/AppHost/appsettings.json` (committed) | The client ID `simulator` and a fixed raw secret, `local-only-not-a-real-secret-123` (32 characters, Grab's maximum), labelled local-only | The AppHost, which hashes it and passes only the hash to the order plane; the scenario tests; you, in Postman |
+| `aspire/AppHost/appsettings.json` (committed) | A client ID, a GUID without dashes like a live client's, and a fixed raw secret, `local-only-not-a-real-secret-123` (32 characters, Grab's maximum), labelled local-only | The AppHost, which hashes it and passes only the hash to the order plane; the scenario tests; you, in Postman |
 | `order-plane/…/local.settings.json` (git-ignored, yours) | The same client's **hash**, and the token settings | The Functions host when it runs without Aspire |
 
 The committed secret is safe to publish: it's accepted only where the AppHost or `local.settings.json` passes its hash, which is on a laptop. The Azurite emulator's well-known key works the same way.
