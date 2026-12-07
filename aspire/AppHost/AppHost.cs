@@ -3,7 +3,7 @@ using Aspire.Hosting.Azure;
 IDistributedApplicationBuilder builder = DistributedApplication.CreateBuilder(args);
 
 IResourceBuilder<SqlServerServerResource> sqlServer = builder.AddSqlServer("sql-server");
-sqlServer.AddDatabase("relay");
+IResourceBuilder<SqlServerDatabaseResource> relay = sqlServer.AddDatabase("relay");
 sqlServer.AddDatabase("ops");
 
 IResourceBuilder<AzureServiceBusResource> serviceBus = builder.AddAzureServiceBus("service-bus")
@@ -12,7 +12,9 @@ serviceBus.AddServiceBusQueue("orders");
 
 builder.AddAzureFunctionsProject("order-plane", "../../order-plane/src/OrderPlane.Functions/OrderPlane.Functions.csproj")
     .WithHttpHealthCheck("/alive")
-    .WithLocalOAuth(builder.Configuration);
+    .WithLocalOAuth(builder.Configuration)
+    .WithReference(relay)
+    .WaitFor(relay);
 
 builder.AddDotnetProject("ops-portal", "../../ops-portal/src/OpsPortal.Api/OpsPortal.Api.csproj")
     .WithHttpHealthCheck("/health");
