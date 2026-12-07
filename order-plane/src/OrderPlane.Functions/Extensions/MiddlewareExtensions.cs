@@ -19,6 +19,15 @@ public static class MiddlewareExtensions
     }
 
     /// <summary>
+    /// Refuses a POST, PUT or PATCH without a JSON body (ADR-0022 §7).
+    /// </summary>
+    public static FunctionsApplicationBuilder UseRequestShapeCheck(this FunctionsApplicationBuilder builder)
+    {
+        builder.UseWhen<RequestShapeMiddleware>(IsHttpTrigger);
+        return builder;
+    }
+
+    /// <summary>
     /// A queue trigger must throw instead, so the runtime retries its message.
     /// </summary>
     private static bool IsHttpTrigger(FunctionContext context)

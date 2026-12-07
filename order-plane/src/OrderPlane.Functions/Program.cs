@@ -6,6 +6,7 @@ builder.ConfigureFunctionsWebApplication();
 builder.AddServiceDefaults();
 builder.AddKeyVaultSecrets();
 builder.UseHttpExceptionHandling();
+builder.UseRequestShapeCheck();
 builder.AddOAuth();
 
 builder.Build().Run();
