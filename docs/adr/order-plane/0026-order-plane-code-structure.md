@@ -248,4 +248,4 @@ The order plane is a few use cases with exact SQL and a shared outbox, between s
 
 1. [x] Write [`order-plane/CLAUDE.md`](../../../order-plane/CLAUDE.md) with these rules.
 2. [ ] Build `Adapters/Sql/`: `RelayDbContext`, the repositories and the first migration (M1).
-3. [ ] Add the migration step to the deploy workflow, with the deployer as a database user and the runner's IP let through for that step only. It comes with the free databases of [ADR-0008](../general/0008-zero-cost-hosting.md#action-items) (M1).
+3. [x] Add the migration step to the deploy workflow, with the deployer as a database user and the runner's IP let through for that step only. It comes with the free databases of [ADR-0008](../general/0008-zero-cost-hosting.md#action-items) (M1).
