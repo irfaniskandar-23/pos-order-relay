@@ -1,7 +1,7 @@
 # ADR-0026: Order plane: code structure, data access and schema changes
 
 - **Status:** Accepted
-- **Date:** 2026-12-06. Revised 2026-12-07: `Extensions/` and `Middleware/` ([M1.1](../../superpowers/order-plane/specs/2026-12-07-m1-1-order-plane-skeleton-design.md)). Revised again 2026-12-07: `Access/` and `Models/` beside `Functions/`, which holds only Azure Functions; every settings class in `Config/`, and no token signer port, since `JsonWebTokenHandler` signs the token ([ADR-0022 §1](0022-order-plane-security.md#1-grab--order-plane-oauth-client-credentials-in-grabs-dialect)); a caller's invalid JSON body is a 400 from the exception handler, not a 500.
+- **Date:** 2026-12-06. Revised 2026-12-07: `Extensions/` and `Middleware/` ([M1.1](../../superpowers/order-plane/specs/2026-12-07-m1-1-order-plane-skeleton-design.md)). Revised again 2026-12-07: `Access/` and `Models/` beside `Functions/`, which holds only Azure Functions; every settings class in `Config/`, and no token signer port, since `JsonWebTokenHandler` signs the token ([ADR-0022 §1](0022-order-plane-security.md#1-grab--order-plane-oauth-client-credentials-in-grabs-dialect)); a caller's invalid JSON body is a 400 from the exception handler, not a 500. Revised 2026-12-08: the `Sql/` folder's layout ([M1.6](../../superpowers/order-plane/specs/2026-12-08-m1-6-relay-database-design.md)).
 - **Deciders:** Project owner
 
 ## Context
@@ -75,7 +75,8 @@ OrderPlane.Functions/
 │   ├── Rules/        StatusTransitions, ResultClassifier, the breaker
 │   └── Ports/        the interfaces the core needs, in its own words
 └── Adapters/         the outside world: each one implements a port
-    ├── Sql/          RelayDbContext, the repositories, the migrations
+    ├── Sql/          RelayDbContext; Tables/, one row class and its configuration per table;
+    │                 Migrations/; the repositories
     ├── Queues/       Service Bus and Queue Storage
     ├── Pos/          the POS client
     ├── KeyVault/     the POS key store (ADR-0022)

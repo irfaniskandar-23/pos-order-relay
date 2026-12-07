@@ -1,4 +1,5 @@
 using Microsoft.Azure.Functions.Worker.Builder;
+using Microsoft.Extensions.Hosting;
 
 FunctionsApplicationBuilder builder = FunctionsApplication.CreateBuilder(args);
 
@@ -8,5 +9,8 @@ builder.AddKeyVaultSecrets();
 builder.UseHttpExceptionHandling();
 builder.UseRequestShapeCheck();
 builder.AddOAuth();
+builder.AddRelayDatabase();
 
-builder.Build().Run();
+IHost host = builder.Build();
+await host.MigrateRelayDatabaseInDevelopmentAsync();
+host.Run();

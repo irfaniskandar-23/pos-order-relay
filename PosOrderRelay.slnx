@@ -18,6 +18,7 @@
   </Folder>
   <Folder Name="/order-plane/">
     <Project Path="order-plane/src/OrderPlane.Functions/OrderPlane.Functions.csproj" />
+    <Project Path="order-plane/tests/OrderPlane.IntegrationTests/OrderPlane.IntegrationTests.csproj" />
     <Project Path="order-plane/tests/OrderPlane.UnitTests/OrderPlane.UnitTests.csproj" />
   </Folder>
   <Folder Name="/shared/">
