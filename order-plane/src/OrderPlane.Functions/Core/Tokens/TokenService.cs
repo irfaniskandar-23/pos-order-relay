@@ -65,7 +65,8 @@ public sealed class TokenService(
     /// </summary>
     private static bool SecretMatches(string secret, OAuthClient client)
     {
-        byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(secret));
+        byte[] secretBytes = Encoding.UTF8.GetBytes(secret);
+        byte[] hash = SHA256.HashData(secretBytes);
         if (HashEquals(hash, client.SecretHash))
         {
             return true;
