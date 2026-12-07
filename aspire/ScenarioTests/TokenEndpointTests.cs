@@ -16,6 +16,7 @@ public class TokenEndpointTests(RunningSystem system)
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.True(response.Headers.CacheControl?.NoStore);
+        Replies.AssertJson(response);
 
         TokenResponseDto? answer = await response.Content.ReadFromJsonAsync<TokenResponseDto>(TestContext.Current.CancellationToken);
         Assert.NotNull(answer);
@@ -32,10 +33,27 @@ public class TokenEndpointTests(RunningSystem system)
         using HttpResponseMessage response = await AskForToken("not-the-secret");
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Replies.AssertJson(response);
 
         TokenErrorDto? answer = await response.Content.ReadFromJsonAsync<TokenErrorDto>(TestContext.Current.CancellationToken);
         Assert.NotNull(answer);
         Assert.Equal("invalid_client", answer.Error);
+    }
+
+    [Fact]
+    public async Task A_request_missing_fields_is_refused()
+    {
+        Dictionary<string, string> emptyBody = new();
+
+        using HttpClient http = system.App.CreateHttpClient("order-plane");
+        using HttpResponseMessage response = await http.PostAsJsonAsync("/oauth/token", emptyBody, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Replies.AssertJson(response);
+
+        TokenErrorDto? answer = await response.Content.ReadFromJsonAsync<TokenErrorDto>(TestContext.Current.CancellationToken);
+        Assert.NotNull(answer);
+        Assert.Equal("invalid_request", answer.Error);
     }
 
     private async Task<HttpResponseMessage> AskForToken(string secret)
