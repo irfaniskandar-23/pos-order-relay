@@ -430,3 +430,6 @@ FodyWeavers.xsd
 
 # Azure Functions local settings: can hold secrets
 local.settings.json
+
+# JetBrains Rider settings
+.idea/

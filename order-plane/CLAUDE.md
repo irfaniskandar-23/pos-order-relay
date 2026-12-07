@@ -41,6 +41,6 @@ flowchart LR
 6. **SQL lives only in `Adapters/Sql/`.** Repository methods are named after what the use case does, never a generic repository. A repository never commits.
 7. **A status move is decided in `Rules/` and guarded in SQL**, by the expected status in the update's condition.
 8. **Platform knowledge stays in `Adapters/Platforms/`** ([ADR-0007](../docs/adr/order-plane/0007-platform-adapters.md)). Nothing else reads a platform's payload.
-9. **`Program.cs` is the only place that names the real classes**, and a whole-app piece never holds a per-execution one.
+9. **`Program.cs` is the only place that names the real classes**, and a whole-app piece never holds a per-execution one. The helpers it calls to register things live in `Extensions/`, and worker middleware lives in `Middleware/`.
 10. **Tests follow the zones:** `Core/` gets unit tests with fakes, `Adapters/` get integration tests against real containers, and everything together gets scenario tests.
 11. **A schema change is a new migration** that keeps the running code working: add first, drop later.
