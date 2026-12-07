@@ -51,7 +51,7 @@ Grab's order is safe only once we've saved it. Until our 2xx, Grab's copy is the
 |---|---|
 | Not JSON, or not an object | Unreadable: `400` |
 | `orderID` or `merchantID` missing, not a string, empty, longer than 64 characters, or not ASCII | Unreadable: `400`. The columns are `varchar(64)` for ASCII IDs ([data model](../../../architecture/data-model.md#data-types)). A value that can't be stored must not become a `500` that Grab retries forever. |
-| `shortOrderNumber` missing, not a string, or longer than 32 characters | Stored as empty. It's only for people, and must never block an order ([data model](../../../architecture/data-model.md#dboorders)). |
+| `shortOrderNumber` missing, not a string, empty, longer than 32 characters, or not ASCII | Stored as `NULL`. It's only for people, and must never block an order ([data model](../../../architecture/data-model.md#dboorders)). |
 | `featureFlags.isMexEditOrder` missing or not `true` | Not an edit |
 
 The reason is logged; the body never is, because it holds customer data.

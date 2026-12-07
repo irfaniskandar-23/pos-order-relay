@@ -14,7 +14,7 @@
 
 - Code style and comments per `.claude/rules/`: block bodies, no ternary, one step per line, `///` only and under 20 words.
 - `Core/` names no EF Core, Azure or HTTP type.
-- Times written in an `UPDATE` use `TimeColumns.Now`, the database's clock.
+- Times written in an `UPDATE` use the database's clock: `DateTimeOffset.UtcNow` inside `ExecuteUpdateAsync`, which EF Core sends as `SYSUTCDATETIME()`.
 - `dotnet build PosOrderRelay.slnx` passes with no warnings before every commit.
 
 ## Review focus

@@ -12,7 +12,7 @@ public static class HttpRequestExtensions
     private static readonly UTF8Encoding _strictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
     /// <summary>
-    /// The body exactly as sent, never re-serialized (ADR-0003 §3). Bytes that aren't UTF-8 can't be JSON, so they throw <see cref="InvalidJsonBodyException"/>.
+    /// The body exactly as sent (ADR-0003 §2). Bytes that aren't UTF-8 throw <see cref="InvalidJsonBodyException"/>.
     /// </summary>
     public static async Task<string> ReadRawBodyAsync(this HttpRequest request, CancellationToken cancellationToken)
     {

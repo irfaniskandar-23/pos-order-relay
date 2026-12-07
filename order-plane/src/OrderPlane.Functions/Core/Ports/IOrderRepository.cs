@@ -3,7 +3,7 @@ using OrderPlane.Functions.Core.Ingest;
 namespace OrderPlane.Functions.Core.Ports;
 
 /// <summary>
-/// An order and its versions (ADR-0026 §1). Duplicates are decided by unique keys, never by a lookup (ADR-0003 §3).
+/// An order and its versions (ADR-0026 §1). Unique keys decide duplicates, never a lookup (ADR-0003 §3).
 /// </summary>
 public interface IOrderRepository
 {

@@ -14,9 +14,6 @@ namespace OrderPlane.Functions.Middleware;
 /// </summary>
 internal sealed class GrabTokenMiddleware : IFunctionsWorkerMiddleware
 {
-    private const string Bearer = "Bearer";
-    private const string GrabScope = "food.partner_api";
-
     public async Task Invoke(FunctionContext context, FunctionExecutionDelegate next)
     {
         HttpContext? httpContext = context.GetHttpContext();
@@ -35,34 +32,25 @@ internal sealed class GrabTokenMiddleware : IFunctionsWorkerMiddleware
             return;
         }
 
-        httpContext.Response.Headers[HeaderNames.WWWAuthenticate] = Challenge(decision);
+        httpContext.Response.Headers[HeaderNames.WWWAuthenticate] = decision.Challenge;
         context.GetInvocationResult().Value = Refusal(decision);
     }
 
     /// <summary>
-    /// No token gets a bare challenge; a refused token gets its error code, and a missing scope names the one needed.
+    /// A 403 token is valid but lacks the scope; a 401 has no usable token.
     /// </summary>
-    private static string Challenge(AccessDecision decision)
-    {
-        if (decision.Error is null)
-        {
-            return Bearer;
-        }
-
-        if (decision == AccessDecision.InsufficientScope)
-        {
-            return $"{Bearer} error=\"{decision.Error}\", scope=\"{GrabScope}\"";
-        }
-
-        return $"{Bearer} error=\"{decision.Error}\"";
-    }
-
     private static ObjectResult Refusal(AccessDecision decision)
     {
+        string title = "The request needs a valid Grab access token.";
+        if (decision.StatusCode == StatusCodes.Status403Forbidden)
+        {
+            title = "The access token doesn't allow sending orders.";
+        }
+
         ProblemDetails problem = new()
         {
             Status = decision.StatusCode,
-            Title = "The request needs a valid Grab access token.",
+            Title = title,
         };
 
         ObjectResult result = new(problem);

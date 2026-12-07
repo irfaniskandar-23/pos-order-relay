@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using OrderPlane.Functions.Adapters.Sql;
@@ -156,6 +157,24 @@ public sealed class IngestRepositoryTests(RelayDatabase database)
         Assert.Equal(envelope.PlatformOrderId, body.RootElement.GetProperty("platformOrderId").GetString());
         Assert.Equal("GF-123", body.RootElement.GetProperty("platformShortOrderNumber").GetString());
         Assert.Equal("NEW_ORDER", body.RootElement.GetProperty("processingType").GetString());
+    }
+
+    [Fact]
+    public async Task An_outbox_row_carries_the_current_trace()
+    {
+        long orderId = await AddOrderAsync(NewEnvelope(isEdit: false), Payload);
+        OrderMessage message = new(Grab, "any", null, ProcessingType.NewOrder);
+
+        using Activity activity = new("webhook");
+        activity.SetIdFormat(ActivityIdFormat.W3C);
+        activity.Start();
+        await RunAsync(work => AddMessageAsync(work, orderId, message));
+        activity.Stop();
+
+        await using RelayDbContext context = database.CreateContext();
+        OutboxMessage row = await context.OutboxMessages.SingleAsync(outbox => outbox.OrderId == orderId, Ct);
+        Assert.Equal(activity.Id, row.TraceParent);
+        Assert.Equal(55, row.TraceParent!.Length);
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

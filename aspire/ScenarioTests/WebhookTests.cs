@@ -23,6 +23,12 @@ public class WebhookTests(RunningSystem system)
         WHERE o.PlatformOrderId = @orderId AND o.Platform = 'grab'
         """;
 
+    private const string RawPayloadQuery = """
+        SELECT v.RawPayload FROM dbo.OrderVersions v
+        JOIN dbo.Orders o ON o.Id = v.OrderId
+        WHERE o.PlatformOrderId = @orderId AND o.Platform = 'grab' AND v.Version = 1
+        """;
+
     private const string OrdersQuery = """
         SELECT COUNT(*) FROM dbo.Orders
         WHERE PlatformOrderId = @orderId AND Platform = 'grab'
@@ -41,6 +47,36 @@ public class WebhookTests(RunningSystem system)
         Assert.Equal(HttpStatusCode.OK, resend.StatusCode);
         Assert.Equal(1, await CountAsync(OrdersQuery, orderId));
         Assert.Equal(1, await CountAsync(VersionsQuery, orderId));
+    }
+
+    [Fact]
+    public async Task The_order_is_stored_exactly_as_sent()
+    {
+        string orderId = NewOrderId();
+        string body = GrabOrderSamples.NewOrder(orderId);
+        string token = await GetTokenAsync();
+
+        using HttpResponseMessage response = await PostAsync(GrabWebhook, body, token);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(body, await RawPayloadAsync(orderId));
+    }
+
+    [Fact]
+    public async Task Bytes_that_arent_utf8_are_refused()
+    {
+        string token = await GetTokenAsync();
+        byte[] bytes = [(byte)'{', (byte)'"', 0xFF, (byte)'"', (byte)'}'];
+        ByteArrayContent content = new(bytes);
+        content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+
+        using HttpRequestMessage request = new(HttpMethod.Post, GrabWebhook);
+        request.Content = content;
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using HttpClient http = system.App.CreateHttpClient("order-plane");
+        using HttpResponseMessage response = await http.SendAsync(request, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
     [Fact]
@@ -140,6 +176,18 @@ public class WebhookTests(RunningSystem system)
 
     private async Task<int> CountAsync(string query, string orderId)
     {
+        object? count = await ScalarAsync(query, orderId);
+        return (int)count!;
+    }
+
+    private async Task<string> RawPayloadAsync(string orderId)
+    {
+        object? payload = await ScalarAsync(RawPayloadQuery, orderId);
+        return (string)payload!;
+    }
+
+    private async Task<object?> ScalarAsync(string query, string orderId)
+    {
         CancellationToken ct = TestContext.Current.CancellationToken;
         string? connectionString = await system.App.GetConnectionStringAsync("relay", ct);
 
@@ -148,8 +196,7 @@ public class WebhookTests(RunningSystem system)
         await using SqlCommand command = new(query, connection);
         command.Parameters.AddWithValue("@orderId", orderId);
 
-        object? count = await command.ExecuteScalarAsync(ct);
-        return (int)count!;
+        return await command.ExecuteScalarAsync(ct);
     }
 
     private sealed record TokenResponseDto(
