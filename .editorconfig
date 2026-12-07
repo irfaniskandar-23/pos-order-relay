@@ -98,3 +98,7 @@ dotnet_diagnostic.IDE2003.severity = warning
 # No empty line between two closing } (IDE2002)
 csharp_style_allow_blank_lines_between_consecutive_braces_experimental = false
 dotnet_diagnostic.IDE2002.severity = warning
+
+# EF Core writes the migrations, so the build's style rules skip them (ADR-0026 §3).
+[order-plane/src/OrderPlane.Functions/Adapters/Sql/Migrations/*.cs]
+generated_code = true
