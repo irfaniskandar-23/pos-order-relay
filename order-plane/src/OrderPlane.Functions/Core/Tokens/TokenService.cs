@@ -9,10 +9,11 @@ namespace OrderPlane.Functions.Core.Tokens;
 
 /// <summary>
 /// Runs ADR-0022 §1's four checks, in order, then issues an RFC 9068 token. Never touches SQL.
+/// The clients are read on each request, so a secret rotation applies after the next configuration reload.
 /// </summary>
 public sealed class TokenService(
     IOptions<TokenOptions> tokenOptions,
-    IOptions<Dictionary<string, OAuthClient>> clients,
+    IOptionsMonitor<Dictionary<string, OAuthClient>> clients,
     SigningCredentials signingCredentials,
     TimeProvider time)
 {
@@ -55,7 +56,7 @@ public sealed class TokenService(
 
     private OAuthClient? FindClient(string clientId)
     {
-        clients.Value.TryGetValue(clientId, out OAuthClient? client);
+        clients.CurrentValue.TryGetValue(clientId, out OAuthClient? client);
         return client;
     }
 

@@ -1,7 +1,6 @@
 // The project's Azure resources (architecture §6), all on free tiers (ADR-0008).
 // The deploy workflow runs this file after a merge that changes infra/ (ADR-0025 §4).
-// For now it holds only what the empty apps need. The databases, the Service Bus queue and
-// Key Vault arrive in M1, with the code that uses them.
+// The databases and the Service Bus queue arrive later in M1, with the code that uses them.
 
 param location string = resourceGroup().location
 
@@ -14,8 +13,14 @@ var buildProps = loadTextContent('../Directory.Build.props')
 var versionStart = indexOf(buildProps, '<DotNetVersion>net') + length('<DotNetVersion>net')
 var dotnetVersion = substring(buildProps, versionStart, indexOf(buildProps, '</DotNetVersion>') - versionStart)
 
-// Built-in role: read, write and delete blobs.
+// Built-in roles (https://learn.microsoft.com/azure/role-based-access-control/built-in-roles).
+// Read, write and delete blobs.
 var storageBlobDataOwner = 'b7e6dc6d-f1e8-4753-8033-0f276bb0955b'
+// Read secrets, and nothing else.
+var keyVaultSecretsUser = '4633458b-17de-408a-b874-0445c86b69e6'
+
+// The token audience: the webhook API's name, the same everywhere (ADR-0022 §1).
+var tokenAudience = 'order-plane-webhooks'
 
 // --- Order plane: a Function App on Flex Consumption ---
 
@@ -99,6 +104,11 @@ resource orderPlane 'Microsoft.Web/sites@2024-11-01' = {
     properties: {
       // The Functions host signs in to its storage as the app itself, with no key.
       AzureWebJobsStorage__accountName: storage.name
+      // The app loads its OAuth clients and signing key from here (ADR-0022 §1).
+      KeyVault__Uri: vault.properties.vaultUri
+      // Each token names who made it and who it's for.
+      Tokens__Issuer: 'https://${orderPlane.properties.defaultHostName}'
+      Tokens__Audience: tokenAudience
     }
   }
 
@@ -124,6 +134,37 @@ resource orderPlaneReadsStorage 'Microsoft.Authorization/roleAssignments@2022-04
   scope: storage
   properties: {
     roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', storageBlobDataOwner)
+    principalId: orderPlane.identity.principalId
+    principalType: 'ServicePrincipal'
+  }
+}
+
+// --- Key Vault: the OAuth clients, the signing key and, later, the POS keys (ADR-0022) ---
+
+// Standard tier, the only one without a monthly fee (ADR-0008). Access is by Azure roles, never access policies.
+// Purge protection stays off: once on it can't be turned off, and a demo vault must be removable.
+// infra/secrets.ps1 writes the secrets; Bicep never holds a secret value.
+resource vault 'Microsoft.KeyVault/vaults@2025-05-01' = {
+  name: 'posrelay-${uniqueCode}'
+  location: location
+  properties: {
+    tenantId: tenant().tenantId
+    sku: {
+      family: 'A'
+      name: 'standard'
+    }
+    enableRbacAuthorization: true
+    // The shortest allowed, so a deleted vault frees its name within a week.
+    softDeleteRetentionInDays: 7
+  }
+}
+
+// The order plane reads secrets with its own identity, and can't change them.
+resource orderPlaneReadsSecrets 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(vault.id, orderPlane.id, keyVaultSecretsUser)
+  scope: vault
+  properties: {
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', keyVaultSecretsUser)
     principalId: orderPlane.identity.principalId
     principalType: 'ServicePrincipal'
   }

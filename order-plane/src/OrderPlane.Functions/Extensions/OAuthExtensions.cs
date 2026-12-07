@@ -15,9 +15,7 @@ public static class OAuthExtensions
     /// </summary>
     public static IHostApplicationBuilder AddOAuth(this IHostApplicationBuilder builder)
     {
-        builder.Services.AddOptions<TokenOptions>()
-            .BindConfiguration(TokenOptions.SectionName)
-            .ValidateDataAnnotations();
+        builder.Services.AddValidatedOptions<TokenOptions>(TokenOptions.SectionName);
 
         builder.Services.AddOptions<Dictionary<string, OAuthClient>>()
             .BindConfiguration(OAuthClient.SectionName);

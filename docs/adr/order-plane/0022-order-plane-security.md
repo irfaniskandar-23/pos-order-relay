@@ -1,7 +1,7 @@
 # ADR-0022: Order plane security: Grab's token, the store check, the POS key and admin access
 
 - **Status:** Accepted
-- **Date:** 2026-12-03. Split from [ADR-0010](../general/0010-security-boundaries.md), where these decisions were made between 2026-10-30 and 2026-11-30. Revised 2026-12-04, when the admin endpoints' checks moved here from ADR-0010. Revised 2026-12-06: how the token endpoint runs locally (§1), and the POS key confirmed (§3). Revised 2026-12-07: the local OAuth clients without Aspire, the signing key became a Key Vault secret that `JsonWebTokenHandler` signs with, the `kid` became the key's thumbprint, and OpenIddict was weighed and rejected (§1).
+- **Date:** 2026-12-03. Split from [ADR-0010](../general/0010-security-boundaries.md), where these decisions were made between 2026-10-30 and 2026-11-30. Revised 2026-12-04, when the admin endpoints' checks moved here from ADR-0010. Revised 2026-12-06: how the token endpoint runs locally (§1), and the POS key confirmed (§3). Revised 2026-12-07: a client rotation ends by disabling the old hash, not deleting it (§1); the local OAuth clients without Aspire, the signing key became a Key Vault secret that `JsonWebTokenHandler` signs with, the `kid` became the key's thumbprint, and OpenIddict was weighed and rejected (§1).
 - **Deciders:** Project owner
 
 ## Context
@@ -108,8 +108,8 @@ sequenceDiagram
 - The Key Vault path is therefore checked only in Azure, once deployed.
 
 **Rotation** is done by script, never by Key Vault's automated rotation ([ADR-0008](../general/0008-zero-cost-hosting.md#keeping-key-vault-at-cents)):
-- **The secret:** write the new hash and move the old one to `PreviousSecretHash`. Wait one configuration reload (30 minutes), give the new secret to the client, then delete the old hash.
-- **The signing key:** write a new private key to `Tokens--SigningKey`, with a new `kid`. The webhook trusts both public keys until the last token signed with the old one has expired.
+- **The secret:** write the new hash and move the old one to `PreviousSecretHash`. Wait one configuration reload (30 minutes), give the new secret to the client, then disable the old hash. The configuration provider never loads a disabled secret ([Learn](https://learn.microsoft.com/aspnet/core/security/key-vault-configuration#disabled-and-expired-secrets)), and the next rotation writes a new, enabled version. `infra/secrets.ps1` runs each step.
+- **The signing key:** write a new private key to `Tokens--SigningKey`, with a new `kid`. The webhook trusts both public keys until the last token signed with the old one has expired. How the old public key is kept, and when the app picks up the new key, is [open question Q18](../../open-questions.md#to-decide).
 
 ### 2. Which store is this for? Authorization in the processor
 
