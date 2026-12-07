@@ -1,7 +1,7 @@
 # ADR-0026: Order plane: code structure, data access and schema changes
 
 - **Status:** Accepted
-- **Date:** 2026-12-06
+- **Date:** 2026-12-06. Revised 2026-12-07: `Extensions/` and `Middleware/` ([M1.1](../../superpowers/order-plane/specs/2026-12-07-m1-1-order-plane-skeleton-design.md)).
 - **Deciders:** Project owner
 
 ## Context
@@ -53,6 +53,9 @@ flowchart LR
 
 ```
 OrderPlane.Functions/
+├── Program.cs        the wiring: the only place that names the real classes (§5)
+├── Extensions/       helpers Program.cs calls to register things, such as AddValidatedOptions
+├── Middleware/       worker middleware, such as the HTTP exception handler
 ├── Functions/        the front doors: they turn an outside event into a call to the core
 │   ├── Access/       the access checks, one per kind of caller (ADR-0022)
 │   ├── Tokens/       TokenFunction
