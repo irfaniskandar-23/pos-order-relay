@@ -16,8 +16,14 @@ public sealed class MatchingColumnsTests(RelayDatabase database)
 
     public static TheoryData<string, string[]> Values { get; } = new()
     {
-        { "PosCustomerId", ["PosCustomers.PosCustomerId", "PosStores.PosCustomerId"] },
-        { "PosStoreId", ["PosStores.PosStoreId", "PlatformStores.PosStoreId", "PosStoreBreakers.PosStoreId"] },
+        { "Order ID", ["Orders.Id", "OrderVersions.OrderId", "OutboxMessages.OrderId", "ProcessingResults.OrderId"] },
+        { "Platform", ["PlatformStores.Platform", "Orders.Platform"] },
+        { "PlatformStoreId", ["PlatformStores.PlatformStoreId", "Orders.PlatformStoreId"] },
+        { "PosStoreId", ["PosStores.PosStoreId", "PlatformStores.PosStoreId", "PosStoreBreakers.PosStoreId", "Orders.PosStoreId"] },
+        { "PosCustomerId", ["PosCustomers.PosCustomerId", "PosStores.PosCustomerId", "Orders.PosCustomerId"] },
+        { "Version number", ["OrderVersions.Version", "Orders.SyncedVersion", "ProcessingResults.Version"] },
+        { "Order status", ["Orders.Status", "ProcessingResults.ResultStatus"] },
+        { "Reason code", ["Orders.ReasonCode", "ProcessingResults.ReasonCode"] },
     };
 
     [Theory]

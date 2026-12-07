@@ -17,6 +17,14 @@ public sealed class RelayDbContext(DbContextOptions<RelayDbContext> options) : D
 
     public DbSet<PosStoreBreaker> PosStoreBreakers => Set<PosStoreBreaker>();
 
+    public DbSet<Order> Orders => Set<Order>();
+
+    public DbSet<OrderVersion> OrderVersions => Set<OrderVersion>();
+
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
+
+    public DbSet<ProcessingResult> ProcessingResults => Set<ProcessingResult>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema("dbo");

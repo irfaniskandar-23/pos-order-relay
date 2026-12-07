@@ -66,6 +66,18 @@ public sealed class RelayDatabase : IAsyncLifetime
         return values;
     }
 
+    public async Task<string> ReadCheckAsync(string name)
+    {
+        await using SqlConnection connection = new(ConnectionString);
+        await connection.OpenAsync();
+
+        await using SqlCommand command = new("SELECT definition FROM sys.check_constraints WHERE name = @name", connection);
+        command.Parameters.AddWithValue("@name", name);
+
+        object? definition = await command.ExecuteScalarAsync();
+        return (string)definition!;
+    }
+
     public async ValueTask DisposeAsync()
     {
         await _container.DisposeAsync();
