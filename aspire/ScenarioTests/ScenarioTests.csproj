@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\AppHost\AppHost.csproj" />
+    <ProjectReference Include="..\..\simulators\GrabOrders\GrabOrders.csproj" />
   </ItemGroup>
 
 </Project>

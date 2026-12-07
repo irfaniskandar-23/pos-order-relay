@@ -7,9 +7,11 @@ builder.ConfigureFunctionsWebApplication();
 builder.AddServiceDefaults();
 builder.AddKeyVaultSecrets();
 builder.UseHttpExceptionHandling();
+builder.UseGrabTokenCheck();
 builder.UseRequestShapeCheck();
 builder.AddOAuth();
 builder.AddRelayDatabase();
+builder.AddIngest();
 
 IHost host = builder.Build();
 await host.MigrateRelayDatabaseInDevelopmentAsync();

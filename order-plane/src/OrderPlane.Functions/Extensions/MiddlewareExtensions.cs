@@ -1,5 +1,6 @@
 using Microsoft.Azure.Functions.Worker;
 using Microsoft.Azure.Functions.Worker.Builder;
+using OrderPlane.Functions.Functions.Ingest;
 using OrderPlane.Functions.Middleware;
 
 namespace Microsoft.Extensions.Hosting;
@@ -25,6 +26,20 @@ public static class MiddlewareExtensions
     {
         builder.UseWhen<RequestShapeMiddleware>(IsHttpTrigger);
         return builder;
+    }
+
+    /// <summary>
+    /// Checks Grab's token on the webhook, before the request shape check (ADR-0022 §1).
+    /// </summary>
+    public static FunctionsApplicationBuilder UseGrabTokenCheck(this FunctionsApplicationBuilder builder)
+    {
+        builder.UseWhen<GrabTokenMiddleware>(IsWebhook);
+        return builder;
+    }
+
+    private static bool IsWebhook(FunctionContext context)
+    {
+        return context.FunctionDefinition.Name == WebhookFunction.Name;
     }
 
     /// <summary>

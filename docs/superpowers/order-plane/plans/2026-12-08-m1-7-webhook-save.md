@@ -1,6 +1,6 @@
 # M1.7 The webhook saves the order: implementation plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** `POST /webhooks/{platform}/orders` checks Grab's token, reads the envelope, and saves the order, its version and an outbox row in one transaction.
 
@@ -29,29 +29,29 @@
 
 ### Task 1: Docs
 
-- [ ] Commit the spec and this plan. Tick [ADR-0026](../../../adr/order-plane/0026-order-plane-code-structure.md#action-items) action item 3, done in M1.6. Run the link check.
+- [x] Commit the spec and this plan. Tick [ADR-0026](../../../adr/order-plane/0026-order-plane-code-structure.md#action-items) action item 3, done in M1.6. Run the link check.
 
 ### Task 2: Envelope reading
 
 **Files:** `Core/Ports/IPlatformAdapter.cs`, `Core/Ports/IPlatformAdapters.cs`, `Core/Ingest/InboundEnvelope.cs`, `Core/Ingest/EnvelopeReading.cs`, `Adapters/Platforms/Grab/GrabAdapter.cs`, `Adapters/Platforms/KeyedPlatformAdapters.cs`, `simulators/GrabOrders/GrabOrderSamples.cs`; test `UnitTests/Platforms/GrabAdapterTests.cs`.
 
-- [ ] Write the tests: a sample order reads its four fields; an edit sample reads `IsEdit`; each unreadable row of the spec's envelope table; an over-long or missing short number reads as empty.
-- [ ] Run them and watch them fail; implement; run them green; commit `feat(order-plane): read a Grab order's envelope (M1.7)`.
+- [x] Write the tests: a sample order reads its four fields; an edit sample reads `IsEdit`; each unreadable row of the spec's envelope table; an over-long or missing short number reads as empty.
+- [x] Run them and watch them fail; implement; run them green; commit `feat(order-plane): read a Grab order's envelope (M1.7)`.
 
 ### Task 3: The service
 
 **Files:** `Core/Ingest/IngestService.cs`, `IngestOutcome.cs`, `OrderAlreadyStoredException.cs`, `PayloadAlreadyStoredException.cs`; `Core/Ports/IOrderRepository.cs`, `IOutboxRepository.cs`, `IUnitOfWork.cs`; `Core/Outbox/OrderMessage.cs`; test `UnitTests/Ingest/IngestServiceTests.cs` with hand-written fakes.
 
-- [ ] Tests, one per row of the spec's save table, plus unknown platform and unreadable body. Watch them fail, implement, go green, commit `feat(order-plane): save an order with its version and outbox row (M1.7)`.
+- [x] Tests, one per row of the spec's save table, plus unknown platform and unreadable body. Watch them fail, implement, go green, commit `feat(order-plane): save an order with its version and outbox row (M1.7)`.
 
 ### Task 4: The SQL adapters
 
 **Files:** `Adapters/Sql/OrderRepository.cs`, `OutboxRepository.cs`, `RelayUnitOfWork.cs`, `DuplicateKeys.cs`; `Models/Queues/OrderMessageDto.cs`; test `IntegrationTests/IngestRepositoryTests.cs`.
 
-- [ ] Tests from the spec's integration row. Watch them fail, implement, go green, commit `feat(order-plane): store orders, versions and outbox rows in SQL (M1.7)`.
+- [x] Tests from the spec's integration row. Watch them fail, implement, go green, commit `feat(order-plane): store orders, versions and outbox rows in SQL (M1.7)`.
 
 ### Task 5: The door
 
 **Files:** `Functions/Ingest/WebhookFunction.cs`, `Middleware/GrabTokenMiddleware.cs`, `Extensions/IngestExtensions.cs`, `Extensions/MiddlewareExtensions.cs`, `Extensions/HttpRequestExtensions.cs`, `Program.cs`; test `aspire/ScenarioTests/WebhookTests.cs`.
 
-- [ ] Scenario tests from the spec's scenario row. Watch them fail, implement, go green with the whole scenario suite, commit `feat(order-plane): accept Grab orders at the webhook (M1.7)`.
+- [x] Scenario tests from the spec's scenario row. Watch them fail, implement, go green with the whole scenario suite, commit `feat(order-plane): accept Grab orders at the webhook (M1.7)`.
