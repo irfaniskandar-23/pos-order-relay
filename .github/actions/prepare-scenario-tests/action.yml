@@ -13,8 +13,19 @@ runs:
         curl -sSL https://packages.microsoft.com/keys/microsoft.asc | gpg --dearmor > microsoft.gpg
         sudo mv microsoft.gpg /etc/apt/trusted.gpg.d/microsoft.gpg
         sudo sh -c 'echo "deb [arch=amd64] https://packages.microsoft.com/repos/microsoft-ubuntu-$(lsb_release -cs)-prod $(lsb_release -cs) main" > /etc/apt/sources.list.d/dotnetdev.list'
-        sudo apt-get update
-        sudo apt-get install -y azure-functions-core-tools-4
+        # GitHub's runners sometimes time out fetching the package from packages.microsoft.com (3 of 4 runs
+        # on 2026-12-07). apt retries each failed download (Acquire::Retries, apt.conf(5)), and the whole
+        # install is tried 3 times, 30 seconds apart, before the job fails.
+        apt_options='-o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30'
+        for attempt in 1 2 3; do
+          if sudo apt-get $apt_options update && sudo apt-get $apt_options install -y azure-functions-core-tools-4; then
+            exit 0
+          fi
+          echo "Installing Core Tools failed (try $attempt of 3). Trying again in 30 seconds."
+          sleep 30
+        done
+        echo "::error::Couldn't install Azure Functions Core Tools after 3 tries."
+        exit 1
     # The apps serve HTTPS with .NET's development certificate, and the test checks their health over it.
     # A laptop trusts that certificate; this machine must too. .NET uses OpenSSL on Linux, which finds
     # the trusted copy through SSL_CERT_DIR (Learn's steps for Ubuntu):
