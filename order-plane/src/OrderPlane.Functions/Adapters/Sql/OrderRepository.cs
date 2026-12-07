@@ -1,6 +1,5 @@
-using System.Data;
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Query;
 using OrderPlane.Functions.Adapters.Sql.Tables;
 using OrderPlane.Functions.Core.Ingest;
 using OrderPlane.Functions.Core.Ports;
@@ -15,19 +14,6 @@ public sealed class OrderRepository(RelayDbContext context) : IOrderRepository
 {
     private const string OrderKey = "UQ_Orders_PlatformOrderId_Platform";
     private const string PayloadKey = "UQ_OrderVersions_OrderId_PayloadHash";
-
-    /// <summary>
-    /// Reason and next try are cleared together; the time moves only with the status (data model: Orders).
-    /// </summary>
-    private const string RestartForEditSql = $$"""
-        UPDATE dbo.Orders
-        SET StatusChangedAt = CASE WHEN Status <> 'RECEIVED' THEN {{TimeColumns.Now}} ELSE StatusChangedAt END,
-            Status = 'RECEIVED',
-            ReasonCode = NULL,
-            NextTryAt = NULL,
-            AttemptCount = 0
-        WHERE PlatformOrderId = @platformOrderId AND Platform = @platform
-        """;
 
     public async Task<long> AddOrderAsync(string platform, InboundEnvelope envelope, string rawPayload, CancellationToken cancellationToken)
     {
@@ -64,24 +50,21 @@ public sealed class OrderRepository(RelayDbContext context) : IOrderRepository
     }
 
     /// <summary>
-    /// The <c>UPDATE</c> locks the order's row, so two edits take turns numbering their versions (data model: OrderVersions).
+    /// The <c>UPDATE</c> locks the order's row, so two edits take turns numbering their versions (ADR-0026 §2).
+    /// <see href="https://learn.microsoft.com/ef/core/saving/execute-insert-update-delete#executeupdate"/>
     /// </summary>
     public async Task<long?> RestartForEditAsync(string platform, string platformOrderId, CancellationToken cancellationToken)
     {
-        SqlParameter[] parameters =
-        [
-            VarChar("@platformOrderId", 64, platformOrderId),
-            VarChar("@platform", 20, platform),
-        ];
+        IQueryable<Order> theOrder = context.Orders
+            .Where(order => order.PlatformOrderId == platformOrderId && order.Platform == platform);
 
-        int rows = await context.Database.ExecuteSqlRawAsync(RestartForEditSql, parameters, cancellationToken);
+        int rows = await theOrder.ExecuteUpdateAsync(RestartAsReceived, cancellationToken);
         if (rows == 0)
         {
             return null;
         }
 
-        return await context.Orders
-            .Where(order => order.PlatformOrderId == platformOrderId && order.Platform == platform)
+        return await theOrder
             .Select(order => order.Id)
             .SingleAsync(cancellationToken);
     }
@@ -118,12 +101,15 @@ public sealed class OrderRepository(RelayDbContext context) : IOrderRepository
     }
 
     /// <summary>
-    /// Typed like the column, so SQL can seek the key instead of converting every row.
+    /// The time moves only with the status, from the database's clock (data model: Orders). The condition becomes SQL's <c>CASE</c>.
+    /// <see href="https://learn.microsoft.com/ef/core/providers/sql-server/functions#date-and-time-functions"/>
     /// </summary>
-    private static SqlParameter VarChar(string name, int size, string value)
+    private static void RestartAsReceived(UpdateSettersBuilder<Order> setters)
     {
-        SqlParameter parameter = new(name, SqlDbType.VarChar, size);
-        parameter.Value = value;
-        return parameter;
+        setters.SetProperty(order => order.StatusChangedAt, order => order.Status != OrderStatus.Received ? DateTimeOffset.UtcNow : order.StatusChangedAt);
+        setters.SetProperty(order => order.Status, OrderStatus.Received);
+        setters.SetProperty(order => order.ReasonCode, (string?)null);
+        setters.SetProperty(order => order.NextTryAt, (DateTimeOffset?)null);
+        setters.SetProperty(order => order.AttemptCount, (short)0);
     }
 }
