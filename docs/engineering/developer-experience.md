@@ -50,6 +50,39 @@ With Docker Desktop running, from the repository root:
 
 A run that is killed instead of stopped can leave its containers behind. Remove them in Docker Desktop's Containers tab.
 
+### The order plane on its own
+
+To step through the order plane in a debugger without Docker, run it alone. It reads its settings from `order-plane/src/OrderPlane.Functions/local.settings.json`, which git ignores, so create it once:
+
+```json
+{
+  "IsEncrypted": false,
+  "Values": {
+    "FUNCTIONS_WORKER_RUNTIME": "dotnet-isolated",
+    "Tokens__Issuer": "http://localhost:7071",
+    "Tokens__Audience": "order-plane-webhooks",
+    "OAuthClients__simulator__Platform": "grab",
+    "OAuthClients__simulator__SecretHash": "c1660a0e38566c0c2a6c9e1e9e4183fa2e9da99ab2c586a4ee47e2049fc049a8",
+    "OAuthClients__simulator__AllowedScopes": "food.partner_api"
+  }
+}
+```
+
+The hash is SHA-256 of the local-only secret `local-only-not-a-real-secret-123`, the same client the AppHost passes under Aspire ([ADR-0022 §1](../adr/order-plane/0022-order-plane-security.md#1-grab--order-plane-oauth-client-credentials-in-grabs-dialect)). Don't add `AZURE_FUNCTIONS_ENVIRONMENT`: Core Tools sets it to `Development` itself, and a second copy stops the host.
+
+Then `dotnet run` from `order-plane/src/OrderPlane.Functions` starts the host on `http://localhost:7071`. To get a token, in Postman or any HTTP client, send `POST http://localhost:7071/oauth/token` with this JSON body:
+
+```json
+{
+  "client_id": "simulator",
+  "client_secret": "local-only-not-a-real-secret-123",
+  "grant_type": "client_credentials",
+  "scope": "food.partner_api"
+}
+```
+
+The reply holds `access_token`, `token_type` `Bearer` and `expires_in` 3600. The signing key is made in memory when the host starts, so a token stops verifying after a restart.
+
 ## Emulator limits
 
 For queues, locks and dead-lettering, the emulator behaves like Service Bus. It has no managed identity (it uses a fixed local connection string), no metrics or alerts, and a maximum message time-to-live of 1 hour. Alerting and identity are checked in the live environment only.

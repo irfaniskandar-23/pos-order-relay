@@ -24,6 +24,18 @@ csharp_prefer_braces = true
 # IDE0011 "add braces"
 dotnet_diagnostic.IDE0011.severity = warning
 
+# Block bodies, never =>, for methods and local functions (.claude/rules/code-style.md).
+csharp_style_expression_bodied_methods = false
+csharp_style_expression_bodied_local_functions = false
+# IDE0022 and IDE0061 "use block body"
+dotnet_diagnostic.IDE0022.severity = warning
+dotnet_diagnostic.IDE0061.severity = warning
+
+# if/else, never the ? : ternary. The build can't forbid a ternary, but the IDE stops suggesting one.
+# IDE0045 and IDE0046 "use conditional expression"
+dotnet_style_prefer_conditional_expression_over_assignment = false
+dotnet_style_prefer_conditional_expression_over_return = false
+
 # Spacing and indentation, as Visual Studio's Format Document (Ctrl+K, Ctrl+D) lays them out.
 # IDE0055 "fix formatting"
 dotnet_diagnostic.IDE0055.severity = warning

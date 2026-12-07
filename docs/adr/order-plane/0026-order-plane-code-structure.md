@@ -1,7 +1,7 @@
 # ADR-0026: Order plane: code structure, data access and schema changes
 
 - **Status:** Accepted
-- **Date:** 2026-12-06. Revised 2026-12-07: `Extensions/` and `Middleware/` ([M1.1](../../superpowers/order-plane/specs/2026-12-07-m1-1-order-plane-skeleton-design.md)).
+- **Date:** 2026-12-06. Revised 2026-12-07: `Extensions/` and `Middleware/` ([M1.1](../../superpowers/order-plane/specs/2026-12-07-m1-1-order-plane-skeleton-design.md)). Revised again 2026-12-07: every settings class in `Config/`, and no token signer port, since `JsonWebTokenHandler` signs the token ([ADR-0022 §1](0022-order-plane-security.md#1-grab--order-plane-oauth-client-credentials-in-grabs-dialect)).
 - **Deciders:** Project owner
 
 ## Context
@@ -54,7 +54,8 @@ flowchart LR
 ```
 OrderPlane.Functions/
 ├── Program.cs        the wiring: the only place that names the real classes (§5)
-├── Extensions/       helpers Program.cs calls to register things, such as AddValidatedOptions
+├── Config/           every settings class, bound from configuration, such as TokenOptions
+├── Extensions/       helpers Program.cs calls to register things, such as AddValidatedOptions and AddOAuth
 ├── Middleware/       worker middleware, such as the HTTP exception handler
 ├── Functions/        the front doors: they turn an outside event into a call to the core
 │   ├── Access/       the access checks, one per kind of caller (ADR-0022)
@@ -74,11 +75,11 @@ OrderPlane.Functions/
     ├── Sql/          RelayDbContext, the repositories, the migrations
     ├── Queues/       Service Bus and Queue Storage
     ├── Pos/          the POS client
-    ├── KeyVault/     the POS key store and the token signer (ADR-0022)
+    ├── KeyVault/     the POS key store (ADR-0022)
     └── Platforms/    one folder per platform, such as GrabAdapter (ADR-0007)
 ```
 
-- **Dependencies point inward.** `Functions/` and `Adapters/` use `Core/`. `Core/` uses neither, and never names an Azure SDK, EF Core or `HttpClient` type. So `Core/` compiles, and is unit tested, with no outside system.
+- **Dependencies point inward.** `Functions/` and `Adapters/` use `Core/`. `Core/` uses neither (only `Config/`'s plain settings classes, which every zone may read), and never names an Azure SDK, EF Core or `HttpClient` type. So `Core/` compiles, and is unit tested, with no outside system.
 - **A port is written in the core's words, not the outside system's.** For example, "send this order message at 10:05", not "schedule a Service Bus message". Swapping the outside system changes an adapter, never `Core/`.
 - **Receiving isn't an adapter's job.** A function receives the trigger. For the processor, the Functions runtime completes the Service Bus message when the function returns, and abandons it when it throws ([Learn](https://learn.microsoft.com/azure/azure-functions/functions-bindings-service-bus-trigger#peeklock-behavior)). `Adapters/Queues/` only sends.
 - **The outbox sender sits in the core with the services.** It coordinates two ports: the outbox repository and the queues. Every service that writes outbox rows calls it after its commit, and the sweep calls it for the rows still unsent ([ADR-0003 §5](0003-order-plane.md#5-who-sends-outbox-rows)).
@@ -96,12 +97,12 @@ OrderPlane.Functions/
 | **Repository** (`*Repository`) | All SQL, in methods named after what the use case does, such as `TryClaimAsync` or `SaveResultAsync` | Commits, or offers a generic `GetById` or `Update` |
 
 - **Services never see a token.** The access check has already run, so a service gets only the order. Which store an order is for isn't an access question: the processor looks it up ([ADR-0022 §2](0022-order-plane-security.md#2-which-store-is-this-for-authorization-in-the-processor)).
-- **Issuing a token and checking one are separate pieces.** `TokenService` checks Grab's client secret, then asks the token signer to sign; only the signer can reach the private key. The access check verifies each order's token with the cached public key, and never calls the token service or Key Vault. They share only facts: the issuer, the audience and the keys ([ADR-0022 §1](0022-order-plane-security.md#1-grab--order-plane-oauth-client-credentials-in-grabs-dialect)). The admin access check verifies Entra's tokens, which we never issue.
+- **Issuing a token and checking one are separate pieces.** `TokenService` checks Grab's client secret, then has `JsonWebTokenHandler` write and sign the token with the signing key. The access check verifies each order's token with the public key, and never calls the token service. They share only facts: the issuer, the audience and the keys ([ADR-0022 §1](0022-order-plane-security.md#1-grab--order-plane-oauth-client-credentials-in-grabs-dialect)). The admin access check verifies Entra's tokens, which we never issue.
 - **One service per use case, not one `OrderService`.** Each service's constructor takes only what its use case uses.
-- **The token endpoint has a service too.** `TokenService` runs [ADR-0022 §1](0022-order-plane-security.md#1-grab--order-plane-oauth-client-credentials-in-grabs-dialect)'s checks on the client and the scope, then asks the token signer to sign. It touches no SQL, so `TokenFunction` stays free of logic like every other function.
+- **The token endpoint has a service too.** `TokenService` runs [ADR-0022 §1](0022-order-plane-security.md#1-grab--order-plane-oauth-client-credentials-in-grabs-dialect)'s checks on the client and the scope, then has `JsonWebTokenHandler` write and sign the token. It touches no SQL, so `TokenFunction` stays free of logic like every other function.
 - **One repository per group of tables that change together:** an order with its versions and results, the outbox, and a store's setup with its breaker.
 - **A status move is decided in C# and guarded in SQL.** `StatusTransitions` says whether a move is allowed. The repository applies it with the expected status in its `WHERE`, because another writer may have moved the order first ([ADR-0003 §2](0003-order-plane.md#2-ingest-save-then-send), step 5).
-- **Every outside system sits behind a port in `Core/Ports/`:** the repositories, the queues, the POS client, the key store, the token signer and the platform adapters ([ADR-0007](0007-platform-adapters.md)). The outbox sender gets an interface too, so the services that call it can be tested without it. A service's branches can then be tested with fakes (§4).
+- **Every outside system sits behind a port in `Core/Ports/`:** the repositories, the queues, the POS client, the key store and the platform adapters ([ADR-0007](0007-platform-adapters.md)). The outbox sender gets an interface too, so the services that call it can be tested without it. A service's branches can then be tested with fakes (§4).
 - **Rules get no interface.** They're pure and always tested as themselves, so services call them directly.
 - **No mediator library.** Each function calls its service directly.
 
@@ -142,7 +143,7 @@ OrderPlane.Functions/
 | The queues adapter: send, and scheduled send | Against the Service Bus emulator in Testcontainers | Integration |
 | Functions, and the whole journey | No unit tests, because functions hold no logic. The scenario tests cover them | Scenario |
 | The POS client | Against the mock POS, in the scenario tests | Scenario |
-| The key store, and the Key Vault token signer | Only once deployed: Key Vault has no local emulator, so runs on a laptop use stand-ins ([ADR-0022](0022-order-plane-security.md)) | Azure only |
+| The key store | Only once deployed: Key Vault has no local emulator, so runs on a laptop use stand-ins ([ADR-0022](0022-order-plane-security.md)) | Azure only |
 
 ### 5. Wiring: dependency injection
 
@@ -152,7 +153,7 @@ OrderPlane.Functions/
 |---|---|---|
 | Per function execution (scoped) | The `DbContext`, repositories, services, the outbox sender | One execution's repositories share one `DbContext`, so their changes commit together (§2). A `DbContext` isn't thread-safe, and the connection pool already shares the real connections ([Learn](https://learn.microsoft.com/ef/core/performance/advanced-performance-topics#connection-pooling-considerations)). |
 | Per use (transient) | The POS client | It's a typed HTTP client, which `AddHttpClient` registers as transient, so `IHttpClientFactory` can renew its connections ([Learn](https://learn.microsoft.com/dotnet/core/extensions/httpclient-factory#avoid-typed-clients-in-singleton-services)) |
-| Whole app (singleton) | The queues adapter, the key store, the access checks, the token signer, the platform adapters (keyed by platform code, [ADR-0007](0007-platform-adapters.md)) | Service Bus clients are created once and shared ([Learn](https://learn.microsoft.com/azure/service-bus-messaging/service-bus-performance-improvements#reusing-factories-and-clients)). The key store, the access checks and the token signer keep their keys cached, and the adapters hold no state. |
+| Whole app (singleton) | The queues adapter, the key store, the access checks, the signing key, the platform adapters (keyed by platform code, [ADR-0007](0007-platform-adapters.md)) | Service Bus clients are created once and shared ([Learn](https://learn.microsoft.com/azure/service-bus-messaging/service-bus-performance-improvements#reusing-factories-and-clients)). The key store and the access checks keep their keys cached, the signing key is loaded once, and the adapters hold no state. |
 | Not registered | Rules | Pure code, called directly |
 
 - **A whole-app piece never holds a per-execution piece**, or that piece would be shared by every execution ([Learn](https://learn.microsoft.com/dotnet/core/extensions/dependency-injection/service-lifetimes#scoped)). That's why the queues adapter has no database access, and the outbox sender, which needs both, lives per execution. The same goes for the POS client: Learn warns against holding a typed HTTP client in a singleton, so only the processing service holds it.

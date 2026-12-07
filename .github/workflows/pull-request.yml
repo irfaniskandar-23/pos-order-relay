@@ -62,6 +62,8 @@ jobs:
       # Who may reference whom (ADR-0024 §4), then the check's own tests.
       - run: python3 .github/scripts/check_references.py .
       - run: python3 -m unittest discover -s .github/scripts
+      # The order plane's unit tests: fast, no Docker, so they run with the build.
+      - run: dotnet test --project order-plane/tests/OrderPlane.UnitTests --no-build
 
   # The end-to-end tests: Aspire starts the whole system in containers (ADR-0009).
   # They need Docker and take minutes, so they run here, not before every push.

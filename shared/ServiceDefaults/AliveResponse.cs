@@ -3,14 +3,38 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 namespace Microsoft.Extensions.Hosting;
 
-// What every app answers on /alive (ADR-0025 §7): that it's up, and which build it runs, for example
-// "1.0.0+3f2a9c…". The .NET SDK adds the commit to the version (ADR-0025 §8), so after a deploy the
-// workflow can tell that the new build is the one answering, not the old one.
-// Both are public in this repository, so the answer gives nothing away.
-public sealed record AliveResponse(string Status, string Version)
-{
-    private static readonly string _thisBuild = Assembly.GetEntryAssembly()?
-        .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown";
+/// <summary>
+/// What every app answers on <c>/alive</c> (ADR-0025 §7). The version carries the commit, so a deploy can see its own build.
+/// </summary>
+public sealed record AliveResponse(
+    string Status,
 
-    public static AliveResponse For(HealthStatus status) => new(status.ToString(), _thisBuild);
+    string Version
+)
+{
+    private const string UnknownVersion = "unknown";
+
+    private static readonly string _thisBuild = ReadThisBuild();
+
+    public static AliveResponse For(HealthStatus status)
+    {
+        return new AliveResponse(status.ToString(), _thisBuild);
+    }
+
+    private static string ReadThisBuild()
+    {
+        var entryAssembly = Assembly.GetEntryAssembly();
+        if (entryAssembly is null)
+        {
+            return UnknownVersion;
+        }
+
+        AssemblyInformationalVersionAttribute? version = entryAssembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>();
+        if (version is null)
+        {
+            return UnknownVersion;
+        }
+
+        return version.InformationalVersion;
+    }
 }

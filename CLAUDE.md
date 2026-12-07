@@ -42,6 +42,7 @@ The design is decided before the code. Read the relevant documents before design
 4. **Readable over clever.** Comments explain why. No pattern the problem doesn't need.
 5. **Versions live in the root build files.** The .NET version and package versions are set only in the root build files ([ADR-0001](docs/adr/general/0001-platform-and-runtime.md#decision) decision 3). A `.csproj` never sets them.
 6. **Code follows [.editorconfig](.editorconfig).** The build enforces it, so a broken style rule fails the build like a compile error. `dotnet format PosOrderRelay.slnx` fixes most of them.
+7. **Code follows [.claude/rules/](.claude/rules/code-style.md):** [code style](.claude/rules/code-style.md) (readability, DTO names) and [comments](.claude/rules/comments.md). The build checks what it can; the rest is on review.
 
 ## Docs
 

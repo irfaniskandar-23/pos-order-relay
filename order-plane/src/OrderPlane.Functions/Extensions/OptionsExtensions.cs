@@ -9,9 +9,11 @@ public static class OptionsExtensions
     /// <see href="https://learn.microsoft.com/dotnet/core/extensions/options-library-authors#configuration-section-path-parameter"/>
     /// </summary>
     public static OptionsBuilder<T> AddValidatedOptions<T>(this IServiceCollection services, string sectionName)
-        where T : class =>
-        services.AddOptions<T>()
+        where T : class
+    {
+        return services.AddOptions<T>()
             .BindConfiguration(sectionName)
             .ValidateDataAnnotations()
             .ValidateOnStart();
+    }
 }

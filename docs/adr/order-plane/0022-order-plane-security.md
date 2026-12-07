@@ -1,7 +1,7 @@
 # ADR-0022: Order plane security: Grab's token, the store check, the POS key and admin access
 
 - **Status:** Accepted
-- **Date:** 2026-12-03. Split from [ADR-0010](../general/0010-security-boundaries.md), where these decisions were made between 2026-10-30 and 2026-11-30. Revised 2026-12-04, when the admin endpoints' checks moved here from ADR-0010. Revised 2026-12-06: how the token endpoint runs locally (§1), and the POS key confirmed (§3).
+- **Date:** 2026-12-03. Split from [ADR-0010](../general/0010-security-boundaries.md), where these decisions were made between 2026-10-30 and 2026-11-30. Revised 2026-12-04, when the admin endpoints' checks moved here from ADR-0010. Revised 2026-12-06: how the token endpoint runs locally (§1), and the POS key confirmed (§3). Revised 2026-12-07: the local OAuth clients without Aspire, the signing key became a Key Vault secret that `JsonWebTokenHandler` signs with, the `kid` became the key's thumbprint, and OpenIddict was weighed and rejected (§1).
 - **Deciders:** Project owner
 
 ## Context
@@ -31,13 +31,12 @@ sequenceDiagram
     participant TE as Token endpoint
     participant WH as Webhook
 
-    Note over TE: At startup the Function App loaded the OAuthClients entries from Key Vault<br/>with its managed identity. It reloads them every 30 minutes.
+    Note over TE: At startup the Function App loaded the OAuthClients entries and the signing key<br/>from Key Vault with its managed identity. It reloads them every 30 minutes.
     S->>KV: Read Simulator--ClientId and Simulator--ClientSecret (owner's az login)
     KV-->>S: The client ID and the raw secret
     S->>TE: POST /oauth/token (JSON): client_id, client_secret, grant_type, scope
     TE->>TE: Known client_id? SHA-256 of the secret equals the stored hash?<br/>(in memory, constant time) Else 401 invalid_client. Scope allowed? Else 400 invalid_scope
-    TE->>KV: Sign the token (RS256, the private key never leaves Key Vault)
-    KV-->>TE: The signature
+    TE->>TE: JsonWebTokenHandler writes and signs the token (RS256, the key loaded at startup)
     TE-->>S: access_token, token_type Bearer, expires_in 3600
     S->>WH: POST /webhooks/grab/orders, Authorization: Bearer token
     WH->>WH: Signature (cached public key), exp, iss, aud, else 401<br/>platform is grab and scope is food.partner_api, else 403
@@ -62,7 +61,7 @@ sequenceDiagram
   OAuthClients--{clientId}--AllowedScopes       food.partner_api
   ```
 
-- The Function App loads only the `OAuthClients--` prefix into its configuration at startup, using the Key Vault configuration provider and its managed identity, and reloads it every 30 minutes. An unknown client ID is rejected from memory, so made-up IDs never cause Key Vault calls.
+- The Function App loads only the `OAuthClients--` and `Tokens--` prefixes into its configuration at startup, using the Key Vault configuration provider and its managed identity, and reloads it every 30 minutes. An unknown client ID is rejected from memory, so made-up IDs never cause Key Vault calls.
 
 **The token endpoint**
 
@@ -87,7 +86,8 @@ sequenceDiagram
 | `jti` | A unique ID, for logs |
 
 - **It carries no secrets, no store and no personal data.** The payload is encoded, not encrypted, so anyone holding a token can read it.
-- **It's signed with RS256 by a non-exportable RSA 2048 key created inside Key Vault.** The endpoint sends the hash of the header and payload to Key Vault, and gets the signature back. The private key never leaves Key Vault, so a leak from our app can't forge tokens. The header's `kid` names the key version.
+- **It's written and signed by `JsonWebTokenHandler`, with RS256 and an RSA 2048 private key stored as the Key Vault secret `Tokens--SigningKey`** (PEM). The Function App loads it with the other settings, so signing makes no Key Vault call. The header's `kid` is the key's own thumbprint ([RFC 7638](https://www.rfc-editor.org/rfc/rfc7638)), so a new key gets a new `kid` with no setting to keep in step.
+- **The private key sits in the app's memory.** A leak from our app would let someone forge tokens until the key is rotated. At demo scale that's accepted, so the token is made by the library instead of by our own code (see the alternatives).
 - **It lasts 1 hour** (configuration), with 1 minute of clock leeway. Self-contained tokens can't be revoked one at a time, so a short life limits what a stolen token can do. Changing the signing key revokes every token at once.
 - **There are no refresh tokens.** The client still has its secret, so it simply asks again.
 
@@ -103,13 +103,13 @@ sequenceDiagram
 
 **Running locally** (on a laptop under Aspire, and in the tests) there is no Key Vault, because it has no local emulator and each run gets a throwaway copy of everything ([ADR-0009](../general/0009-local-development.md)):
 - **In the Development environment only, the token endpoint signs with an RSA key created in memory at startup.** The webhook checks tokens against that key's public half. The key dies with the process.
-- **The OAuth clients come from the AppHost's configuration**, under the same `OAuthClients` names, so the code that checks them is the same.
-- **Outside Development, only the Key Vault signer is registered**, so a live app can never sign with an in-memory key.
+- **The OAuth clients come from the AppHost's configuration**, under the same `OAuthClients` names, so the code that checks them is the same. When the order plane runs without Aspire, they come from its git-ignored `local.settings.json` instead.
+- **Outside Development, the signing key comes only from Key Vault**, so a live app can never sign with a key made in memory.
 - The Key Vault path is therefore checked only in Azure, once deployed.
 
 **Rotation** is done by script, never by Key Vault's automated rotation ([ADR-0008](../general/0008-zero-cost-hosting.md#keeping-key-vault-at-cents)):
 - **The secret:** write the new hash and move the old one to `PreviousSecretHash`. Wait one configuration reload (30 minutes), give the new secret to the client, then delete the old hash.
-- **The signing key:** create a new key version. The webhook trusts both public keys until the last token signed with the old one has expired.
+- **The signing key:** write a new private key to `Tokens--SigningKey`, with a new `kid`. The webhook trusts both public keys until the last token signed with the old one has expired.
 
 ### 2. Which store is this for? Authorization in the processor
 
@@ -212,10 +212,10 @@ Simulator--ClientSecret   the raw secret
 **Pros:**
 - Grab gets exactly the contract it expects.
 - Nothing on the order path waits for SQL.
-- The private signing key never leaves Key Vault.
 
 **Cons:**
 - JWT validation is our own code and needs careful tests.
+- The private signing key is in the app's memory, so a leak lets someone forge tokens until it's rotated.
 
 ### Other alternatives
 
@@ -224,14 +224,15 @@ The whole-system options, Entra ID for every hop and static keys everywhere, are
 | Option | Why not |
 |---|---|
 | Trusting a store ID in the payload as authentication | Anyone who knows an ID could post orders |
-| Duende IdentityServer as Grab's token issuer | The same JSON-body problem as Entra, plus a server and a database for a single caller |
+| Duende IdentityServer as Grab's token issuer | The same JSON-body problem as Entra: its token endpoint refuses anything but a form body ([source](https://github.com/DuendeSoftware/products/blob/main/identity-server/src/IdentityServer/Endpoints/TokenEndpoint.cs)). It also runs only as [ASP.NET Core middleware](https://docs.duendesoftware.com/identityserver/fundamentals/) and needs a [licence](https://duendesoftware.com/products/communityedition), for a single caller. |
+| OpenIddict as Grab's token issuer | Free, but its token endpoint also refuses anything but a form body ([source](https://github.com/openiddict/openiddict-core/blob/dev/src/OpenIddict.Server.AspNetCore/OpenIddictServerAspNetCoreHandlers.cs), `ExtractPostRequest`). Without a database it runs in [degraded mode](https://documentation.openiddict.com/introduction), where the client ID, secret and scope checks are our own handlers anyway, and it has no [Azure Functions host](https://documentation.openiddict.com/integrations/). We'd keep today's checks and add a JSON reader, a host and a framework around them. |
 | A credentials table in SQL | There's one client, and the token endpoint would wait for a sleeping database |
 | The client ID in SQL and the secret in Key Vault | Two lookups, and it still needs SQL |
 | One set of credentials per brand | Grab configures credentials per project and would hold every set, so they'd prove nothing more. The store comes from the order. |
 | Storing the raw client secret | A leak would let anyone act as the client. We only check the secret, so a hash is enough. |
 | Looking up `OAuthClients--{id}` in Key Vault on each request | Callers choose the ID, so made-up IDs would cause paid, throttled Key Vault calls |
-| HS256 with a shared key | The key would sit in app memory, and a leak would let anyone forge tokens |
-| An RSA private key stored in the app | The complexity of a key pair, with the leak risk of a shared key |
+| HS256 with a shared key | Whoever checks a token could also make one. With RSA, a checker needs only the public half. |
+| A non-exportable Key Vault key that signs for us | Safer, since the private key never leaves Key Vault, but `JsonWebTokenHandler` must hold the private key to sign ([Learn](https://learn.microsoft.com/dotnet/api/microsoft.identitymodel.tokens.cryptoproviderfactory.createforsigning?view=msal-web-dotnet-latest)). Microsoft's bridge, `Microsoft.IdentityModel.KeyVaultExtensions`, stops at version 7 and depends on `Microsoft.Azure.KeyVault`, obsolete since 2023. Our own bridge would block a thread on every Key Vault call, and writing the token by hand means more of our own code. |
 | A token lifetime of 24 hours or 7 days | A stolen token works for longer, and a signing-key rotation has to overlap for longer |
 | Accepting the scope and ignoring it | Checking it costs two lines and keeps Grab's token off any other door |
 | Looking up the store in the webhook | Brings a lookup, and a way to fail, into the part of the flow where an order can still be lost |
@@ -244,7 +245,7 @@ The whole-system options, Entra ID for every hop and static keys everywhere, are
 
 ## Trade-off analysis
 
-Grab's JSON body, its 32-character client IDs and its optional scope rule out off-the-shelf issuers such as Entra ID or Duende IdentityServer, so the token endpoint is our own code. Rule 4 then decides where credentials live: nothing on the order path may wait for a sleeping database, which rules out every credential store in SQL and leaves Key Vault and configuration. The store comes from the order, not from the token, so an order for a store that isn't set up yet is still saved.
+Grab's JSON body, its 32-character client IDs and its optional scope rule out off-the-shelf issuers such as Entra ID, Duende IdentityServer or OpenIddict, so the token endpoint is our own code. Rule 4 then decides where credentials live: nothing on the order path may wait for a sleeping database, which rules out every credential store in SQL and leaves Key Vault and configuration. The store comes from the order, not from the token, so an order for a store that isn't set up yet is still saved.
 
 ## Consequences
 

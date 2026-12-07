@@ -5,41 +5,48 @@ using Aspire.Hosting.Testing;
 using Azure.Messaging.ServiceBus;
 using Xunit;
 
-public class LocalRunTests
+public class LocalRunTests(RunningSystem system)
 {
-    // 10 minutes: a first run downloads about 3 GB of images (M0.2 spec).
-    [Fact(Timeout = 600_000)]
+    [Fact]
     public async Task The_system_starts_and_a_message_goes_through_the_orders_queue()
     {
         CancellationToken ct = TestContext.Current.CancellationToken;
-        IDistributedApplicationTestingBuilder appHost = await DistributedApplicationTestingBuilder.CreateAsync<Projects.AppHost>(ct);
-        await using DistributedApplication app = await appHost.BuildAsync(ct);
-        await app.StartAsync(ct);
 
-        foreach (string name in new[] { "service-bus", "order-plane", "ops-portal", "mock-pos" })
-        {
-            await app.ResourceNotifications.WaitForResourceHealthyAsync(name, ct);
-        }
-
-        // Each app's alive check answers with the build it runs: the same build as this test,
-        // since one build compiles them all (ADR-0025 §7).
-        string thisBuild = typeof(LocalRunTests).Assembly
-            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion;
+        string thisBuild = ReadThisBuild();
         foreach (string name in new[] { "order-plane", "ops-portal", "mock-pos" })
         {
-            using HttpClient http = app.CreateHttpClient(name);
-            AliveAnswer? alive = await http.GetFromJsonAsync<AliveAnswer>("/alive", ct);
-            Assert.Equal(new AliveAnswer("Healthy", thisBuild), alive);
+            using HttpClient http = system.App.CreateHttpClient(name);
+            AliveResponseDto? alive = await http.GetFromJsonAsync<AliveResponseDto>("/alive", ct);
+            Assert.Equal(new AliveResponseDto("Healthy", thisBuild), alive);
         }
 
-        string? connectionString = await app.GetConnectionStringAsync("service-bus", ct);
+        string? connectionString = await system.App.GetConnectionStringAsync("service-bus", ct);
         await using var client = new ServiceBusClient(connectionString);
-        await client.CreateSender("orders").SendMessageAsync(new ServiceBusMessage("hello"), ct);
-        ServiceBusReceivedMessage received = await client.CreateReceiver("orders").ReceiveMessageAsync(TimeSpan.FromSeconds(30), ct);
+        ServiceBusSender sender = client.CreateSender("orders");
+        await sender.SendMessageAsync(new ServiceBusMessage("hello"), ct);
+
+        ServiceBusReceiver receiver = client.CreateReceiver("orders");
+        ServiceBusReceivedMessage received = await receiver.ReceiveMessageAsync(TimeSpan.FromSeconds(30), ct);
 
         Assert.Equal("hello", received?.Body.ToString());
     }
+
+    /// <summary>
+    /// One build compiles every app, so each <c>/alive</c> must report this test's own build (ADR-0025 §7).
+    /// </summary>
+    private static string ReadThisBuild()
+    {
+        Assembly testAssembly = typeof(LocalRunTests).Assembly;
+        AssemblyInformationalVersionAttribute version = testAssembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!;
+        return version.InformationalVersion;
+    }
 }
 
-// What /alive answers. The test reads it as an outside caller would, so it doesn't reuse the apps' type.
-internal sealed record AliveAnswer(string Status, string Version);
+/// <summary>
+/// Read as an outside caller would, so the test doesn't reuse the apps' type.
+/// </summary>
+internal sealed record AliveResponseDto(
+    string Status,
+
+    string Version
+);
