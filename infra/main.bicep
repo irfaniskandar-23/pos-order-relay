@@ -1,6 +1,6 @@
 // The project's Azure resources (architecture §6), all on free tiers (ADR-0008).
 // The deploy workflow runs this file after a merge that changes infra/ (ADR-0025 §4).
-// The databases and the Service Bus queue arrive later in M1, with the code that uses them.
+// The Service Bus queue arrives later in M1, and the ops and mockpos databases with their apps.
 
 param location string = resourceGroup().location
 
@@ -23,6 +23,13 @@ var keyVaultSecretsUser = '4633458b-17de-408a-b874-0445c86b69e6'
 var tokenAudience = 'order-plane-webhooks'
 
 // --- Order plane: a Function App on Flex Consumption ---
+
+// The order plane's own identity. User-assigned, so Bicep knows its client ID and the deploy can
+// create its database user by that ID, with no directory lookup (data model, Databases).
+resource orderPlaneIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
+  name: 'order-plane-identity'
+  location: location
+}
 
 // Holds the order plane's deployment package and the Functions host's own data.
 // Only managed identities get in: account keys are switched off (ADR-0010).
@@ -68,7 +75,10 @@ resource orderPlane 'Microsoft.Web/sites@2024-11-01' = {
   location: location
   kind: 'functionapp,linux'
   identity: {
-    type: 'SystemAssigned'
+    type: 'UserAssigned'
+    userAssignedIdentities: {
+      '${orderPlaneIdentity.id}': {}
+    }
   }
   properties: {
     serverFarmId: orderPlanePlan.id
@@ -82,7 +92,8 @@ resource orderPlane 'Microsoft.Web/sites@2024-11-01' = {
           type: 'blobContainer'
           value: '${storage.properties.primaryEndpoints.blob}${storage::blobs::packages.name}'
           authentication: {
-            type: 'SystemAssignedIdentity'
+            type: 'UserAssignedIdentity'
+            userAssignedIdentityResourceId: orderPlaneIdentity.id
           }
         }
       }
@@ -102,13 +113,21 @@ resource orderPlane 'Microsoft.Web/sites@2024-11-01' = {
   resource settings 'config' = {
     name: 'appsettings'
     properties: {
-      // The Functions host signs in to its storage as the app itself, with no key.
+      // The Functions host signs in to its storage with the app's identity, with no key
+      // (https://learn.microsoft.com/azure/azure-functions/manage-connections#define-connections).
       AzureWebJobsStorage__accountName: storage.name
+      AzureWebJobsStorage__credential: 'managedidentity'
+      AzureWebJobsStorage__clientId: orderPlaneIdentity.properties.clientId
+      // The app's own code signs in to Key Vault with the same identity.
+      Identity__ClientId: orderPlaneIdentity.properties.clientId
       // The app loads its OAuth clients and signing key from here (ADR-0022 §1).
       KeyVault__Uri: vault.properties.vaultUri
       // Each token names who made it and who it's for.
       Tokens__Issuer: 'https://${orderPlane.properties.defaultHostName}'
       Tokens__Audience: tokenAudience
+      // The relay database, signed in to with the app's identity. The longer timeout covers a wake (ADR-0008)
+      // (https://learn.microsoft.com/sql/connect/ado-net/connection-options#authentication-options).
+      ConnectionStrings__relay: 'Server=tcp:${sqlServer.properties.fullyQualifiedDomainName},1433;Database=${relay.name};Authentication=Active Directory Managed Identity;User Id=${orderPlaneIdentity.properties.clientId};Encrypt=True;Connect Timeout=60'
     }
   }
 
@@ -130,11 +149,12 @@ resource orderPlane 'Microsoft.Web/sites@2024-11-01' = {
 
 // The app reads its deployment package and keeps the host's data in blobs.
 resource orderPlaneReadsStorage 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
-  name: guid(storage.id, orderPlane.id, storageBlobDataOwner)
+  // Seeded with the identity: a name once given to another principal can't be reused.
+  name: guid(storage.id, orderPlaneIdentity.id, storageBlobDataOwner)
   scope: storage
   properties: {
     roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', storageBlobDataOwner)
-    principalId: orderPlane.identity.principalId
+    principalId: orderPlaneIdentity.properties.principalId
     principalType: 'ServicePrincipal'
   }
 }
@@ -161,12 +181,110 @@ resource vault 'Microsoft.KeyVault/vaults@2025-05-01' = {
 
 // The order plane reads secrets with its own identity, and can't change them.
 resource orderPlaneReadsSecrets 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
-  name: guid(vault.id, orderPlane.id, keyVaultSecretsUser)
+  name: guid(vault.id, orderPlaneIdentity.id, keyVaultSecretsUser)
   scope: vault
   properties: {
     roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', keyVaultSecretsUser)
-    principalId: orderPlane.identity.principalId
+    principalId: orderPlaneIdentity.properties.principalId
     principalType: 'ServicePrincipal'
+  }
+}
+
+// --- The relay database: Azure SQL free tier (ADR-0008) ---
+
+// The robot the deploy signs in as (infra/bootstrap.ps1). It's the server's only admin, so it can
+// apply migrations and create the apps' users (ADR-0026 §3).
+resource deployer 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' existing = {
+  name: 'github-deployer'
+}
+
+// Entra sign-in only: no SQL password exists (ADR-0010).
+resource sqlServer 'Microsoft.Sql/servers@2023-08-01' = {
+  name: 'posrelay-${uniqueCode}'
+  location: location
+  properties: {
+    minimalTlsVersion: '1.2'
+    publicNetworkAccess: 'Enabled'
+    administrators: {
+      administratorType: 'ActiveDirectory'
+      azureADOnlyAuthentication: true
+      // An application admin is named by its client ID
+      // (https://learn.microsoft.com/azure/azure-sql/database/authentication-aad-configure#set-microsoft-entra-admin).
+      principalType: 'Application'
+      login: deployer.name
+      sid: deployer.properties.clientId
+      tenantId: tenant().tenantId
+    }
+  }
+
+  // "Allow Azure services", so the Function App connects without a network of its own (ADR-0008).
+  // The deploy lets its runner in only for the database steps (ADR-0026 §3).
+  resource allowAzure 'firewallRules' = {
+    name: 'AllowAllWindowsAzureIps'
+    properties: {
+      startIpAddress: '0.0.0.0'
+      endIpAddress: '0.0.0.0'
+    }
+  }
+}
+
+// Free tier: it pauses itself until next month when the free amount runs out, so it can never bill.
+// The free tier's auto-pause delay is fixed, so none is set here
+// (https://learn.microsoft.com/azure/azure-sql/database/free-tier#considerations-and-limitations).
+// Bicep creates it empty: the migrations define what's inside (ADR-0026 §3).
+resource relay 'Microsoft.Sql/servers/databases@2023-08-01' = {
+  parent: sqlServer
+  name: 'relay'
+  location: location
+  sku: {
+    name: 'GP_S_Gen5_2'
+    tier: 'GeneralPurpose'
+    family: 'Gen5'
+    capacity: 2
+  }
+  properties: {
+    useFreeLimit: true
+    freeLimitExhaustionBehavior: 'AutoPause'
+  }
+}
+
+// Where alerts are e-mailed. Created by infra/bootstrap.ps1, so no address is stored here.
+resource alerts 'Microsoft.Insights/actionGroups@2023-01-01' existing = {
+  name: 'pos-order-relay-alerts'
+}
+
+// Warns when 10% of the month's free amount is left (ADR-0008). Metric alerts on Azure SQL are free
+// (https://learn.microsoft.com/azure/azure-sql/database/free-tier#track-free-usage).
+resource relayFreeAmountAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = {
+  name: 'relay-free-amount-low'
+  location: 'global'
+  properties: {
+    description: 'The relay database has used 90% of its free amount for the month. At 0 it pauses until next month.'
+    severity: 2
+    enabled: true
+    scopes: [
+      relay.id
+    ]
+    evaluationFrequency: 'PT1H'
+    windowSize: 'PT1H'
+    criteria: {
+      'odata.type': 'Microsoft.Azure.Monitor.SingleResourceMultipleMetricCriteria'
+      allOf: [
+        {
+          criterionType: 'StaticThresholdCriterion'
+          name: 'free-amount-remaining'
+          metricName: 'free_amount_remaining'
+          operator: 'LessThan'
+          threshold: 10000
+          timeAggregation: 'Minimum'
+        }
+      ]
+    }
+    actions: [
+      {
+        actionGroupId: alerts.id
+      }
+    ]
   }
 }
 

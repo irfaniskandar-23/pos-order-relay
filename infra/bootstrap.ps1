@@ -9,7 +9,8 @@
 
     1. Registers the resource providers that main.bicep uses. The deployer can't: it sees only the resource group.
     2. Creates the resource group.
-    3. Creates the resource group's $1 monthly budget alert (ADR-0008).
+    3. Creates the resource group's $1 monthly budget alert (ADR-0008), and the action group that e-mails
+       main.bicep's metric alerts, such as the free database's free-amount alert.
     4. Creates the two robot identities that GitHub Actions signs in as, with their roles and OIDC trust,
        and the custom role that lets the previewer run what-if.
     5. Saves the IDs the workflows sign in with as GitHub secrets.
@@ -34,7 +35,8 @@ Write-Host "Subscription: $($account.name) ($($account.id)). Repository: $Reposi
 
 # --- 1. Resource providers ---
 # Registering is free, and does nothing if the provider is already registered.
-foreach ($provider in 'Microsoft.Web', 'Microsoft.Storage', 'Microsoft.ManagedIdentity', 'Microsoft.KeyVault') {
+foreach ($provider in 'Microsoft.Web', 'Microsoft.Storage', 'Microsoft.ManagedIdentity', 'Microsoft.KeyVault',
+    'Microsoft.Sql', 'Microsoft.Insights') {
     az provider register --namespace $provider --wait --output none
 }
 
@@ -78,6 +80,19 @@ if ($budgetNames -notcontains $budgetName) {
 }
 else {
     Write-Host "Budget: $budgetName already exists"
+}
+
+# The e-mail address for main.bicep's metric alerts lives here, beside the budget's, not in the repository.
+$alertGroupName = 'pos-order-relay-alerts'
+$alertGroupNames = az monitor action-group list --resource-group $ResourceGroup --query '[].name' --output tsv
+if ($alertGroupNames -notcontains $alertGroupName) {
+    # The short name, at most 12 characters, is what an alert e-mail shows as its sender.
+    az monitor action-group create --name $alertGroupName --resource-group $ResourceGroup --short-name 'pos-relay' `
+        --action email owner $AlertEmail --output none
+    Write-Host "Action group: $alertGroupName created, alerts to $AlertEmail"
+}
+else {
+    Write-Host "Action group: $alertGroupName already exists"
 }
 
 # --- 4. Robot identities for GitHub Actions ---
