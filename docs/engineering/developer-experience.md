@@ -47,6 +47,7 @@ With Docker Desktop running, from the repository root:
 
 - `aspire run` starts everything and prints the dashboard's address. Without the CLI, `dotnet run --project aspire/AppHost` does the same. Ctrl+C stops it and removes the containers.
 - `dotnet test --project aspire/ScenarioTests` runs the scenario test, which starts and stops its own copy.
+- The order plane always listens on `http://localhost:7071`, set by `commandLineArgs` in its `Properties/launchSettings.json`, so Postman keeps one address between runs.
 
 A run that is killed instead of stopped can leave its containers behind. Remove them in Docker Desktop's Containers tab.
 
@@ -61,9 +62,9 @@ To step through the order plane in a debugger without Docker, run it alone. It r
     "FUNCTIONS_WORKER_RUNTIME": "dotnet-isolated",
     "Tokens__Issuer": "http://localhost:7071",
     "Tokens__Audience": "order-plane-webhooks",
-    "OAuthClients__simulator__Platform": "grab",
-    "OAuthClients__simulator__SecretHash": "c1660a0e38566c0c2a6c9e1e9e4183fa2e9da99ab2c586a4ee47e2049fc049a8",
-    "OAuthClients__simulator__AllowedScopes": "food.partner_api"
+    "OAuthClients__0b219ddd3d04424eb670e24ec1388cad__Platform": "grab",
+    "OAuthClients__0b219ddd3d04424eb670e24ec1388cad__SecretHash": "c1660a0e38566c0c2a6c9e1e9e4183fa2e9da99ab2c586a4ee47e2049fc049a8",
+    "OAuthClients__0b219ddd3d04424eb670e24ec1388cad__AllowedScopes": "food.partner_api"
   }
 }
 ```
@@ -74,7 +75,7 @@ Then `dotnet run` from `order-plane/src/OrderPlane.Functions` starts the host on
 
 ```json
 {
-  "client_id": "simulator",
+  "client_id": "0b219ddd3d04424eb670e24ec1388cad",
   "client_secret": "local-only-not-a-real-secret-123",
   "grant_type": "client_credentials",
   "scope": "food.partner_api"
