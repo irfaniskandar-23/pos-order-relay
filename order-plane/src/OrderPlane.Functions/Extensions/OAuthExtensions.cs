@@ -4,13 +4,14 @@ using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using OrderPlane.Functions.Config;
 using OrderPlane.Functions.Core.Tokens;
+using OrderPlane.Functions.Access;
 
 namespace Microsoft.Extensions.Hosting;
 
 public static class OAuthExtensions
 {
     /// <summary>
-    /// Grab's OAuth (ADR-0022 §1): the token settings, the clients, the signing key and the token service.
+    /// Grab's OAuth (ADR-0022 §1): issuing tokens, and checking them on the webhook.
     /// </summary>
     public static IHostApplicationBuilder AddOAuth(this IHostApplicationBuilder builder)
     {
@@ -26,6 +27,7 @@ public static class OAuthExtensions
 
         bool isDevelopment = builder.Environment.IsDevelopment();
         builder.Services.AddSingleton(services => CreateSigningCredentials(services, isDevelopment));
+        builder.Services.AddSingleton(CreateGrabTokenCheck);
 
         return builder;
     }
@@ -51,6 +53,22 @@ public static class OAuthExtensions
         RsaSecurityKey key = new(rsa);
         key.KeyId = CreateKeyId(key);
         return new SigningCredentials(key, SecurityAlgorithms.RsaSha256);
+    }
+
+    private static GrabTokenCheck CreateGrabTokenCheck(IServiceProvider services)
+    {
+        TokenOptions options = services.GetRequiredService<IOptions<TokenOptions>>().Value;
+        SigningCredentials signingCredentials = services.GetRequiredService<SigningCredentials>();
+        RsaSecurityKey publicKey = PublicHalfOf((RsaSecurityKey)signingCredentials.Key);
+        return new GrabTokenCheck(options, publicKey);
+    }
+
+    private static RsaSecurityKey PublicHalfOf(RsaSecurityKey signingKey)
+    {
+        RSAParameters publicParameters = signingKey.Rsa.ExportParameters(includePrivateParameters: false);
+        RsaSecurityKey publicKey = new(publicParameters);
+        publicKey.KeyId = signingKey.KeyId;
+        return publicKey;
     }
 
     /// <summary>
