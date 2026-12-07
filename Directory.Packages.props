@@ -6,6 +6,8 @@
     <PackageVersion Include="Microsoft.Azure.Functions.Worker" Version="2.52.0" />
     <PackageVersion Include="Microsoft.Azure.Functions.Worker.Extensions.Http.AspNetCore" Version="2.1.1" />
     <PackageVersion Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.25.0" />
+    <PackageVersion Include="Azure.Extensions.AspNetCore.Configuration.Secrets" Version="1.5.2" />
+    <PackageVersion Include="Azure.Identity" Version="1.21.0" />
   </ItemGroup>
   <ItemGroup Label="ServiceDefaults">
     <PackageVersion Include="Microsoft.Extensions.ServiceDiscovery" Version="11.0.1" />

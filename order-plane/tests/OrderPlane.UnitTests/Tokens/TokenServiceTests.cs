@@ -180,7 +180,7 @@ public sealed class TokenServiceTests : IDisposable
 
         TokenService service = new(
             Options.Create(tokenOptions),
-            Options.Create(clients),
+            new FixedOptionsMonitor<Dictionary<string, OAuthClient>>(clients),
             signingCredentials,
             new FixedTime(_now));
 
@@ -213,6 +213,27 @@ public sealed class TokenServiceTests : IDisposable
         byte[] bytes = Encoding.UTF8.GetBytes(secret);
         byte[] hash = SHA256.HashData(bytes);
         return Convert.ToHexStringLower(hash);
+    }
+
+    private sealed class FixedOptionsMonitor<T>(T value) : IOptionsMonitor<T>
+    {
+        public T CurrentValue
+        {
+            get
+            {
+                return value;
+            }
+        }
+
+        public T Get(string? name)
+        {
+            return value;
+        }
+
+        public IDisposable? OnChange(Action<T, string?> listener)
+        {
+            return null;
+        }
     }
 
     private sealed class FixedTime(DateTimeOffset now) : TimeProvider

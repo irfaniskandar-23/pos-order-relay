@@ -34,7 +34,7 @@ Write-Host "Subscription: $($account.name) ($($account.id)). Repository: $Reposi
 
 # --- 1. Resource providers ---
 # Registering is free, and does nothing if the provider is already registered.
-foreach ($provider in 'Microsoft.Web', 'Microsoft.Storage', 'Microsoft.ManagedIdentity') {
+foreach ($provider in 'Microsoft.Web', 'Microsoft.Storage', 'Microsoft.ManagedIdentity', 'Microsoft.KeyVault') {
     az provider register --namespace $provider --wait --output none
 }
 
