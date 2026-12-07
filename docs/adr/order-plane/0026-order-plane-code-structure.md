@@ -1,7 +1,7 @@
 # ADR-0026: Order plane: code structure, data access and schema changes
 
 - **Status:** Accepted
-- **Date:** 2026-12-06. Revised 2026-12-07: `Extensions/` and `Middleware/` ([M1.1](../../superpowers/order-plane/specs/2026-12-07-m1-1-order-plane-skeleton-design.md)). Revised again 2026-12-07: `Access/` and `Models/` beside `Functions/`, which holds only Azure Functions; every settings class in `Config/`, and no token signer port, since `JsonWebTokenHandler` signs the token ([ADR-0022 §1](0022-order-plane-security.md#1-grab--order-plane-oauth-client-credentials-in-grabs-dialect)); a caller's invalid JSON body is a 400 from the exception handler, not a 500. Revised 2026-12-08: the `Sql/` folder's layout ([M1.6](../../superpowers/order-plane/specs/2026-12-08-m1-6-relay-database-design.md)).
+- **Date:** 2026-12-06. Revised 2026-12-07: `Extensions/` and `Middleware/` ([M1.1](../../superpowers/order-plane/specs/2026-12-07-m1-1-order-plane-skeleton-design.md)). Revised again 2026-12-07: `Access/` and `Models/` beside `Functions/`, which holds only Azure Functions; every settings class in `Config/`, and no token signer port, since `JsonWebTokenHandler` signs the token ([ADR-0022 §1](0022-order-plane-security.md#1-grab--order-plane-oauth-client-credentials-in-grabs-dialect)); a caller's invalid JSON body is a 400 from the exception handler, not a 500. Revised 2026-12-08: the `Sql/` folder's layout ([M1.6](../../superpowers/order-plane/specs/2026-12-08-m1-6-relay-database-design.md)). Revised again 2026-12-08: the deploy creates the order plane's database user ([M1.6 B](../../superpowers/order-plane/specs/2026-12-08-m1-6-relay-database-design.md#the-order-planes-identity-and-its-database-user)).
 - **Deciders:** Project owner
 
 ## Context
@@ -76,7 +76,7 @@ OrderPlane.Functions/
 │   └── Ports/        the interfaces the core needs, in its own words
 └── Adapters/         the outside world: each one implements a port
     ├── Sql/          RelayDbContext; Tables/, one row class and its configuration per table;
-    │                 Migrations/; the repositories
+    │                 Migrations/; the repositories; relay-users.sql and relay-check.sql, run by the deploy
     ├── Queues/       Service Bus and Queue Storage
     ├── Pos/          the POS client
     ├── KeyVault/     the POS key store (ADR-0022)
@@ -127,6 +127,9 @@ OrderPlane.Functions/
   - Learn recommends a bundle for automated deployment, run by an identity separate from the app's ([Learn](https://learn.microsoft.com/ef/core/managing-schemas/migrations/applying)).
   - A bundle applies only the migrations the database doesn't have yet. When there are none, it does nothing.
   - A failed migration stops the deploy before the new code goes out.
+- **After the bundle, the deploy creates the order plane's database user**, as the deployer ([M1.6 B](../../superpowers/order-plane/specs/2026-12-08-m1-6-relay-database-design.md#the-order-planes-identity-and-its-database-user)).
+  - `relay-users.sql` creates the user and its grants from the [data model](../../architecture/data-model.md#databases). It's safe to run again, so every deploy applies it, and a changed grant reaches live the same way a migration does.
+  - `relay-check.sql` then signs in as that user and fails the deploy unless the insert-only tables refuse its `UPDATE`.
 - **The order plane's own identity reads and writes rows, and can't change the schema.** A cold start never checks for migrations, so a call to `/oauth/token` or `/alive` never wakes the database.
 - **On a laptop and in tests**, the database is a throwaway container:
   - the app applies its migrations when it starts, in Development only;

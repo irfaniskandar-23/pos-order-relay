@@ -82,6 +82,13 @@ jobs:
           dotnet publish simulators/MockPos --configuration Release --no-build --output published/mock-pos
           dotnet publish order-plane/src/OrderPlane.Functions --configuration Release --no-build --output published/order-plane
           dotnet publish ops-portal/src/OpsPortal.Api --configuration Release --no-build --output published/ops-portal
+      # The relay database's migrations as one Linux program, from the same tested build (ADR-0026 §3):
+      # https://learn.microsoft.com/ef/core/managing-schemas/migrations/applying#bundles
+      - name: Build the migration bundle
+        run: |
+          dotnet tool restore
+          dotnet ef migrations bundle --project order-plane/src/OrderPlane.Functions --configuration Release --no-build \
+            --target-runtime linux-x64 --self-contained --output published/relay-bundle
       - uses: actions/upload-artifact@v7
         with:
           name: published
@@ -151,6 +158,74 @@ jobs:
       - name: Alive check, mock POS
         if: needs.what-changed.outputs.mock_pos == 'true'
         run: bash .github/scripts/check_alive.sh "$MOCK_POS_HOST" "$GITHUB_SHA"
+
+      # Signs in again: GitHub's sign-in token is short-lived, and the database steps ask for a new
+      # Azure token after Bicep, which can take minutes on the first deploy.
+      - uses: azure/login@v3
+        if: needs.what-changed.outputs.order_plane == 'true'
+        with:
+          client-id: ${{ secrets.AZURE_DEPLOYER_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      # The relay database comes before the order plane's code: a failed migration stops the deploy
+      # while the old code still runs (ADR-0026 §3). Every step signs in as the deployer, the server's admin.
+      - name: Find the database
+        if: needs.what-changed.outputs.order_plane == 'true'
+        run: |
+          read -r name host <<< "$(az sql server list --resource-group "$RESOURCE_GROUP" \
+            --query "[?starts_with(name, 'posrelay-')] | [0].{name: name, host: fullyQualifiedDomainName}" --output tsv)"
+          echo "SQL_SERVER=$name" >> "$GITHUB_ENV"; echo "SQL_HOST=$host" >> "$GITHUB_ENV"
+          client_id=$(az identity show --resource-group "$RESOURCE_GROUP" --name order-plane-identity --query clientId --output tsv)
+          echo "ORDER_PLANE_CLIENT_ID=$client_id" >> "$GITHUB_ENV"
+
+      # Microsoft's apt repository has no sqlcmd for Ubuntu 24.04, so Learn's direct download:
+      # https://learn.microsoft.com/sql/tools/sqlcmd/sqlcmd-download-install#download-and-install-sqlcmd-go
+      - name: Install sqlcmd
+        if: needs.what-changed.outputs.order_plane == 'true'
+        run: |
+          curl -fsSL https://github.com/microsoft/go-sqlcmd/releases/download/v1.11.0/sqlcmd-linux-amd64.tar.bz2 \
+            | sudo tar -xj -C /usr/local/bin sqlcmd
+          sqlcmd --version
+
+      # The firewall lets in Azure services only. The runner is let in for the database steps alone,
+      # and the last of them lets it out, even when one fails (ADR-0026 action item 3).
+      - name: Let the runner in
+        id: runner_in
+        if: needs.what-changed.outputs.order_plane == 'true'
+        run: |
+          ip=$(curl -fsS https://api.ipify.org)
+          echo "ip=$ip" >> "$GITHUB_OUTPUT"
+          az sql server firewall-rule create --resource-group "$RESOURCE_GROUP" --server "$SQL_SERVER" \
+            --name github-runner --start-ip-address "$ip" --end-ip-address "$ip" --output none
+
+      # The bundle retries while a paused free database wakes (ADR-0008). Active Directory Default
+      # finds the deployer's Azure CLI sign-in from azure/login.
+      - name: Apply the migrations
+        if: needs.what-changed.outputs.order_plane == 'true'
+        run: |
+          chmod +x published/relay-bundle
+          published/relay-bundle --connection \
+            "Server=tcp:$SQL_HOST,1433;Database=relay;Authentication=Active Directory Default;Encrypt=True;Connect Timeout=60"
+
+      - name: Create the order plane's database user
+        if: needs.what-changed.outputs.order_plane == 'true'
+        run: >
+          sqlcmd -S "$SQL_HOST" -d relay --authentication-method ActiveDirectoryDefault -b
+          -v OrderPlaneClientId="$ORDER_PLANE_CLIENT_ID"
+          -i order-plane/src/OrderPlane.Functions/Adapters/Sql/relay-users.sql
+
+      - name: Check the order plane's permissions
+        if: needs.what-changed.outputs.order_plane == 'true'
+        run: >
+          sqlcmd -S "$SQL_HOST" -d relay --authentication-method ActiveDirectoryDefault -b
+          -i order-plane/src/OrderPlane.Functions/Adapters/Sql/relay-check.sql
+
+      - name: Let the runner out
+        if: always() && steps.runner_in.outputs.ip != ''
+        run: >
+          az sql server firewall-rule delete --resource-group "$RESOURCE_GROUP" --server "$SQL_SERVER"
+          --name github-runner --output none
 
       - name: Deploy the order plane
         if: needs.what-changed.outputs.order_plane == 'true'

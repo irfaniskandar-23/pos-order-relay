@@ -85,6 +85,13 @@ ADR-0026 §3 says who runs migrations, but not who creates the app's database us
 
 - **A deploy step after the bundle creates the order plane's user and grants**, as the deployer, from the data model's `relay` script (the `dbo` lines only until M3). It's written to run again safely (`IF NOT EXISTS`), so every deploy applies it. Grants are part of the database's definition, so a changed grant reaches live the same way a migration does.
 
+### The order plane's identity and its database user
+
+The deployer is a service principal. When a service principal runs `CREATE USER … FROM EXTERNAL PROVIDER`, the SQL server's own identity must hold Entra's tenant-wide Directory Readers role ([CREATE USER, Arguments](https://learn.microsoft.com/sql/t-sql/statements/create-user-transact-sql#arguments)). Bicep and the deployer can't grant that role. So:
+
+- **The order plane gets a user-assigned identity**, created in Bicep, in place of its system-assigned one. Its storage, Key Vault and SQL connections name that identity's client ID.
+- **The user is created without a directory lookup:** `CREATE USER [func-order-plane] WITH SID = <client ID>, TYPE = E` ([CREATE USER, example K](https://learn.microsoft.com/sql/t-sql/statements/create-user-transact-sql#examples)). The data model's user name stays as written, and its script changes to this form first.
+
 ### Bicep (`infra/main.bicep`)
 
 - **A logical SQL server**, Entra-only sign-in, with the deployer identity as its Entra admin.
@@ -108,6 +115,7 @@ After the merge and deploy, from the owner's laptop as the admin: the eight tabl
 - `OrderStatus` and `ProcessingType` live in `Core/`, because `Rules/` decides status moves with them. The folder is named in the plan, and ADR-0026's layout updated if it's new.
 - The user-and-grants script runs on every deploy, rather than once by hand.
 - "Allow Azure services" on the SQL firewall, rather than a private network, at demo scale ([ADR-0008](../../../adr/general/0008-zero-cost-hosting.md)).
+- The order plane uses a user-assigned identity, and its database user is created `WITH SID`. A system-assigned identity would need the tenant-wide Directory Readers role, or Graph read access for the deployer.
 
 ## Left to the builder
 
