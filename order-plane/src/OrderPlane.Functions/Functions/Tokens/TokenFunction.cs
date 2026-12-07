@@ -1,89 +1,62 @@
 using System.ComponentModel.DataAnnotations;
-using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Azure.Functions.Worker;
 using OrderPlane.Functions.Core.Tokens;
+using OrderPlane.Functions.Extensions;
 using OrderPlane.Functions.Models.Tokens;
 
 namespace OrderPlane.Functions.Functions.Tokens;
 
 /// <summary>
 /// The token endpoint Grab calls before it sends orders (ADR-0022 §1).
+/// <c>invalid_client</c> is 401; every other refusal is 400.
+/// <see href="https://www.rfc-editor.org/rfc/rfc6749#section-5.2"/>
 /// </summary>
 public sealed class TokenFunction(TokenService tokenService)
 {
+    /// <summary>
+    /// The exception handler uses it to answer this function's bad bodies in OAuth's shape.
+    /// </summary>
+    public const string Name = "token";
+
     private const string BearerTokenType = "Bearer";
-
-    [Function("token")]
-    public async Task<IActionResult> Run(
-        [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "oauth/token")] HttpRequest request,
-        CancellationToken cancellationToken)
-    {
-        MarkNotCacheable(request);
-
-        TokenRequestDto? body = await ReadBodyAsync(request, cancellationToken);
-        if (body is null)
-        {
-            return Refuse(OAuthErrors.InvalidRequest);
-        }
-
-        bool bodyIsValid = Validator.TryValidateObject(body, new ValidationContext(body), null, validateAllProperties: true);
-        if (!bodyIsValid)
-        {
-            return Refuse(OAuthErrors.InvalidRequest);
-        }
-
-        TokenRequest tokenRequest = new(body.GrantType!, body.ClientId!, body.ClientSecret!, body.Scope);
-        TokenResult result = tokenService.Issue(tokenRequest);
-        if (result.Error is not null)
-        {
-            return Refuse(result.Error);
-        }
-
-        TokenResponseDto response = new(result.AccessToken!, BearerTokenType, result.ExpiresIn);
-        return new OkObjectResult(response);
-    }
 
     /// <summary>
     /// A token, or a refusal, must never be cached.
     /// <see href="https://www.rfc-editor.org/rfc/rfc6749#section-5.1"/>
     /// </summary>
-    private static void MarkNotCacheable(HttpRequest request)
-    {
-        request.HttpContext.Response.Headers.CacheControl = "no-store";
-    }
+    private const string NoStore = "no-store";
 
-    private static async Task<TokenRequestDto?> ReadBodyAsync(HttpRequest request, CancellationToken cancellationToken)
+    [Function(Name)]
+    public async Task<IActionResult> Run(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "oauth/token")] HttpRequest request,
+        CancellationToken cancellationToken)
     {
-        try
-        {
-            return await JsonSerializer.DeserializeAsync<TokenRequestDto>(request.Body, cancellationToken: cancellationToken);
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
-    }
+        request.HttpContext.Response.Headers.CacheControl = NoStore;
 
-    private static ObjectResult Refuse(string error)
-    {
-        ObjectResult refusal = new(new TokenErrorDto(error));
-        refusal.StatusCode = StatusCodeFor(error);
-        return refusal;
-    }
+        TokenRequestDto body = await request.ReadJsonBodyAsync<TokenRequestDto>(cancellationToken);
 
-    /// <summary>
-    /// <c>invalid_client</c> is 401, because the caller failed to prove who it is. Every other refusal is 400.
-    /// <see href="https://www.rfc-editor.org/rfc/rfc6749#section-5.2"/>
-    /// </summary>
-    private static int StatusCodeFor(string error)
-    {
-        if (error == OAuthErrors.InvalidClient)
+        bool bodyIsValid = Validator.TryValidateObject(body, new ValidationContext(body), null, validateAllProperties: true);
+        if (!bodyIsValid)
         {
-            return StatusCodes.Status401Unauthorized;
+            return new BadRequestObjectResult(new TokenErrorDto(OAuthErrors.InvalidRequest));
         }
 
-        return StatusCodes.Status400BadRequest;
+        TokenRequest tokenRequest = new(body.GrantType!, body.ClientId!, body.ClientSecret!, body.Scope);
+        TokenResult result = tokenService.Issue(tokenRequest);
+
+        if (result.Error == OAuthErrors.InvalidClient)
+        {
+            return new UnauthorizedObjectResult(new TokenErrorDto(result.Error));
+        }
+
+        if (result.Error is not null)
+        {
+            return new BadRequestObjectResult(new TokenErrorDto(result.Error));
+        }
+
+        TokenResponseDto response = new(result.AccessToken!, BearerTokenType, result.ExpiresIn);
+        return new OkObjectResult(response);
     }
 }

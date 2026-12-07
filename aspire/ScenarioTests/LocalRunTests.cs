@@ -16,7 +16,10 @@ public class LocalRunTests(RunningSystem system)
         foreach (string name in new[] { "order-plane", "ops-portal", "mock-pos" })
         {
             using HttpClient http = system.App.CreateHttpClient(name);
-            AliveResponseDto? alive = await http.GetFromJsonAsync<AliveResponseDto>("/alive", ct);
+            using HttpResponseMessage response = await http.GetAsync("/alive", ct);
+            Replies.AssertJson(response);
+
+            AliveResponseDto? alive = await response.Content.ReadFromJsonAsync<AliveResponseDto>(ct);
             Assert.Equal(new AliveResponseDto("Healthy", thisBuild), alive);
         }
 

@@ -1,7 +1,7 @@
 # ADR-0022: Order plane security: Grab's token, the store check, the POS key and admin access
 
 - **Status:** Accepted
-- **Date:** 2026-12-03. Split from [ADR-0010](../general/0010-security-boundaries.md), where these decisions were made between 2026-10-30 and 2026-11-30. Revised 2026-12-04, when the admin endpoints' checks moved here from ADR-0010. Revised 2026-12-06: how the token endpoint runs locally (§1), and the POS key confirmed (§3). Revised 2026-12-07: a client rotation ends by disabling the old hash, not deleting it (§1); the local OAuth clients without Aspire, the signing key became a Key Vault secret that `JsonWebTokenHandler` signs with, the `kid` became the key's thumbprint, and OpenIddict was weighed and rejected (§1).
+- **Date:** 2026-12-03. Split from [ADR-0010](../general/0010-security-boundaries.md), where these decisions were made between 2026-10-30 and 2026-11-30. Revised 2026-12-04, when the admin endpoints' checks moved here from ADR-0010. Revised 2026-12-06: how the token endpoint runs locally (§1), and the POS key confirmed (§3). Revised 2026-12-07: a client rotation ends by disabling the old hash, not deleting it (§1); the local OAuth clients without Aspire, the signing key became a Key Vault secret that `JsonWebTokenHandler` signs with, the `kid` became the key's thumbprint, and OpenIddict was weighed and rejected (§1); what the door refuses (§7).
 - **Deciders:** Project owner
 
 ## Context
@@ -197,6 +197,12 @@ Simulator--ClientSecret   the raw secret
 ### 6. Recorded, not built
 
 - **An allow-list of Grab's published outbound IP addresses**, for a real Grab connection. It would block the simulator, which runs from a laptop. Check Flex Consumption's support for access restrictions before adding it.
+
+### 7. What the door refuses
+
+- **A POST, PUT or PATCH without a JSON body never reaches a function.** One that can't have a body gets `400`. One whose media type isn't `application/json` gets `415`. Parameters such as `; charset=utf-8` and letter case are ignored, so a real Grab order is never refused for spelling. A worker middleware does it before any function runs.
+- **A mismatched, repeated or short `Content-Length` is the web server's job.** Kestrel refuses it with `400` before the app runs ([Learn](https://learn.microsoft.com/aspnet/core/fundamentals/servers/kestrel/security-considerations#content-length-validation)), so the order plane builds nothing for it.
+- **`Accept` isn't checked.** Every reply is JSON whatever the caller asks for, and refusing `Accept: */*` could block real orders.
 
 ## Options considered
 

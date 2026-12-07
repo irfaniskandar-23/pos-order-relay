@@ -1,7 +1,7 @@
 # ADR-0026: Order plane: code structure, data access and schema changes
 
 - **Status:** Accepted
-- **Date:** 2026-12-06. Revised 2026-12-07: `Extensions/` and `Middleware/` ([M1.1](../../superpowers/order-plane/specs/2026-12-07-m1-1-order-plane-skeleton-design.md)). Revised again 2026-12-07: `Access/` and `Models/` beside `Functions/`, which holds only Azure Functions; every settings class in `Config/`, and no token signer port, since `JsonWebTokenHandler` signs the token ([ADR-0022 §1](0022-order-plane-security.md#1-grab--order-plane-oauth-client-credentials-in-grabs-dialect)).
+- **Date:** 2026-12-06. Revised 2026-12-07: `Extensions/` and `Middleware/` ([M1.1](../../superpowers/order-plane/specs/2026-12-07-m1-1-order-plane-skeleton-design.md)). Revised again 2026-12-07: `Access/` and `Models/` beside `Functions/`, which holds only Azure Functions; every settings class in `Config/`, and no token signer port, since `JsonWebTokenHandler` signs the token ([ADR-0022 §1](0022-order-plane-security.md#1-grab--order-plane-oauth-client-credentials-in-grabs-dialect)); a caller's invalid JSON body is a 400 from the exception handler, not a 500.
 - **Deciders:** Project owner
 
 ## Context
@@ -55,8 +55,10 @@ flowchart LR
 OrderPlane.Functions/
 ├── Program.cs        the wiring: the only place that names the real classes (§5)
 ├── Config/           every settings class, bound from configuration, such as TokenOptions
-├── Extensions/       helpers Program.cs calls to register things, such as AddValidatedOptions and AddOAuth
-├── Middleware/       worker middleware, such as the HTTP exception handler
+├── Extensions/       helpers Program.cs calls to register things, such as AddValidatedOptions and AddOAuth,
+│                     and ReadJsonBodyAsync, which reads a request body or throws InvalidJsonBodyException
+├── Middleware/       worker middleware, such as the HTTP exception handler: InvalidJsonBodyException becomes
+│                     a 400 (OAuth's invalid_request for the token function), any other exception a 500
 ├── Access/           the access checks, one per kind of caller (ADR-0022)
 ├── Models/           the DTOs that cross the wire, one folder per function group, such as Tokens/TokenRequestDto
 ├── Functions/        the front doors: only the Azure Functions, which turn an outside event into a call to the core
