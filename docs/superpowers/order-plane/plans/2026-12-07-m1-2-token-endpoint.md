@@ -43,7 +43,7 @@
 
 ### Task 2: The front door, the signing key and the wiring
 
-**Files:** `Functions/Tokens/{TokenFunction,TokenRequestDto,TokenResponseDto}.cs`, `Extensions/OAuthExtensions.cs`, `Program.cs`, `aspire/AppHost/{AppHost.cs,appsettings.json}`.
+**Files:** `Functions/Tokens/TokenFunction.cs`, `Models/Tokens/{TokenRequestDto,TokenResponseDto}.cs`, `Extensions/OAuthExtensions.cs`, `Program.cs`, `aspire/AppHost/{AppHost.cs,appsettings.json}`.
 
 - [ ] **Step 1:** `TokenFunction`, `POST oauth/token`, anonymous: sets `Cache-Control: no-store`, reads the body, `Validator.TryValidateObject` (all properties), calls `TokenService`, answers 200, or `{ "error" }` with 401 for `invalid_client` and 400 otherwise.
 - [ ] **Step 2:** `AddOAuth(this IHostApplicationBuilder)`: the spec's wiring table. The `SigningCredentials` hold an RSA 2048 key, made in memory in Development and imported from `Tokens:SigningKey` (PEM) elsewhere, with `kid` the key's RFC 7638 thumbprint.

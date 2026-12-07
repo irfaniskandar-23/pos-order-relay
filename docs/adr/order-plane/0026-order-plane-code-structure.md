@@ -1,7 +1,7 @@
 # ADR-0026: Order plane: code structure, data access and schema changes
 
 - **Status:** Accepted
-- **Date:** 2026-12-06. Revised 2026-12-07: `Extensions/` and `Middleware/` ([M1.1](../../superpowers/order-plane/specs/2026-12-07-m1-1-order-plane-skeleton-design.md)). Revised again 2026-12-07: every settings class in `Config/`, and no token signer port, since `JsonWebTokenHandler` signs the token ([ADR-0022 §1](0022-order-plane-security.md#1-grab--order-plane-oauth-client-credentials-in-grabs-dialect)).
+- **Date:** 2026-12-06. Revised 2026-12-07: `Extensions/` and `Middleware/` ([M1.1](../../superpowers/order-plane/specs/2026-12-07-m1-1-order-plane-skeleton-design.md)). Revised again 2026-12-07: `Access/` and `Models/` beside `Functions/`, which holds only Azure Functions; every settings class in `Config/`, and no token signer port, since `JsonWebTokenHandler` signs the token ([ADR-0022 §1](0022-order-plane-security.md#1-grab--order-plane-oauth-client-credentials-in-grabs-dialect)).
 - **Deciders:** Project owner
 
 ## Context
@@ -57,8 +57,9 @@ OrderPlane.Functions/
 ├── Config/           every settings class, bound from configuration, such as TokenOptions
 ├── Extensions/       helpers Program.cs calls to register things, such as AddValidatedOptions and AddOAuth
 ├── Middleware/       worker middleware, such as the HTTP exception handler
-├── Functions/        the front doors: they turn an outside event into a call to the core
-│   ├── Access/       the access checks, one per kind of caller (ADR-0022)
+├── Access/           the access checks, one per kind of caller (ADR-0022)
+├── Models/           the DTOs that cross the wire, one folder per function group, such as Tokens/TokenRequestDto
+├── Functions/        the front doors: only the Azure Functions, which turn an outside event into a call to the core
 │   ├── Tokens/       TokenFunction
 │   ├── Ingest/       WebhookFunction
 │   ├── Processing/   ProcessorFunction
@@ -79,7 +80,7 @@ OrderPlane.Functions/
     └── Platforms/    one folder per platform, such as GrabAdapter (ADR-0007)
 ```
 
-- **Dependencies point inward.** `Functions/` and `Adapters/` use `Core/`. `Core/` uses neither (only `Config/`'s plain settings classes, which every zone may read), and never names an Azure SDK, EF Core or `HttpClient` type. So `Core/` compiles, and is unit tested, with no outside system.
+- **Dependencies point inward.** `Functions/`, `Access/`, `Models/` and `Adapters/` use `Core/`. `Core/` uses neither (only `Config/`'s plain settings classes, which every zone may read), and never names an Azure SDK, EF Core or `HttpClient` type. So `Core/` compiles, and is unit tested, with no outside system.
 - **A port is written in the core's words, not the outside system's.** For example, "send this order message at 10:05", not "schedule a Service Bus message". Swapping the outside system changes an adapter, never `Core/`.
 - **Receiving isn't an adapter's job.** A function receives the trigger. For the processor, the Functions runtime completes the Service Bus message when the function returns, and abandons it when it throws ([Learn](https://learn.microsoft.com/azure/azure-functions/functions-bindings-service-bus-trigger#peeklock-behavior)). `Adapters/Queues/` only sends.
 - **The outbox sender sits in the core with the services.** It coordinates two ports: the outbox repository and the queues. Every service that writes outbox rows calls it after its commit, and the sweep calls it for the rows still unsent ([ADR-0003 §5](0003-order-plane.md#5-who-sends-outbox-rows)).
