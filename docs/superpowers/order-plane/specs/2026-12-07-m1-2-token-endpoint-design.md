@@ -60,7 +60,7 @@ order-plane/src/OrderPlane.Functions/
 ├── Config/OAuthClient.cs                   one entry of section "OAuthClients", keyed by client ID
 ├── Extensions/OAuthExtensions.cs           AddOAuth: the registrations below
 ├── Functions/Tokens/TokenFunction.cs       POST /oauth/token: body in, reply out, no logic
-├── Functions/Tokens/TokenRequestDto.cs    Grab's JSON body, with its data annotations
+├── Models/Tokens/TokenRequestDto.cs       Grab's JSON body, with its data annotations
 ├── Core/Tokens/TokenService.cs             the four checks, then JsonWebTokenHandler makes the token
 ├── Core/Tokens/TokenRequest.cs             grant type, client ID, secret, scope, in the core's words
 └── Core/Tokens/TokenResult.cs              a token and its lifetime, or an OAuth error

@@ -1,7 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
 
-namespace OrderPlane.Functions.Functions.Tokens;
+namespace OrderPlane.Functions.Models.Tokens;
 
 /// <summary>
 /// Grab's token request, a JSON body (ADR-0022 §1). 32 characters is Grab's limit for the ID and secret.
