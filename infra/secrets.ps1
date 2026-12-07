@@ -19,8 +19,9 @@
 
 .EXAMPLE
     ./infra/secrets.ps1 -Action SigningKey
-    ./infra/secrets.ps1 -Action NewClient -ClientId simulator -ForSimulator
+    ./infra/secrets.ps1 -Action NewClient -ClientId ([guid]::NewGuid().ToString('N')) -ForSimulator
 #>
+#Requires -Version 7.4
 param(
     [Parameter(Mandatory)]
     [ValidateSet('SigningKey', 'NewClient', 'RotateSecret', 'FinishRotation')]
