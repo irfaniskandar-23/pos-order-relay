@@ -112,12 +112,12 @@ There's **no `CreatedBy` or `UpdatedBy`.** The order plane stores no people; who
 | `ops` | The ops portal | The re-run audit entries |
 | `mockpos` | The mock POS | The fake POS's own data, designed with the mock POS |
 
-All three are free-tier databases on one logical server, and each one sleeps, wakes and is billed on its own ([ADR-0008](../adr/general/0008-zero-cost-hosting.md)). Each app signs in with its own managed identity and gets only what it needs ([ADR-0010 §1](../adr/general/0010-security-boundaries.md#1-our-code--azure-resources-managed-identity)). Schema changes run under the deployment's identity, never an app's. The user names below are placeholders for the apps' identities:
+All three are free-tier databases on one logical server, and each one sleeps, wakes and is billed on its own ([ADR-0008](../adr/general/0008-zero-cost-hosting.md)). Each app signs in with its own managed identity and gets only what it needs ([ADR-0010 §1](../adr/general/0010-security-boundaries.md#1-our-code--azure-resources-managed-identity)). Schema changes run under the deployment's identity, never an app's. The user names are fixed: each user is tied to its app's identity by that identity's client ID, so no directory lookup is needed and the deployer, itself a service principal, can create them ([CREATE USER, example K](https://learn.microsoft.com/sql/t-sql/statements/create-user-transact-sql#examples)):
 
 ```sql
 -- relay
 CREATE SCHEMA ops AUTHORIZATION dbo;   -- same owner as the tables, so ops objects read them through ownership chaining
-CREATE USER [func-order-plane] FROM EXTERNAL PROVIDER;
+CREATE USER [func-order-plane] WITH SID = <client ID>, TYPE = E;   -- the order plane's identity
 CREATE USER [app-ops-portal]   FROM EXTERNAL PROVIDER;
 GRANT SELECT, INSERT, UPDATE ON SCHEMA::dbo TO [func-order-plane];   -- no DELETE: nothing deletes order data
 DENY  UPDATE ON dbo.OrderVersions     TO [func-order-plane];         -- insert-only tables
