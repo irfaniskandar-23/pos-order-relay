@@ -1,7 +1,7 @@
 # ADR-0003: Order plane: transactional outbox, latest version wins, automatic recovery
 
 - **Status:** Accepted
-- **Date:** 2026-11-30
+- **Date:** 2026-11-30. Revised 2026-12-08: the mock POS action item and its test case follow the mock POS as built ([ADR-0021](0021-order-plane-testing.md)).
 - **Deciders:** Project owner
 - **Merges:** the former ADR-0003 (message queue, 2026-10-30), ADR-0011 (latest version wins, 2026-11-19), ADR-0019 (statuses, retries and recovery, 2026-11-28) and ADR-0020 (duplicates and concurrency, 2026-11-28). Their rejected alternatives are kept below.
 
@@ -487,6 +487,6 @@ The same trade-off runs through the rest of this record. Correctness lives in **
    - an order and its edit processed at once;
    - a failed send recovered by the sweep;
    - setup release;
-   - a create the POS saved before replying 500, then an edit: the 409 path must leave the POS holding the edit.
-4. [ ] Build the mock POS with 409 for duplicate external IDs, a lookup by external order ID, an update endpoint, an idempotency-key store and the failure-mode switches, including "save the order, then reply 500".
+   - a create the POS saved without confirming (the mock POS's timeout), then an edit: the 409 path must leave the POS holding the edit.
+4. [x] Build the mock POS with 409 for duplicate external IDs, a lookup by external order ID, an update endpoint, and random outcomes where a timeout saves the order first (M1.9). It has no idempotency-key store: it plays a POS without key support ([ADR-0021](0021-order-plane-testing.md)). Its failure-mode switches come with M2.
 5. [ ] Verify Grab's webhook retry policy ([V1](../../open-questions.md)).
