@@ -1,7 +1,7 @@
 # ADR-0007: One adapter per delivery platform
 
 - **Status:** Accepted
-- **Date:** 2026-10-30. Revised 2026-11-30: "channel" renamed to "platform" everywhere. Revised 2026-12-03: the safe-field lists moved out of the adapter into `shared/SafeFields`. Revised 2026-12-06: `CanonicalOrder` renamed `StandardOrder`, a plain name.
+- **Date:** 2026-10-30. Revised 2026-11-30: "channel" renamed to "platform" everywhere. Revised 2026-12-03: the safe-field lists moved out of the adapter into `shared/SafeFields`. Revised 2026-12-06: `CanonicalOrder` renamed `StandardOrder`, a plain name. Revised 2026-12-08: the mapping returns an `OrderMapping`, a standard order or the reason it can't be mapped.
 - **Deciders:** Project owner
 
 ## Context
@@ -36,7 +36,7 @@ public interface IPlatformAdapter
 {
     string Platform { get; }                            // short code: "grab"
     InboundEnvelope ReadEnvelope(string rawBody);       // ingest: order ID, store ID, edit flag, optional short order number
-    StandardOrder ToStandardOrder(string rawPayload);   // processor: full mapping
+    OrderMapping ToStandardOrder(string rawPayload);    // processor: a standard order, or why it can't be mapped
 }
 ```
 
@@ -106,6 +106,6 @@ Option A isolates platforms at the boundary, where their differences actually ar
 
 ## Action items
 
-1. [ ] Define `IPlatformAdapter`, `InboundEnvelope` and `StandardOrder` in the first build slice.
+1. [x] Define `IPlatformAdapter`, `InboundEnvelope` and `StandardOrder`: the envelope in M1.7, the standard order in M1.10 ([M1.10 design](../../superpowers/order-plane/specs/2026-12-08-m1-10-grab-mapping-design.md)).
 2. [ ] Write the Grab adapter from GrabFood API v1.1.3, with contract tests.
 3. [ ] Write a fake adapter test proving that the pipeline needs no change for a second platform.

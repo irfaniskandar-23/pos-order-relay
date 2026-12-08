@@ -1,9 +1,10 @@
 using OrderPlane.Functions.Core.Ingest;
+using OrderPlane.Functions.Core.Processing;
 
 namespace OrderPlane.Functions.Core.Ports;
 
 /// <summary>
-/// One platform's payload knowledge (ADR-0007). The mapping to a standard order joins with the processor.
+/// One platform's payload knowledge (ADR-0007).
 /// </summary>
 public interface IPlatformAdapter
 {
@@ -13,4 +14,6 @@ public interface IPlatformAdapter
     string Platform { get; }
 
     EnvelopeReading ReadEnvelope(string rawBody);
+
+    OrderMapping ToStandardOrder(string rawPayload);
 }
