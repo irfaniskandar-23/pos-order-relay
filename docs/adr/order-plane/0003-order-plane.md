@@ -1,7 +1,7 @@
 # ADR-0003: Order plane: transactional outbox, latest version wins, automatic recovery
 
 - **Status:** Accepted
-- **Date:** 2026-11-30. Revised 2026-12-08: the mock POS action item and its test case follow the mock POS as built ([ADR-0021](0021-order-plane-testing.md)).
+- **Date:** 2026-11-30. Revised 2026-12-08: the mock POS action item and its test case follow the mock POS as built ([ADR-0021](0021-order-plane-testing.md)); a POS 400 is `REJECTED` like 422 (§7).
 - **Deciders:** Project owner
 - **Merges:** the former ADR-0003 (message queue, 2026-10-30), ADR-0011 (latest version wins, 2026-11-19), ADR-0019 (statuses, retries and recovery, 2026-11-28) and ADR-0020 (duplicates and concurrency, 2026-11-28). Their rejected alternatives are kept below.
 
@@ -206,12 +206,13 @@ Two counters keep our own failures apart from the POS's failures:
 | 5xx, timeout, connection refused | `RETRY_SCHEDULED` (`POS_ERROR`, `TIMEOUT`); `FAILED` once attempts run out | Yes | Counts towards opening |
 | 429 | `RETRY_SCHEDULED` at `Retry-After` plus jitter (`RATE_LIMITED`) | No | Not counted |
 | 401/403, store not mapped, POS key missing | `REQUIRE_SETUP` | No | Not counted |
-| 422 | `REJECTED` on the first attempt | Yes | Not counted |
+| 400 or 422 | `REJECTED` on the first attempt (`POS_REJECTED`) | Yes | Not counted |
 | Mapping error, so no call was made | `REJECTED` | No | — |
 | Breaker open, so no call was made | `RETRY_SCHEDULED` (`POS_UNAVAILABLE`), for after the next health check plus jitter | No | — |
 | Exception before any POS response | Unchanged. Service Bus redelivers. | No | Not counted |
 
 - **A timeout uses an attempt**, because the POS may have created the order anyway. The retry then gets a 409, updates the existing POS order with the latest version, and completes.
+- **A 400 is treated like 422.** The POS refused the order as malformed or invalid, so retrying can't help ([S5](../../product/prd.md#s5)).
 - **A 429 uses no attempt.** The POS is healthy but busy, and throttling while a backlog drains mustn't wear down valid orders.
 - **"POS key missing"** means Key Vault answered "not found". Key Vault being unreachable is our failure, not a missing key.
 - **Retries use exponential backoff with jitter, over minutes rather than hours.** The breaker absorbs outages, so the attempts only need to cover the odd failure while the POS is otherwise healthy, and a genuinely broken order reaches an engineer quickly. Each retry is a scheduled message written through the outbox, never an abandoned message.
@@ -230,7 +231,7 @@ A status changes only when **a person would act differently**. *Why* something h
 | `QUEUED` | Its message is on its way to the processor | Processor | No |
 | `RETRY_SCHEDULED` | The next try is set for `NextTryAt`, and the reason says why | System | No |
 | `COMPLETED` | The POS has the latest version | Nobody | Yes, until an edit arrives |
-| `REJECTED` | The order's data is invalid (422, mapping error, unmapped item), so retrying can't help | An engineer fixes the cause, then re-runs it | Waits for a person |
+| `REJECTED` | The order's data is invalid (400 or 422, mapping error, unmapped item), so retrying can't help | An engineer fixes the cause, then re-runs it | Waits for a person |
 | `REQUIRE_SETUP` | The store's setup is incomplete: not mapped, POS key missing, or the POS rejects our key | Support finishes the setup, then the system releases the order | Waits for setup |
 | `FAILED` | The attempts ran out while the POS was otherwise answering | An engineer investigates, then re-runs it | Waits for a person |
 

@@ -1,7 +1,7 @@
 # ADR-0026: Order plane: code structure, data access and schema changes
 
 - **Status:** Accepted
-- **Date:** 2026-12-06. Revised 2026-12-07: `Extensions/` and `Middleware/` ([M1.1](../../superpowers/order-plane/specs/2026-12-07-m1-1-order-plane-skeleton-design.md)). Revised again 2026-12-07: `Access/` and `Models/` beside `Functions/`, which holds only Azure Functions; every settings class in `Config/`, and no token signer port, since `JsonWebTokenHandler` signs the token ([ADR-0022 §1](0022-order-plane-security.md#1-grab--order-plane-oauth-client-credentials-in-grabs-dialect)); a caller's invalid JSON body is a 400 from the exception handler, not a 500. Revised 2026-12-08: the `Sql/` folder's layout ([M1.6](../../superpowers/order-plane/specs/2026-12-08-m1-6-relay-database-design.md)). Revised again 2026-12-08: the deploy creates the order plane's database user ([M1.6 B](../../superpowers/order-plane/specs/2026-12-08-m1-6-relay-database-design.md#the-order-planes-identity-and-its-database-user)).
+- **Date:** 2026-12-06. Revised 2026-12-07: `Extensions/` and `Middleware/` ([M1.1](../../superpowers/order-plane/specs/2026-12-07-m1-1-order-plane-skeleton-design.md)). Revised again 2026-12-07: `Access/` and `Models/` beside `Functions/`, which holds only Azure Functions; every settings class in `Config/`, and no token signer port, since `JsonWebTokenHandler` signs the token ([ADR-0022 §1](0022-order-plane-security.md#1-grab--order-plane-oauth-client-credentials-in-grabs-dialect)); a caller's invalid JSON body is a 400 from the exception handler, not a 500. Revised 2026-12-08: the `Sql/` folder's layout ([M1.6](../../superpowers/order-plane/specs/2026-12-08-m1-6-relay-database-design.md)). Revised again 2026-12-08: the deploy creates the order plane's database user ([M1.6 B](../../superpowers/order-plane/specs/2026-12-08-m1-6-relay-database-design.md#the-order-planes-identity-and-its-database-user)); the processor settles its own message ([M1.11a](../../superpowers/order-plane/specs/2026-12-08-m1-11a-processor-design.md)).
 - **Deciders:** Project owner
 
 ## Context
@@ -85,7 +85,11 @@ OrderPlane.Functions/
 
 - **Dependencies point inward.** `Functions/`, `Access/`, `Models/` and `Adapters/` use `Core/`. `Core/` uses neither (only `Config/`'s plain settings classes, which every zone may read), and never names an Azure SDK, EF Core or `HttpClient` type. So `Core/` compiles, and is unit tested, with no outside system.
 - **A port is written in the core's words, not the outside system's.** For example, "send this order message at 10:05", not "schedule a Service Bus message". Swapping the outside system changes an adapter, never `Core/`.
-- **Receiving isn't an adapter's job.** A function receives the trigger. For the processor, the Functions runtime completes the Service Bus message when the function returns, and abandons it when it throws ([Learn](https://learn.microsoft.com/azure/azure-functions/functions-bindings-service-bus-trigger#peeklock-behavior)). `Adapters/Queues/` only sends.
+- **Receiving isn't an adapter's job.** A function receives the trigger. The processor settles its own message, last, with the runtime's automatic completion turned off ([Learn](https://learn.microsoft.com/azure/azure-functions/functions-bindings-service-bus-trigger#peeklock-behavior)):
+  - it completes the message after the result write, or when the order needs no work;
+  - it dead-letters a body it can't read, because redelivering it can't help;
+  - it leaves a message whose order another run holds, so Service Bus delivers it again when the lock runs out. Abandoning would bring it straight back.
+  - When it throws, Service Bus redelivers the message. `Adapters/Queues/` only sends.
 - **The outbox sender sits in the core with the services.** It coordinates two ports: the outbox repository and the queues. Every service that writes outbox rows calls it after its commit, and the sweep calls it for the rows still unsent ([ADR-0003 §5](0003-order-plane.md#5-who-sends-outbox-rows)).
 
 | Piece | Does | Never |
