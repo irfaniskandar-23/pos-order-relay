@@ -23,15 +23,16 @@ public class LocalRunTests(RunningSystem system)
             Assert.Equal(new AliveResponseDto("Healthy", thisBuild), alive);
         }
 
-        string? connectionString = await system.App.GetConnectionStringAsync("service-bus", ct);
-        await using var client = new ServiceBusClient(connectionString);
-        ServiceBusSender sender = client.CreateSender("orders");
-        await sender.SendMessageAsync(new ServiceBusMessage("hello"), ct);
+        string messageId = Guid.NewGuid().ToString("N");
+        ServiceBusMessage hello = new("hello")
+        {
+            MessageId = messageId,
+        };
+        await OrdersQueue.SendAsync(system.App, hello, ct);
 
-        ServiceBusReceiver receiver = client.CreateReceiver("orders");
-        ServiceBusReceivedMessage received = await receiver.ReceiveMessageAsync(TimeSpan.FromSeconds(30), ct);
-
-        Assert.Equal("hello", received?.Body.ToString());
+        IReadOnlyList<ServiceBusReceivedMessage> found = await OrdersQueue.FindAsync(system.App, messageId, ct);
+        ServiceBusReceivedMessage received = Assert.Single(found);
+        Assert.Equal("hello", received.Body.ToString());
     }
 
     /// <summary>

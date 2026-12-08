@@ -86,7 +86,8 @@ Lifetimes follow [ADR-0026 §5](../../../adr/order-plane/0026-order-plane-code-s
 
 - **A Service Bus namespace, Basic tier**, with the queue `orders` ([ADR-0008](../../../adr/general/0008-zero-cost-hosting.md): no monthly fee, cents per million operations). Local (SAS key) sign-in is turned off, as for storage ([ADR-0010](../../../adr/general/0010-security-boundaries.md)).
 - **The order plane's identity gets Azure Service Bus Data Sender on the `orders` queue only**, the narrowest scope ([Learn](https://learn.microsoft.com/azure/service-bus-messaging/service-bus-managed-service-identity#assign-a-service-bus-role-to-the-managed-identity)). The processor's receive role comes with the processor.
-- **App setting `ConnectionStrings__service-bus`** is the namespace's endpoint. With no key in it, Aspire's client signs in with the app's identity.
+- **App setting `ConnectionStrings__service-bus`** is the namespace's host name, `{namespace}.servicebus.windows.net`. With no key in it, Aspire's client signs in with the app's identity ([package readme](https://www.nuget.org/packages/Aspire.Azure.Messaging.ServiceBus#readme-body-tab)).
+- **`Microsoft.ServiceBus` joins the providers `infra/bootstrap.ps1` registers.** The deployer sees only the resource group, so it can't register one; the owner runs it once before the first deploy.
 - Locally, Aspire's emulator already has the `orders` queue; the AppHost passes its connection string to the order plane.
 
 ### Tests ([ADR-0026 §4](../../../adr/order-plane/0026-order-plane-code-structure.md#4-tests))
