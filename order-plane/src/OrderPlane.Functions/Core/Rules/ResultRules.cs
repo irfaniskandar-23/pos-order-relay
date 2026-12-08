@@ -1,0 +1,78 @@
+using OrderPlane.Functions.Core.Processing;
+
+namespace OrderPlane.Functions.Core.Rules;
+
+/// <summary>
+/// Turns one POS answer into the order's status (ADR-0003 §7; 400 joins 422, M1.11a design).
+/// </summary>
+public static class ResultRules
+{
+    private const int TooManyRequests = 429;
+
+    private const int Unauthorized = 401;
+
+    private const int Forbidden = 403;
+
+    private const int BadRequest = 400;
+
+    private const int UnprocessableContent = 422;
+
+    public static Decision Decide(PosAnswer answer)
+    {
+        if (answer.Call == PosCall.NoAnswer)
+        {
+            return NoAnswer(answer.TimedOut);
+        }
+
+        int statusCode = answer.StatusCode!.Value;
+        if (statusCode >= 200 && statusCode < 300)
+        {
+            return Succeeded(answer.PosOrderId);
+        }
+
+        if (statusCode == TooManyRequests)
+        {
+            return new Decision(OrderStatus.RetryScheduled, ReasonCodes.RateLimited, UsesAttempt: false);
+        }
+
+        if (statusCode == Unauthorized || statusCode == Forbidden)
+        {
+            return new Decision(OrderStatus.RequireSetup, ReasonCodes.PosKeyRefused, UsesAttempt: false);
+        }
+
+        if (statusCode == BadRequest || statusCode == UnprocessableContent)
+        {
+            return new Decision(OrderStatus.Rejected, ReasonCodes.PosRejected, UsesAttempt: true);
+        }
+
+        return PosError();
+    }
+
+    private static Decision NoAnswer(bool timedOut)
+    {
+        if (timedOut)
+        {
+            return new Decision(OrderStatus.RetryScheduled, ReasonCodes.Timeout, UsesAttempt: true);
+        }
+
+        return PosError();
+    }
+
+    /// <summary>
+    /// A success that doesn't say which POS order it made can't be completed.
+    /// </summary>
+    private static Decision Succeeded(int? posOrderId)
+    {
+        if (posOrderId is null)
+        {
+            return PosError();
+        }
+
+        return new Decision(OrderStatus.Completed, null, UsesAttempt: true);
+    }
+
+    private static Decision PosError()
+    {
+        return new Decision(OrderStatus.RetryScheduled, ReasonCodes.PosError, UsesAttempt: true);
+    }
+}
