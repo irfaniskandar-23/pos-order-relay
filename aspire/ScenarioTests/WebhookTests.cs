@@ -35,7 +35,7 @@ public class WebhookTests(RunningSystem system)
         """;
 
     private const string OutboxQuery = """
-        SELECT m.Id, m.SubmittedAt, o.Status FROM dbo.OutboxMessages m
+        SELECT m.Id, m.SubmittedAt FROM dbo.OutboxMessages m
         JOIN dbo.Orders o ON o.Id = m.OrderId
         WHERE o.PlatformOrderId = @orderId AND o.Platform = 'grab'
         """;
@@ -55,8 +55,11 @@ public class WebhookTests(RunningSystem system)
         Assert.Equal(1, await CountAsync(VersionsQuery, orderId));
     }
 
+    /// <summary>
+    /// The processor reads the queue now, so the sent outbox row is the proof, not the queue or <c>QUEUED</c>.
+    /// </summary>
     [Fact]
-    public async Task A_new_order_is_queued_and_its_message_sent()
+    public async Task A_new_order_has_its_message_sent()
     {
         string orderId = NewOrderId();
         string token = await GetTokenAsync();
@@ -66,8 +69,6 @@ public class WebhookTests(RunningSystem system)
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         OutboxRow row = Assert.Single(await OutboxRowsAsync(orderId));
         Assert.True(row.Submitted);
-        Assert.Equal("QUEUED", row.Status);
-        Assert.Single(await OrdersQueue.FindAsync(system.App, row.Id.ToString(), TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -81,7 +82,7 @@ public class WebhookTests(RunningSystem system)
 
         Assert.Equal(HttpStatusCode.OK, resend.StatusCode);
         OutboxRow row = Assert.Single(await OutboxRowsAsync(orderId));
-        Assert.Single(await OrdersQueue.FindAsync(system.App, row.Id.ToString(), TestContext.Current.CancellationToken));
+        Assert.True(row.Submitted);
     }
 
     [Fact]
@@ -235,7 +236,7 @@ public class WebhookTests(RunningSystem system)
         List<OutboxRow> rows = [];
         while (await reader.ReadAsync(ct))
         {
-            OutboxRow row = new(reader.GetInt64(0), !reader.IsDBNull(1), reader.GetString(2));
+            OutboxRow row = new(reader.GetInt64(0), !reader.IsDBNull(1));
             rows.Add(row);
         }
 
@@ -258,9 +259,7 @@ public class WebhookTests(RunningSystem system)
     private sealed record OutboxRow(
         long Id,
 
-        bool Submitted,
-
-        string Status
+        bool Submitted
     );
 
     private sealed record TokenResponseDto(

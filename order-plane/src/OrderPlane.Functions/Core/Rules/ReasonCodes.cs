@@ -1,0 +1,23 @@
+namespace OrderPlane.Functions.Core.Rules;
+
+/// <summary>
+/// Why an order isn't completed; the list grows with the code (data model: where rules live).
+/// </summary>
+public static class ReasonCodes
+{
+    public const string PosError = "POS_ERROR";
+
+    public const string Timeout = "TIMEOUT";
+
+    public const string RateLimited = "RATE_LIMITED";
+
+    public const string PosKeyRefused = "POS_KEY_REFUSED";
+
+    public const string PosRejected = "POS_REJECTED";
+
+    public const string StoreNotSetUp = "STORE_NOT_SET_UP";
+
+    public const string MappingFailed = "MAPPING_FAILED";
+
+    public const string PosKeyMissing = "POS_KEY_MISSING";
+}
