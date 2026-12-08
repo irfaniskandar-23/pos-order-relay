@@ -166,7 +166,7 @@ resource orderPlaneReadsStorage 'Microsoft.Authorization/roleAssignments@2022-04
   }
 }
 
-// --- Key Vault: the OAuth clients, the signing key and, later, the POS keys (ADR-0022) ---
+// --- Key Vault: the OAuth clients, the signing key and the POS keys (ADR-0022) ---
 
 // Standard tier, the only one without a monthly fee (ADR-0008). Access is by Azure roles, never access policies.
 // Purge protection stays off: once on it can't be turned off, and a demo vault must be removable.
@@ -393,8 +393,12 @@ resource mockPos 'Microsoft.Web/sites@2024-11-01' = {
 
   // The POS key the mock accepts, read from Key Vault by App Service: the code only reads configuration (ADR-0022 §3).
   // Customer 1042 is the data model's example; infra/secrets.ps1 -Action PosKey creates the key.
+  // After the role, so App Service can read the secret on its first try: a failed read is cached for 24 hours.
   resource settings 'config' = {
     name: 'appsettings'
+    dependsOn: [
+      mockPosReadsSecrets
+    ]
     properties: {
       PosKeys__1042: '@Microsoft.KeyVault(VaultName=${vault.name};SecretName=PosKeys--1042)'
     }
