@@ -1,6 +1,6 @@
 // The project's Azure resources (architecture §6), all on free tiers (ADR-0008).
 // The deploy workflow runs this file after a merge that changes infra/ (ADR-0025 §4).
-// The ops and mockpos databases arrive later, with their apps.
+// The ops database arrives later, with the portal. The mock POS keeps its orders in memory (ADR-0021).
 
 param location string = resourceGroup().location
 
@@ -376,6 +376,11 @@ resource mockPos 'Microsoft.Web/sites@2024-11-01' = {
   name: 'mock-pos-${uniqueCode}'
   location: location
   kind: 'app,linux'
+  // App Service resolves Key Vault references with this identity by default
+  // (https://learn.microsoft.com/azure/app-service/app-service-key-vault-references#grant-your-app-access-to-a-key-vault).
+  identity: {
+    type: 'SystemAssigned'
+  }
   properties: {
     serverFarmId: webAppsPlan.id
     httpsOnly: true
@@ -383,6 +388,15 @@ resource mockPos 'Microsoft.Web/sites@2024-11-01' = {
       linuxFxVersion: 'DOTNETCORE|${dotnetVersion}'
       minTlsVersion: '1.2'
       alwaysOn: false
+    }
+  }
+
+  // The POS key the mock accepts, read from Key Vault by App Service: the code only reads configuration (ADR-0022 §3).
+  // Customer 1042 is the data model's example; infra/secrets.ps1 -Action PosKey creates the key.
+  resource settings 'config' = {
+    name: 'appsettings'
+    properties: {
+      PosKeys__1042: '@Microsoft.KeyVault(VaultName=${vault.name};SecretName=PosKeys--1042)'
     }
   }
 
@@ -398,5 +412,16 @@ resource mockPos 'Microsoft.Web/sites@2024-11-01' = {
     properties: {
       allow: false
     }
+  }
+}
+
+// The mock POS reads its key from Key Vault, and can't change it.
+resource mockPosReadsSecrets 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(vault.id, mockPos.id, keyVaultSecretsUser)
+  scope: vault
+  properties: {
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', keyVaultSecretsUser)
+    principalId: mockPos.identity.principalId
+    principalType: 'ServicePrincipal'
   }
 }
