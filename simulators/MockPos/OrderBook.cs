@@ -43,11 +43,6 @@ public sealed class OrderBook
         _orders[(customerId, order.ExternalOrderId)] = stored;
     }
 
-    public void Forget(int customerId, string externalOrderId)
-    {
-        _orders.TryRemove((customerId, externalOrderId), out _);
-    }
-
     /// <summary>
     /// Random, never a counter: a counter would restart after a sleep and repeat numbers the relay keeps.
     /// </summary>

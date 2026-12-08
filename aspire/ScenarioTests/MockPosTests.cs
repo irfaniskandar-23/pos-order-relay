@@ -113,6 +113,33 @@ public class MockPosTests(RunningSystem system)
         Assert.Equal(await NumberOfAsync(late), await NumberOfAsync(repeat));
     }
 
+    /// <summary>
+    /// A create that fails must never have claimed the order: a 409 always means the POS has it.
+    /// </summary>
+    [Fact]
+    public async Task Failed_creates_at_once_never_get_409()
+    {
+        PosOrderRequestDto order = NewOrder(ForcedError);
+
+        IEnumerable<Task<HttpResponseMessage>> calls = Enumerable.Range(0, 8).Select(_ => PostAsync(order, system.PosKey));
+        HttpResponseMessage[] replies = await Task.WhenAll(calls);
+        using HttpResponseMessage found = await GetAsync(order.ExternalOrderId, system.PosKey);
+
+        Assert.All(replies, reply => Assert.Equal(HttpStatusCode.InternalServerError, reply.StatusCode));
+        Assert.Equal(HttpStatusCode.NotFound, found.StatusCode);
+    }
+
+    [Fact]
+    public async Task An_order_with_an_empty_line_is_refused()
+    {
+        PosOrderRequestDto order = NewOrder(TeaCode) with { Lines = [null!] };
+
+        using HttpResponseMessage response = await PostAsync(order, system.PosKey);
+        using HttpResponseMessage found = await GetAsync(order.ExternalOrderId, system.PosKey);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, found.StatusCode);
+    }
     [Fact]
     public async Task An_order_without_an_id_is_refused()
     {

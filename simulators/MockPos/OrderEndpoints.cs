@@ -17,7 +17,7 @@ public static class OrderEndpoints
     }
 
     /// <summary>
-    /// A known order is always a 409; only a new one rolls the dice.
+    /// A known order is always a 409. The dice roll before saving, so a failed create never holds the order.
     /// </summary>
     private static async Task<IResult> CreateAsync(
         PosOrderRequestDto order,
@@ -33,18 +33,23 @@ public static class OrderEndpoints
         }
 
         int customerId = ApiKeyCheck.CustomerOf(context);
-        bool created = book.TryCreate(customerId, order, out int posOrderId);
-        PosOrderCreatedDto number = new(posOrderId);
-        if (!created)
+        PosOrderDto? known = book.Find(customerId, order.ExternalOrderId);
+        if (known is not null)
         {
-            return TypedResults.Conflict(number);
+            return TypedResults.Conflict(new PosOrderCreatedDto(known.PosOrderId));
         }
 
         Outcome outcome = picker.Pick(order);
         if (outcome == Outcome.Error)
         {
-            book.Forget(customerId, order.ExternalOrderId);
             return Failed();
+        }
+
+        bool created = book.TryCreate(customerId, order, out int posOrderId);
+        PosOrderCreatedDto number = new(posOrderId);
+        if (!created)
+        {
+            return TypedResults.Conflict(number);
         }
 
         if (outcome == Outcome.Timeout)
@@ -107,6 +112,11 @@ public static class OrderEndpoints
         if (order.Lines is null || order.Lines.Count == 0)
         {
             return TypedResults.BadRequest(new PosErrorDto("The order has no lines."));
+        }
+
+        if (order.Lines.Any(line => line is null))
+        {
+            return TypedResults.BadRequest(new PosErrorDto("The order has an empty line."));
         }
 
         return null;
