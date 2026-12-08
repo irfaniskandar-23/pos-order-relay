@@ -21,4 +21,9 @@ public interface IOrderRepository
     /// Stores the next version as an edit. Throws <see cref="PayloadAlreadyStoredException"/>.
     /// </summary>
     Task AddEditVersionAsync(long orderId, string rawPayload, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Moves the order to queued, but only while it's still received (ADR-0003 §2, step 5).
+    /// </summary>
+    Task MarkQueuedAsync(long orderId, CancellationToken cancellationToken);
 }

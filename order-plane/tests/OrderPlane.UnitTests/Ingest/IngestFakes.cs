@@ -50,6 +50,8 @@ internal sealed class FakeOrderRepository : IOrderRepository
 
     public List<long> Restarted { get; } = [];
 
+    public List<long> Queued { get; } = [];
+
     /// <summary>
     /// Plays a second call saving the same order a moment before this one's insert.
     /// </summary>
@@ -95,6 +97,12 @@ internal sealed class FakeOrderRepository : IOrderRepository
         return Task.CompletedTask;
     }
 
+    public Task MarkQueuedAsync(long orderId, CancellationToken cancellationToken)
+    {
+        Queued.Add(orderId);
+        return Task.CompletedTask;
+    }
+
     private long Store(string platformOrderId, string rawPayload, bool isEdit)
     {
         long orderId = _orderIds.Count + 1;
@@ -109,9 +117,79 @@ internal sealed class FakeOutboxRepository : IOutboxRepository
 {
     public List<(long OrderId, OrderMessage Message)> Rows { get; } = [];
 
+    public List<PendingMessage> Unsent { get; } = [];
+
+    public List<long> Submitted { get; } = [];
+
+    public List<(long Id, string Error)> Failures { get; } = [];
+
+    public bool FailWhenReading { get; set; }
+
+    public bool FailWhenMarking { get; set; }
+
     public Task AddAsync(long orderId, OrderMessage message, CancellationToken cancellationToken)
     {
         Rows.Add((orderId, message));
+        return Task.CompletedTask;
+    }
+
+    public Task<IReadOnlyList<PendingMessage>> FindUnsentAsync(string platform, string platformOrderId, CancellationToken cancellationToken)
+    {
+        if (FailWhenReading)
+        {
+            throw new InvalidOperationException("The database is unreachable.");
+        }
+
+        IReadOnlyList<PendingMessage> unsent = [.. Unsent];
+        return Task.FromResult(unsent);
+    }
+
+    public Task MarkSubmittedAsync(long outboxId, CancellationToken cancellationToken)
+    {
+        if (FailWhenMarking)
+        {
+            throw new InvalidOperationException("The database is unreachable.");
+        }
+
+        Submitted.Add(outboxId);
+        return Task.CompletedTask;
+    }
+
+    public Task RecordSendFailureAsync(long outboxId, string error, CancellationToken cancellationToken)
+    {
+        Failures.Add((outboxId, error));
+        return Task.CompletedTask;
+    }
+}
+
+/// <summary>
+/// Remembers what was sent, or fails every send when told to.
+/// </summary>
+internal sealed class FakeOrderQueue : IOrderQueue
+{
+    public List<PendingMessage> Sent { get; } = [];
+
+    public Exception? FailWith { get; set; }
+
+    public Task SendAsync(PendingMessage message, CancellationToken cancellationToken)
+    {
+        if (FailWith is not null)
+        {
+            throw FailWith;
+        }
+
+        Sent.Add(message);
+        return Task.CompletedTask;
+    }
+}
+
+internal sealed class FakeOutboxSender : IOutboxSender
+{
+    public List<string> SentFor { get; } = [];
+
+    public Task SendUnsentAsync(string platform, string platformOrderId, CancellationToken cancellationToken)
+    {
+        SentFor.Add($"{platform}:{platformOrderId}");
         return Task.CompletedTask;
     }
 }
