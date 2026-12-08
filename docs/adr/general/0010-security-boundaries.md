@@ -1,7 +1,7 @@
 # ADR-0010: Security boundaries: shared rules and managed identity
 
 - **Status:** Accepted
-- **Date:** 2026-10-30. Revised 2026-11-28, 2026-11-30, 2026-12-03 and 2026-12-04, when each app's own doors moved to [ADR-0022](../order-plane/0022-order-plane-security.md) and [ADR-0023](../ops-portal/0023-ops-portal-security.md). Revised 2026-12-08: the mock POS reads Key Vault with managed identity (§1).
+- **Date:** 2026-10-30. Revised 2026-11-28, 2026-11-30, 2026-12-03 and 2026-12-04, when each app's own doors moved to [ADR-0022](../order-plane/0022-order-plane-security.md) and [ADR-0023](../ops-portal/0023-ops-portal-security.md). Revised 2026-12-08: the mock POS reads Key Vault with managed identity, and the order plane reads the orders queue (§1).
 - **Deciders:** Project owner
 
 ## Context
@@ -110,6 +110,7 @@ Each flow has its own diagram, in the ADR that decides it:
 ### 1. Our code → Azure resources: managed identity
 
 - The order plane and the ops app reach SQL, Service Bus, Storage and Key Vault with managed identity. Configuration holds no passwords or connection strings.
+- On Service Bus, the order plane's identity has Data Sender and Data Receiver on the `orders` queue only, never Data Owner. The cost: the processor's scaling works from peek estimates, not exact counts, which suits a demo ([Learn](https://learn.microsoft.com/azure/azure-functions/functions-bindings-service-bus-trigger#scaling-permissions)).
 - The mock POS reads only the POS keys from Key Vault, with its own managed identity, to check the keys the processor sends ([ADR-0022 §3](../order-plane/0022-order-plane-security.md#3-processor--pos-the-poss-contract)).
 - Locally, the emulators can't use managed identity, so they use local-only connection strings ([ADR-0009](0009-local-development.md)).
 

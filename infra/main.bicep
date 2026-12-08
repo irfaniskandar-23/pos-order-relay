@@ -20,6 +20,8 @@ var storageBlobDataOwner = 'b7e6dc6d-f1e8-4753-8033-0f276bb0955b'
 var keyVaultSecretsUser = '4633458b-17de-408a-b874-0445c86b69e6'
 // Send messages, and nothing else.
 var serviceBusDataSender = '69a216fc-b8fb-44d8-bc22-1f3c2cd27a39'
+// Receive messages, and nothing else.
+var serviceBusDataReceiver = '4f6d3b9b-027b-4f4c-9142-0e5a2a2247e0'
 
 // The token audience: the webhook API's name, the same everywhere (ADR-0022 §1).
 var tokenAudience = 'order-plane-webhooks'
@@ -130,14 +132,19 @@ resource orderPlane 'Microsoft.Web/sites@2024-11-01' = {
       // The relay database, signed in to with the app's identity. The longer timeout covers a wake (ADR-0008)
       // (https://learn.microsoft.com/sql/connect/ado-net/connection-options#authentication-options).
       ConnectionStrings__relay: 'Server=tcp:${sqlServer.properties.fullyQualifiedDomainName},1433;Database=${relay.name};Authentication=Active Directory Managed Identity;User Id=${orderPlaneIdentity.properties.clientId};Encrypt=True;Connect Timeout=60'
-      // The orders queue, signed in to with the app's identity: a bare host name means no key (ADR-0003 §2).
-      // On Linux a setting's name takes only letters, digits and _, so the connection is 'servicebus'
-      // (https://www.nuget.org/packages/Aspire.Azure.Messaging.ServiceBus#readme-body-tab,
-      // https://learn.microsoft.com/troubleshoot/azure/app-service/faqs-app-service-linux-new#other-questions).
-      ConnectionStrings__servicebus: '${serviceBus.name}.servicebus.windows.net'
-      // The processor stays off until M1.11b gives it the queue role and the POS keys (M1.11a design)
-      // (https://learn.microsoft.com/azure/azure-functions/disable-function).
-      'AzureWebJobs.ProcessorFunction.Disabled': 'true'
+      // The orders queue, signed in to with the app's identity, with no key (ADR-0003 §2). On Linux a
+      // setting's name takes only letters, digits and _, so the connection is 'servicebus'
+      // (https://learn.microsoft.com/troubleshoot/azure/app-service/faqs-app-service-linux-new#other-questions).
+      // No ConnectionStrings__servicebus: the trigger would read a bare host name as a connection string.
+      // The processor's trigger (https://learn.microsoft.com/dotnet/api/overview/azure/microsoft.azure.webjobs.extensions.servicebus-readme#identity-based-authentication):
+      servicebus__fullyQualifiedNamespace: '${serviceBus.name}.servicebus.windows.net'
+      servicebus__credential: 'managedidentity'
+      servicebus__clientId: orderPlaneIdentity.properties.clientId
+      // The webhook's sender, through Aspire's own setting
+      // (https://aspire.dev/integrations/cloud/azure/azure-service-bus/azure-service-bus-connect/).
+      Aspire__Azure__Messaging__ServiceBus__servicebus__FullyQualifiedNamespace: '${serviceBus.name}.servicebus.windows.net'
+      // The live mock POS. The trailing slash keeps the client's relative 'orders' path (ADR-0003 §7).
+      Pos__BaseAddress: 'https://${mockPos.properties.defaultHostName}/'
     }
   }
 
@@ -216,18 +223,35 @@ resource serviceBus 'Microsoft.ServiceBus/namespaces@2024-01-01' = {
     minimumTlsVersion: '1.2'
   }
 
-  // Delivery settings stay at their defaults until the processor reads the queue (M1.8 design).
+  // The same delivery settings as the AppHost: Basic's defaults, set here so they don't depend on one
+  // (https://learn.microsoft.com/azure/templates/microsoft.servicebus/namespaces/queues).
   resource orders 'queues' = {
     name: 'orders'
+    properties: {
+      lockDuration: 'PT1M'
+      maxDeliveryCount: 10
+    }
   }
 }
 
-// The order plane only sends to the queue, so its role covers that one queue and nothing else.
+// The order plane sends to and reads from this one queue, so its two roles cover it and nothing else.
+// Not Data Owner: without it the trigger's scaling uses peek estimates, enough for a demo (ADR-0010 §1)
+// (https://learn.microsoft.com/azure/azure-functions/functions-bindings-service-bus-trigger#scaling-permissions).
 resource orderPlaneSendsOrders 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   name: guid(serviceBus::orders.id, orderPlaneIdentity.id, serviceBusDataSender)
   scope: serviceBus::orders
   properties: {
     roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', serviceBusDataSender)
+    principalId: orderPlaneIdentity.properties.principalId
+    principalType: 'ServicePrincipal'
+  }
+}
+
+resource orderPlaneReceivesOrders 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(serviceBus::orders.id, orderPlaneIdentity.id, serviceBusDataReceiver)
+  scope: serviceBus::orders
+  properties: {
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', serviceBusDataReceiver)
     principalId: orderPlaneIdentity.properties.principalId
     principalType: 'ServicePrincipal'
   }
