@@ -12,11 +12,11 @@ public class MockPosTests(RunningSystem system)
 {
     private const string Orders = "/orders";
 
-    private const string TeaCode = "teh-tarik";
+    private const string TeaCode = "BV001";
 
-    private const string ForcedError = "mock-pos-error";
+    private const string ForcedError = "ZZERR1";
 
-    private const string ForcedTimeout = "mock-pos-timeout";
+    private const string ForcedTimeout = "ZZTMO1";
 
     [Fact]
     public async Task A_new_order_is_created_and_a_repeat_gets_409_with_the_same_number()
@@ -188,7 +188,7 @@ public class MockPosTests(RunningSystem system)
 
     private static PosOrderRequestDto NewOrder(string itemCode)
     {
-        PosOrderLineDto line = new(itemCode, 1, 450);
+        PosOrderLineDto line = new(itemCode, 1, 450, null);
         return new PosOrderRequestDto(NewId(), "store-1", [line]);
     }
 

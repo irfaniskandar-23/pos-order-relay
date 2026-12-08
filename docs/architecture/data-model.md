@@ -630,7 +630,7 @@ One row per processor run that reached a result. Either the POS was called and a
 | `ResultStatus` | `varchar(20)` | No | `RETRY_SCHEDULED` | `COMPLETED`, `RETRY_SCHEDULED`, `REJECTED`, `REQUIRE_SETUP` or `FAILED` |
 | `ReasonCode` | `varchar(50)` | Yes | `POS_ERROR` | Required unless `COMPLETED` |
 | `AttemptNumber` | `smallint` | Yes | `2` | Which try this was, if it counted. 1 or more. |
-| `ErrorDetail` | `nvarchar(2000)` | Yes | `{"error":"menu item NL-01 not found"}` | The POS's error text, or the error message, cut to length |
+| `ErrorDetail` | `nvarchar(2000)` | Yes | `{"error":"menu item FD001 not found"}` | The POS's error text, or the error message, cut to length |
 | `TraceId` | `char(32)` | Yes | `4bf92f3577b34da6a3ce929d0e0e4736` | W3C trace ID of the run |
 | `CreatedAt` | `datetimeoffset(3)` | No | `2026-12-01 05:32:00.470 +00:00` | When the result was written |
 
