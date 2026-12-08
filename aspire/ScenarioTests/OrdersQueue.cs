@@ -8,7 +8,7 @@ using Azure.Messaging.ServiceBus;
 /// </summary>
 internal static class OrdersQueue
 {
-    private const string ConnectionName = "service-bus";
+    private const string ConnectionName = "servicebus";
 
     private const string QueueName = "orders";
 

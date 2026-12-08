@@ -65,7 +65,7 @@
 **Files:** Create `Adapters/Queues/ServiceBusOrderQueue.cs`, `Config/ServiceBusSendOptions.cs`, `Extensions/OrderQueueExtensions.cs` (`AddOrderQueue()`). Modify `Extensions/IngestExtensions.cs` (register `IOutboxSender`), `Program.cs`, `aspire/AppHost/AppHost.cs` (`.WithReference(serviceBus).WaitFor(serviceBus)` on order-plane). Test: `order-plane/tests/OrderPlane.IntegrationTests/OrderQueueTests.cs` with Testcontainers.ServiceBus and a config declaring queue `orders`.
 
 - [x] Tests: `A_message_goes_out_with_its_row_id_and_body`; `A_future_message_is_scheduled_for_its_time` (peek shows `ScheduledEnqueueTime`).
-- [x] Run: FAIL. Implement: `ServiceBusSender` created once for `orders`; `ScheduleMessageAsync` when `ScheduledAt > now`. `AddOrderQueue` calls `AddAzureServiceBusClient("service-bus", …)` with `ManagedIdentityCredential` when `Identity:ClientId` is set, and the retry options from `ServiceBus:Send`.
+- [x] Run: FAIL. Implement: `ServiceBusSender` created once for `orders`; `ScheduleMessageAsync` when `ScheduledAt > now`. `AddOrderQueue` calls `AddAzureServiceBusClient("servicebus", …)` with `ManagedIdentityCredential` when `Identity:ClientId` is set, and the retry options from `ServiceBus:Send`.
 - [x] Run: PASS. Commit `feat(order-plane): send order messages to Service Bus (M1.8)`.
 
 ### Task 4: Azure, and the whole journey
@@ -73,5 +73,5 @@
 **Files:** Modify `infra/main.bicep`; `aspire/ScenarioTests/WebhookTests.cs`, `LocalRunTests.cs`.
 
 - [x] Scenario tests: `A_new_order_is_queued_and_its_message_sent` (status `QUEUED`, `SubmittedAt` set, a message with `MessageId` = row Id on `orders`); `A_resend_sends_no_second_message`. Make `LocalRunTests` look for its own message by `MessageId`.
-- [x] Bicep: namespace `posrelay-{uniqueCode}` Basic, `disableLocalAuth: true`, queue `orders`, Data Sender (`69a216fc-b8fb-44d8-bc22-1f3c2cd27a39`) on the queue for `orderPlaneIdentity`, app setting `ConnectionStrings__service-bus` = `serviceBusEndpoint`. Update the file's opening comment. `dotnet build` builds Bicep.
+- [x] Bicep: namespace `posrelay-{uniqueCode}` Basic, `disableLocalAuth: true`, queue `orders`, Data Sender (`69a216fc-b8fb-44d8-bc22-1f3c2cd27a39`) on the queue for `orderPlaneIdentity`, app setting `ConnectionStrings__servicebus` = the namespace's host name. Update the file's opening comment. `dotnet build` builds Bicep.
 - [ ] Run the scenario suite (output to a file). PASS. Commit `feat(infra): the orders queue on Service Bus Basic (M1.8)`.

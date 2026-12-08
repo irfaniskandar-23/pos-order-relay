@@ -130,9 +130,11 @@ resource orderPlane 'Microsoft.Web/sites@2024-11-01' = {
       // The relay database, signed in to with the app's identity. The longer timeout covers a wake (ADR-0008)
       // (https://learn.microsoft.com/sql/connect/ado-net/connection-options#authentication-options).
       ConnectionStrings__relay: 'Server=tcp:${sqlServer.properties.fullyQualifiedDomainName},1433;Database=${relay.name};Authentication=Active Directory Managed Identity;User Id=${orderPlaneIdentity.properties.clientId};Encrypt=True;Connect Timeout=60'
-      // The orders queue, signed in to with the app's identity: a bare host name means no key (ADR-0003 §2)
-      // (https://www.nuget.org/packages/Aspire.Azure.Messaging.ServiceBus#readme-body-tab).
-      'ConnectionStrings__service-bus': '${serviceBus.name}.servicebus.windows.net'
+      // The orders queue, signed in to with the app's identity: a bare host name means no key (ADR-0003 §2).
+      // On Linux a setting's name takes only letters, digits and _, so the connection is 'servicebus'
+      // (https://www.nuget.org/packages/Aspire.Azure.Messaging.ServiceBus#readme-body-tab,
+      // https://learn.microsoft.com/troubleshoot/azure/app-service/faqs-app-service-linux-new#other-questions).
+      ConnectionStrings__servicebus: '${serviceBus.name}.servicebus.windows.net'
     }
   }
 

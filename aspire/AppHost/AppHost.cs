@@ -6,7 +6,7 @@ IResourceBuilder<SqlServerServerResource> sqlServer = builder.AddSqlServer("sql-
 IResourceBuilder<SqlServerDatabaseResource> relay = sqlServer.AddDatabase("relay");
 sqlServer.AddDatabase("ops");
 
-IResourceBuilder<AzureServiceBusResource> serviceBus = builder.AddAzureServiceBus("service-bus")
+IResourceBuilder<AzureServiceBusResource> serviceBus = builder.AddAzureServiceBus("servicebus")
     .RunAsEmulator(emulator => emulator.WithSqlServer(sqlServer));
 serviceBus.AddServiceBusQueue("orders");
 

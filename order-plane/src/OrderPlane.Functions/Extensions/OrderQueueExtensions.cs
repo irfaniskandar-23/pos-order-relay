@@ -13,7 +13,7 @@ namespace Microsoft.Extensions.Hosting;
 
 public static class OrderQueueExtensions
 {
-    private const string ConnectionName = "service-bus";
+    private const string ConnectionName = "servicebus";
     private const string IdentityClientIdSetting = "Identity:ClientId";
 
     /// <summary>
