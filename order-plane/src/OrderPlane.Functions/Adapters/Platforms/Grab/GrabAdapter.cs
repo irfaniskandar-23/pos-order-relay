@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using OrderPlane.Functions.Core.Ingest;
 using OrderPlane.Functions.Core.Ports;
+using OrderPlane.Functions.Core.Processing;
 
 namespace OrderPlane.Functions.Adapters.Platforms.Grab;
 
@@ -43,6 +44,11 @@ public sealed class GrabAdapter : IPlatformAdapter
         {
             return ReadOrder(document.RootElement);
         }
+    }
+
+    public OrderMapping ToStandardOrder(string rawPayload)
+    {
+        return GrabOrderMapping.Map(rawPayload);
     }
 
     private static EnvelopeReading ReadOrder(JsonElement order)

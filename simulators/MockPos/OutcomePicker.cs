@@ -8,9 +8,9 @@ namespace MockPos;
 /// </summary>
 public sealed class OutcomePicker(IOptions<MockPosOptions> options)
 {
-    private const string ForcedError = "mock-pos-error";
+    private const string ForcedError = "ZZERR1";
 
-    private const string ForcedTimeout = "mock-pos-timeout";
+    private const string ForcedTimeout = "ZZTMO1";
 
     public Outcome Pick(PosOrderRequestDto order)
     {

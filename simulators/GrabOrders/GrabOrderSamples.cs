@@ -10,6 +10,11 @@ public static class GrabOrderSamples
 
     public const string ShortOrderNumber = "GF-123";
 
+    /// <summary>
+    /// Teh Tarik's code: the merchant's own code, which Grab sends as the item's id.
+    /// </summary>
+    public const string TeaCode = "BV001";
+
     private const int TeaPrice = 450;
     private const int DeliveryFee = 500;
 
@@ -56,7 +61,7 @@ public static class GrabOrderSamples
               },
               "items": [
                 {
-                  "id": "teh-tarik",
+                  "id": "{{TeaCode}}",
                   "grabItemID": "MYITE2026120100001",
                   "quantity": {{teaQuantity}},
                   "price": {{TeaPrice}},
