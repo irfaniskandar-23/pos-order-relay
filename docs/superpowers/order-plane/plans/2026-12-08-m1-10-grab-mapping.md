@@ -45,7 +45,7 @@
 - `sealed record OrderMapping(StandardOrder? Order, string? Problem)` with `static Mapped(StandardOrder)` and `static Refused(string problem)`
 - `IPlatformAdapter.ToStandardOrder(string rawPayload) → OrderMapping`
 
-- [ ] **Step 1: Write the failing tests** in `GrabMappingTests`. Variants of the sample are made by parsing `GrabOrderSamples.NewOrder(id)` into a `JsonNode`, changing it, and serializing it back.
+- [x] **Step 1: Write the failing tests** in `GrabMappingTests`. Variants of the sample are made by parsing `GrabOrderSamples.NewOrder(id)` into a `JsonNode`, changing it, and serializing it back.
   - `The_sample_order_maps_to_one_line_with_its_note`: one line `BV001`, 1, 450, note `"少糖, less sugar"`; `ExternalOrderId` is the order ID.
   - `An_edit_maps_its_new_quantity`: `GrabOrderSamples.Edit(id, 3)` gives quantity 3.
   - `Refused` theory, each with a non-empty `Problem` and a `null` `Order`: not JSON; `[]`; no `orderID`; currency `SGD`; exponent 0; `items` empty; `items` an object; an item without `id`; quantity 0; `"quantity": "2"`; price -1.
@@ -54,10 +54,10 @@
   - `A_blank_note_is_no_note` (theory: `""`; `"   "`; removed): `Note` is `null`.
   - `A_free_item_is_mapped`: price 0 maps with `UnitPrice` 0.
   - `The_same_code_twice_stays_two_lines`: the item duplicated with quantity 2 gives two lines, in order.
-- [ ] **Step 2: Run** `dotnet test order-plane/tests/OrderPlane.UnitTests --filter-class "*GrabMappingTests"` with output to a file. Expected: FAIL (build error: no `ToStandardOrder`).
-- [ ] **Step 3: Implement.** `GrabAdapter.ToStandardOrder` deserializes into `GrabOrderDto` (`OrderId`, `Currency { Code, Exponent }`, `Items[] { Id, Quantity, Price, Specifications, Modifiers }`, with `JsonPropertyName` for Grab's camelCase); a `JsonException` gives a refusal. Checks run in the order of Global Constraint 3, the first failure wins. Grab's other fields are ignored.
-- [ ] **Step 4: Run** the same tests, then the whole unit test project. Expected: PASS (`GrabAdapterTests` still green with `BV001`).
-- [ ] **Step 5: Edit ADR-0007** as listed, run `python .github/scripts/check_links.py .`, and commit `feat(order-plane): map a Grab order to a standard order (M1.10)`.
+- [x] **Step 2: Run** `dotnet test order-plane/tests/OrderPlane.UnitTests --filter-class "*GrabMappingTests"` with output to a file. Expected: FAIL (build error: no `ToStandardOrder`).
+- [x] **Step 3: Implement.** `GrabAdapter.ToStandardOrder` deserializes into `GrabOrderDto` (`OrderId`, `Currency { Code, Exponent }`, `Items[] { Id, Quantity, Price, Specifications, Modifiers }`, with `JsonPropertyName` for Grab's camelCase); a `JsonException` gives a refusal. Checks run in the order of Global Constraint 3, the first failure wins. Grab's other fields are ignored.
+- [x] **Step 4: Run** the same tests, then the whole unit test project. Expected: PASS (`GrabAdapterTests` still green with `BV001`).
+- [x] **Step 5: Edit ADR-0007** as listed, run `python .github/scripts/check_links.py .`, and commit `feat(order-plane): map a Grab order to a standard order (M1.10)`.
 
 ### Task 2: `StandardOrder` → POS request, and the new codes
 
@@ -73,10 +73,10 @@
 - Consumes: `StandardOrder`, `StandardOrderLine` (Task 1)
 - Produces: `static class PosOrderMapper { static PosOrderRequestDto ToRequest(StandardOrder order, string posStoreId) }`; `PosOrderLineDto(string ItemCode, int Quantity, int UnitPrice, string? Note)`
 
-- [ ] **Step 1: Write the failing tests** in `PosOrderMapperTests`:
+- [x] **Step 1: Write the failing tests** in `PosOrderMapperTests`:
   - `Every_line_is_copied_with_its_note`: two lines (`BV001` ×2 at 450 with a note, `FD001` ×1 at 850 without) give the same two `PosOrderLineDto`, in order.
   - `The_store_and_order_ids_are_set`: `StoreId` is the given POS store ID, `ExternalOrderId` the order's.
-- [ ] **Step 2: Run** `dotnet test order-plane/tests/OrderPlane.UnitTests --filter-class "*PosOrderMapperTests"`. Expected: FAIL (build error).
-- [ ] **Step 3: Implement** `PosOrderMapper.ToRequest`, add `Note` to `PosOrderLineDto`, switch the forced codes and the scenario tests' codes, and fix the data model example.
-- [ ] **Step 4: Run** the unit tests, then `dotnet build PosOrderRelay.slnx`. Expected: PASS, 0 warnings. The scenario suite runs in CI (as in M1.9).
-- [ ] **Step 5: Commit** `feat(pos): map a standard order to the POS request, BV001-style codes (M1.10)`.
+- [x] **Step 2: Run** `dotnet test order-plane/tests/OrderPlane.UnitTests --filter-class "*PosOrderMapperTests"`. Expected: FAIL (build error).
+- [x] **Step 3: Implement** `PosOrderMapper.ToRequest`, add `Note` to `PosOrderLineDto`, switch the forced codes and the scenario tests' codes, and fix the data model example.
+- [x] **Step 4: Run** the unit tests, then `dotnet build PosOrderRelay.slnx`. Expected: PASS, 0 warnings. The scenario suite runs in CI (as in M1.9).
+- [x] **Step 5: Commit** `feat(pos): map a standard order to the POS request, BV001-style codes (M1.10)`.
