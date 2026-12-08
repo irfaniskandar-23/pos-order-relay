@@ -69,7 +69,7 @@ The one list of what the system uses. Versions and tiers change here, in place. 
 | Order plane compute | Azure Functions, isolated worker model | Functions runtime 4.x, Flex Consumption, no always-ready instances | [ADR-0001](../adr/general/0001-platform-and-runtime.md), [ADR-0008](../adr/general/0008-zero-cost-hosting.md) |
 | Queue | Azure Service Bus: `orders` queue + dead-letter queue | Basic, with a `CanNotDelete` lock on the namespace | [ADR-0001](../adr/general/0001-platform-and-runtime.md), [ADR-0003](../adr/order-plane/0003-order-plane.md) |
 | Sweep requests | Azure Queue Storage (`sweep-requests`) | The storage account Functions already uses | [ADR-0003 §5](../adr/order-plane/0003-order-plane.md#5-who-sends-outbox-rows) |
-| Databases | Azure SQL Database: **relay**, **mock POS**, **ops** (audit log) | Free tier, each set to pause when its monthly allowance runs out | [ADR-0001](../adr/general/0001-platform-and-runtime.md), [ADR-0008](../adr/general/0008-zero-cost-hosting.md) |
+| Databases | Azure SQL Database: **relay**, **ops** (audit log) | Free tier, each set to pause when its monthly allowance runs out | [ADR-0001](../adr/general/0001-platform-and-runtime.md), [ADR-0008](../adr/general/0008-zero-cost-hosting.md) |
 | Ops portal | ASP.NET Core API (BFF) + React and TypeScript | .NET 10, this project's free App Service F1 plan | [ADR-0014](../adr/ops-portal/0014-ops-portal.md) |
 | Mock POS | ASP.NET Core minimal API | .NET 10, this project's free App Service F1 plan | [ADR-0001](../adr/general/0001-platform-and-runtime.md) |
 | Secrets and signing keys | Azure Key Vault | Standard, no automated rotation | [ADR-0010](../adr/general/0010-security-boundaries.md), [ADR-0008](../adr/general/0008-zero-cost-hosting.md#keeping-key-vault-at-cents) |
@@ -100,7 +100,7 @@ flowchart LR
     SB[["Service Bus<br/>orders + dead-letter queue"]]
     SQ[["Queue Storage<br/>sweep-requests"]]
     KV["Key Vault<br/>signing key · client hashes · POS keys"]
-    POS["Mock POS<br/>(own DB)"]
+    POS["Mock POS<br/>(orders in memory)"]
     MON["Application Insights<br/>+ metric alerts"]
 
     G -- "1. client credentials" --> TE
@@ -136,7 +136,7 @@ The order plane's components below are one Function App, built as ports and adap
 | **Daily check** | Timer, after the daily sweep | Counts Stuck orders and the failure rate per store for the previous day, and alerts over the threshold. Stores nothing. | [PRD ORD-6](../product/prd.md#71-order-plane) |
 | **Platform adapter** | Code inside the Function App | Everything Grab-specific: the envelope and the mapping. Grab's safe fields for the masker are in `shared/SafeFields`. | [ADR-0007](../adr/order-plane/0007-platform-adapters.md) |
 | **Relay DB** | Azure SQL | The source of truth: eight tables, and the `ops` read objects for the portal | [ADR-0003 §11](../adr/order-plane/0003-order-plane.md#11-data-model), [data model](data-model.md#order-plane-relay-database) |
-| **Mock POS** | App Service (F1) | Creates, updates and looks up orders by external ID. Returns 409 for a duplicate, and replays the stored response for a repeated `Idempotency-Key`. Has failure-mode switches for the demo. Shares the POS API's records with the processor through `shared/PosApi`. | [PRD DEMO-2](../product/prd.md#76-demo-data-and-failure-modes) |
+| **Mock POS** | App Service (F1) | Creates, updates and looks up orders by external ID, kept in memory. Returns 409 for a duplicate; answers new creates and updates at random with success, an error or a timeout, and item codes force the outcome. Ignores `Idempotency-Key`, playing a POS without key support ([ADR-0021](../adr/order-plane/0021-order-plane-testing.md)). Has failure-mode switches for the demo. Shares the POS API's records with the processor through `shared/PosApi`. | [PRD DEMO-2](../product/prd.md#76-demo-data-and-failure-modes) |
 
 ### 4.3 Flows
 
@@ -219,7 +219,6 @@ flowchart TB
         SBN["Service Bus namespace (Basic)<br/>orders queue · CanNotDelete lock"]
         subgraph SQLS ["Azure SQL server"]
             D1[("relay (free)")]
-            D2[("mockpos (free)")]
             D3[("ops (free)")]
         end
         KVT["Key Vault (Standard)"]
