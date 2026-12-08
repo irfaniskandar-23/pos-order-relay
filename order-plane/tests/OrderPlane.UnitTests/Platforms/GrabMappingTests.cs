@@ -54,6 +54,17 @@ public sealed class GrabMappingTests
         Assert.False(string.IsNullOrWhiteSpace(mapping.Problem));
     }
 
+    /// <summary>
+    /// Support staff read the reason on the ops page, so it says which field is wrong.
+    /// </summary>
+    [Fact]
+    public void A_field_of_the_wrong_type_is_named_in_the_reason()
+    {
+        OrderMapping mapping = _adapter.ToStandardOrder(PayloadWith("a quantity as text"));
+
+        Assert.Contains("items[0].quantity", mapping.Problem);
+    }
+
     [Fact]
     public void An_item_with_add_ons_is_refused_by_its_code()
     {

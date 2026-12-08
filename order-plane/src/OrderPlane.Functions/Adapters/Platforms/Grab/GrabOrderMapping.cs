@@ -22,9 +22,9 @@ internal static class GrabOrderMapping
         {
             order = JsonSerializer.Deserialize<GrabOrderDto>(rawPayload);
         }
-        catch (JsonException)
+        catch (JsonException exception)
         {
-            return OrderMapping.Refused("The payload isn't a Grab order in the expected shape.");
+            return OrderMapping.Refused(UnreadableReason(exception));
         }
 
         if (order is null)
@@ -62,11 +62,25 @@ internal static class GrabOrderMapping
                 return OrderMapping.Refused(problem);
             }
 
-            lines.Add(ToLine(item!));
+            StandardOrderLine line = ToLine(item!);
+            lines.Add(line);
         }
 
         StandardOrder standardOrder = new(order.OrderId, lines);
         return OrderMapping.Mapped(standardOrder);
+    }
+
+    /// <summary>
+    /// Names the field that has the wrong type, such as <c>$.items[0].quantity</c>, so support staff can act.
+    /// </summary>
+    private static string UnreadableReason(JsonException exception)
+    {
+        if (exception.Path is null)
+        {
+            return "The payload isn't valid JSON.";
+        }
+
+        return $"The field {exception.Path} has the wrong type.";
     }
 
     /// <summary>
