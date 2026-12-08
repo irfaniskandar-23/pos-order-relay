@@ -6,7 +6,7 @@ IResourceBuilder<SqlServerServerResource> sqlServer = builder.AddSqlServer("sql-
 IResourceBuilder<SqlServerDatabaseResource> relay = sqlServer.AddDatabase("relay");
 sqlServer.AddDatabase("ops");
 
-IResourceBuilder<AzureServiceBusResource> serviceBus = builder.AddAzureServiceBus("service-bus")
+IResourceBuilder<AzureServiceBusResource> serviceBus = builder.AddAzureServiceBus("servicebus")
     .RunAsEmulator(emulator => emulator.WithSqlServer(sqlServer));
 serviceBus.AddServiceBusQueue("orders");
 
@@ -14,7 +14,9 @@ builder.AddAzureFunctionsProject("order-plane", "../../order-plane/src/OrderPlan
     .WithHttpHealthCheck("/alive")
     .WithLocalOAuth(builder.Configuration)
     .WithReference(relay)
-    .WaitFor(relay);
+    .WaitFor(relay)
+    .WithReference(serviceBus)
+    .WaitFor(serviceBus);
 
 builder.AddDotnetProject("ops-portal", "../../ops-portal/src/OpsPortal.Api/OpsPortal.Api.csproj")
     .WithHttpHealthCheck("/health");

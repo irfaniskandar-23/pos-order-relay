@@ -17,11 +17,12 @@ public sealed class IngestServiceTests
     private readonly FakeOrderRepository _orders = new();
     private readonly FakeOutboxRepository _outbox = new();
     private readonly FakeUnitOfWork _unitOfWork = new();
+    private readonly FakeOutboxSender _sender = new();
     private readonly IngestService _service;
 
     public IngestServiceTests()
     {
-        _service = new IngestService(new FakePlatformAdapters(), _orders, _outbox, _unitOfWork, NullLogger<IngestService>.Instance);
+        _service = new IngestService(new FakePlatformAdapters(), _orders, _outbox, _unitOfWork, _sender, NullLogger<IngestService>.Instance);
     }
 
     [Fact]
@@ -126,6 +127,32 @@ public sealed class IngestServiceTests
         Assert.Equal(2, _unitOfWork.Runs);
         Assert.Equal(edit, _orders.Payloads[1][1]);
         Assert.Equal(ProcessingType.Edit, Assert.Single(_outbox.Rows).Message.ProcessingType);
+    }
+
+    [Fact]
+    public async Task A_saved_order_sends_its_unsent_rows()
+    {
+        await Ingest(Grab, GrabOrderSamples.NewOrder(OrderId));
+
+        Assert.Equal([$"{Grab}:{OrderId}"], _sender.SentFor);
+    }
+
+    [Fact]
+    public async Task An_order_already_stored_sends_its_unsent_rows()
+    {
+        await Ingest(Grab, GrabOrderSamples.NewOrder(OrderId));
+
+        await Ingest(Grab, GrabOrderSamples.NewOrder(OrderId));
+
+        Assert.Equal(2, _sender.SentFor.Count);
+    }
+
+    [Fact]
+    public async Task An_unreadable_order_sends_nothing()
+    {
+        await Ingest(Grab, "{not json");
+
+        Assert.Empty(_sender.SentFor);
     }
 
     private async Task<IngestOutcome> Ingest(string platform, string body)

@@ -1,6 +1,6 @@
 // The project's Azure resources (architecture §6), all on free tiers (ADR-0008).
 // The deploy workflow runs this file after a merge that changes infra/ (ADR-0025 §4).
-// The Service Bus queue arrives later in M1, and the ops and mockpos databases with their apps.
+// The ops and mockpos databases arrive later, with their apps.
 
 param location string = resourceGroup().location
 
@@ -18,6 +18,8 @@ var dotnetVersion = substring(buildProps, versionStart, indexOf(buildProps, '</D
 var storageBlobDataOwner = 'b7e6dc6d-f1e8-4753-8033-0f276bb0955b'
 // Read secrets, and nothing else.
 var keyVaultSecretsUser = '4633458b-17de-408a-b874-0445c86b69e6'
+// Send messages, and nothing else.
+var serviceBusDataSender = '69a216fc-b8fb-44d8-bc22-1f3c2cd27a39'
 
 // The token audience: the webhook API's name, the same everywhere (ADR-0022 §1).
 var tokenAudience = 'order-plane-webhooks'
@@ -128,6 +130,11 @@ resource orderPlane 'Microsoft.Web/sites@2024-11-01' = {
       // The relay database, signed in to with the app's identity. The longer timeout covers a wake (ADR-0008)
       // (https://learn.microsoft.com/sql/connect/ado-net/connection-options#authentication-options).
       ConnectionStrings__relay: 'Server=tcp:${sqlServer.properties.fullyQualifiedDomainName},1433;Database=${relay.name};Authentication=Active Directory Managed Identity;User Id=${orderPlaneIdentity.properties.clientId};Encrypt=True;Connect Timeout=60'
+      // The orders queue, signed in to with the app's identity: a bare host name means no key (ADR-0003 §2).
+      // On Linux a setting's name takes only letters, digits and _, so the connection is 'servicebus'
+      // (https://www.nuget.org/packages/Aspire.Azure.Messaging.ServiceBus#readme-body-tab,
+      // https://learn.microsoft.com/troubleshoot/azure/app-service/faqs-app-service-linux-new#other-questions).
+      ConnectionStrings__servicebus: '${serviceBus.name}.servicebus.windows.net'
     }
   }
 
@@ -185,6 +192,39 @@ resource orderPlaneReadsSecrets 'Microsoft.Authorization/roleAssignments@2022-04
   scope: vault
   properties: {
     roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', keyVaultSecretsUser)
+    principalId: orderPlaneIdentity.properties.principalId
+    principalType: 'ServicePrincipal'
+  }
+}
+
+// --- The orders queue: Service Bus Basic (ADR-0003 §2) ---
+
+// Basic has queues only: no monthly fee, cents per million operations (ADR-0008).
+// Keys are switched off: only Entra ID identities get in (ADR-0010).
+resource serviceBus 'Microsoft.ServiceBus/namespaces@2024-01-01' = {
+  name: 'posrelay-${uniqueCode}'
+  location: location
+  sku: {
+    name: 'Basic'
+    tier: 'Basic'
+  }
+  properties: {
+    disableLocalAuth: true
+    minimumTlsVersion: '1.2'
+  }
+
+  // Delivery settings stay at their defaults until the processor reads the queue (M1.8 design).
+  resource orders 'queues' = {
+    name: 'orders'
+  }
+}
+
+// The order plane only sends to the queue, so its role covers that one queue and nothing else.
+resource orderPlaneSendsOrders 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(serviceBus::orders.id, orderPlaneIdentity.id, serviceBusDataSender)
+  scope: serviceBus::orders
+  properties: {
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', serviceBusDataSender)
     principalId: orderPlaneIdentity.properties.principalId
     principalType: 'ServicePrincipal'
   }

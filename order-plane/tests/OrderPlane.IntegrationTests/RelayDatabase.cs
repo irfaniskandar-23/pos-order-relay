@@ -1,4 +1,6 @@
 using Microsoft.Data.SqlClient;
+using DotNet.Testcontainers.Builders;
+using DotNet.Testcontainers.Networks;
 using Microsoft.EntityFrameworkCore;
 using OrderPlane.Functions.Adapters.Sql;
 using OrderPlane.IntegrationTests;
@@ -10,22 +12,34 @@ using Xunit;
 namespace OrderPlane.IntegrationTests;
 
 /// <summary>
-/// One throwaway SQL Server, built by the same migrations as live (ADR-0026 §3), shared by every test.
+/// One throwaway SQL Server, built by the same migrations as live (ADR-0026 §3), shared by every test and the Service Bus emulator.
 /// </summary>
 public sealed class RelayDatabase : IAsyncLifetime
 {
     private const string Image = "mcr.microsoft.com/mssql/server:2022-latest";
     private const string DatabaseName = "relay";
 
-    private readonly MsSqlContainer _container = new MsSqlBuilder(Image).Build();
+    public const string NetworkAlias = "relay-sql";
+
+    public INetwork Network { get; } = new NetworkBuilder().Build();
+
+    public MsSqlContainer Container { get; }
+
+    public RelayDatabase()
+    {
+        Container = new MsSqlBuilder(Image)
+            .WithNetwork(Network)
+            .WithNetworkAliases(NetworkAlias)
+            .Build();
+    }
 
     public string ConnectionString { get; private set; } = "";
 
     public async ValueTask InitializeAsync()
     {
-        await _container.StartAsync();
+        await Container.StartAsync();
 
-        SqlConnectionStringBuilder connection = new(_container.GetConnectionString())
+        SqlConnectionStringBuilder connection = new(Container.GetConnectionString())
         {
             InitialCatalog = DatabaseName,
         };
@@ -80,6 +94,7 @@ public sealed class RelayDatabase : IAsyncLifetime
 
     public async ValueTask DisposeAsync()
     {
-        await _container.DisposeAsync();
+        await Container.DisposeAsync();
+        await Network.DisposeAsync();
     }
 }

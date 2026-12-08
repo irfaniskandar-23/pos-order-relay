@@ -101,6 +101,22 @@ public sealed class OrderRepository(RelayDbContext context) : IOrderRepository
     }
 
     /// <summary>
+    /// Guarded by the expected status, because the processor may already have moved the order (ADR-0026 §1).
+    /// </summary>
+    public async Task MarkQueuedAsync(long orderId, CancellationToken cancellationToken)
+    {
+        await context.Orders
+            .Where(order => order.Id == orderId && order.Status == OrderStatus.Received)
+            .ExecuteUpdateAsync(MoveToQueued, cancellationToken);
+    }
+
+    private static void MoveToQueued(UpdateSettersBuilder<Order> setters)
+    {
+        setters.SetProperty(order => order.Status, OrderStatus.Queued);
+        setters.SetProperty(order => order.StatusChangedAt, DateTimeOffset.UtcNow);
+    }
+
+    /// <summary>
     /// The time moves only with the status, from the database's clock (data model: Orders). The condition becomes SQL's <c>CASE</c>.
     /// <see href="https://learn.microsoft.com/ef/core/providers/sql-server/functions#date-and-time-functions"/>
     /// </summary>

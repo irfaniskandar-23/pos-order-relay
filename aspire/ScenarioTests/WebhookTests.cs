@@ -34,6 +34,12 @@ public class WebhookTests(RunningSystem system)
         WHERE PlatformOrderId = @orderId AND Platform = 'grab'
         """;
 
+    private const string OutboxQuery = """
+        SELECT m.Id, m.SubmittedAt, o.Status FROM dbo.OutboxMessages m
+        JOIN dbo.Orders o ON o.Id = m.OrderId
+        WHERE o.PlatformOrderId = @orderId AND o.Platform = 'grab'
+        """;
+
     [Fact]
     public async Task A_new_order_is_saved_once()
     {
@@ -47,6 +53,35 @@ public class WebhookTests(RunningSystem system)
         Assert.Equal(HttpStatusCode.OK, resend.StatusCode);
         Assert.Equal(1, await CountAsync(OrdersQuery, orderId));
         Assert.Equal(1, await CountAsync(VersionsQuery, orderId));
+    }
+
+    [Fact]
+    public async Task A_new_order_is_queued_and_its_message_sent()
+    {
+        string orderId = NewOrderId();
+        string token = await GetTokenAsync();
+
+        using HttpResponseMessage response = await PostAsync(GrabWebhook, GrabOrderSamples.NewOrder(orderId), token);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        OutboxRow row = Assert.Single(await OutboxRowsAsync(orderId));
+        Assert.True(row.Submitted);
+        Assert.Equal("QUEUED", row.Status);
+        Assert.Single(await OrdersQueue.FindAsync(system.App, row.Id.ToString(), TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task A_resend_sends_no_second_message()
+    {
+        string orderId = NewOrderId();
+        string token = await GetTokenAsync();
+
+        using HttpResponseMessage first = await PostAsync(GrabWebhook, GrabOrderSamples.NewOrder(orderId), token);
+        using HttpResponseMessage resend = await PostAsync(GrabWebhook, GrabOrderSamples.NewOrder(orderId), token);
+
+        Assert.Equal(HttpStatusCode.OK, resend.StatusCode);
+        OutboxRow row = Assert.Single(await OutboxRowsAsync(orderId));
+        Assert.Single(await OrdersQueue.FindAsync(system.App, row.Id.ToString(), TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -186,6 +221,27 @@ public class WebhookTests(RunningSystem system)
         return (string)payload!;
     }
 
+    private async Task<IReadOnlyList<OutboxRow>> OutboxRowsAsync(string orderId)
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        string? connectionString = await system.App.GetConnectionStringAsync("relay", ct);
+
+        await using SqlConnection connection = new(connectionString);
+        await connection.OpenAsync(ct);
+        await using SqlCommand command = new(OutboxQuery, connection);
+        command.Parameters.AddWithValue("@orderId", orderId);
+        await using SqlDataReader reader = await command.ExecuteReaderAsync(ct);
+
+        List<OutboxRow> rows = [];
+        while (await reader.ReadAsync(ct))
+        {
+            OutboxRow row = new(reader.GetInt64(0), !reader.IsDBNull(1), reader.GetString(2));
+            rows.Add(row);
+        }
+
+        return rows;
+    }
+
     private async Task<object?> ScalarAsync(string query, string orderId)
     {
         CancellationToken ct = TestContext.Current.CancellationToken;
@@ -198,6 +254,14 @@ public class WebhookTests(RunningSystem system)
 
         return await command.ExecuteScalarAsync(ct);
     }
+
+    private sealed record OutboxRow(
+        long Id,
+
+        bool Submitted,
+
+        string Status
+    );
 
     private sealed record TokenResponseDto(
         [property: JsonPropertyName("access_token")]

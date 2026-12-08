@@ -6,13 +6,14 @@ using OrderPlane.Functions.Core.Ports;
 namespace OrderPlane.Functions.Core.Ingest;
 
 /// <summary>
-/// The webhook's use case: save the order, its version and its message in one transaction (ADR-0003 §2–3).
+/// The webhook's use case: save the order with its message in one transaction, then send it (ADR-0003 §2–3).
 /// </summary>
 public sealed class IngestService(
     IPlatformAdapters adapters,
     IOrderRepository orders,
     IOutboxRepository outbox,
     IUnitOfWork unitOfWork,
+    IOutboxSender sender,
     ILogger<IngestService> logger)
 {
     /// <summary>
@@ -38,12 +39,22 @@ public sealed class IngestService(
         InboundEnvelope envelope = reading.Envelope;
         WarnIfLarge(adapter.Platform, envelope, rawBody);
 
+        IngestOutcome outcome = await SaveAsync(adapter.Platform, envelope, rawBody, cancellationToken);
+        await sender.SendUnsentAsync(adapter.Platform, envelope.PlatformOrderId, cancellationToken);
+        return outcome;
+    }
+
+    /// <summary>
+    /// Saved or already stored: either way the order is ours, and its unsent rows go next (ADR-0003 §3).
+    /// </summary>
+    private async Task<IngestOutcome> SaveAsync(string platform, InboundEnvelope envelope, string rawBody, CancellationToken cancellationToken)
+    {
         if (envelope.IsEdit)
         {
-            return await SaveEditAsync(adapter.Platform, envelope, rawBody, cancellationToken);
+            return await SaveEditAsync(platform, envelope, rawBody, cancellationToken);
         }
 
-        return await SaveNewOrderAsync(adapter.Platform, envelope, rawBody, cancellationToken);
+        return await SaveNewOrderAsync(platform, envelope, rawBody, cancellationToken);
     }
 
     /// <summary>

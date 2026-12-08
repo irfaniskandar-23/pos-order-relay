@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Query;
 using OrderPlane.Functions.Adapters.Sql.Tables;
 using OrderPlane.Functions.Core.Outbox;
 using OrderPlane.Functions.Core.Ports;
@@ -18,6 +20,11 @@ public sealed class OutboxRepository(RelayDbContext context) : IOutboxRepository
     /// </summary>
     private const int TraceParentLength = 55;
 
+    /// <summary>
+    /// The size of <c>LastSendError</c>: only the latest error is kept (data model: OutboxMessages).
+    /// </summary>
+    private const int LastSendErrorLength = 1000;
+
     public async Task AddAsync(long orderId, OrderMessage message, CancellationToken cancellationToken)
     {
         string processingType = CodeConverter<ProcessingType>.ToCode(message.ProcessingType);
@@ -33,6 +40,57 @@ public sealed class OutboxRepository(RelayDbContext context) : IOutboxRepository
         context.OutboxMessages.Add(row);
 
         await context.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<PendingMessage>> FindUnsentAsync(string platform, string platformOrderId, CancellationToken cancellationToken)
+    {
+        IQueryable<long> theOrder = context.Orders
+            .Where(order => order.PlatformOrderId == platformOrderId && order.Platform == platform)
+            .Select(order => order.Id);
+
+        return await context.OutboxMessages
+            .Where(row => row.SubmittedAt == null && theOrder.Contains(row.OrderId))
+            .OrderBy(row => row.Id)
+            .Select(row => new PendingMessage(row.Id, row.OrderId, row.Body, row.ScheduledAt))
+            .ToListAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Only an unsent row changes, so a second sender's update finds nothing to do.
+    /// </summary>
+    public async Task MarkSubmittedAsync(long outboxId, CancellationToken cancellationToken)
+    {
+        await context.OutboxMessages
+            .Where(row => row.Id == outboxId && row.SubmittedAt == null)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.SubmittedAt, DateTimeOffset.UtcNow), cancellationToken);
+    }
+
+    /// <summary>
+    /// Only an unsent row records it: the failure explains an order stuck in RECEIVED (data model: OutboxMessages).
+    /// </summary>
+    public async Task RecordSendFailureAsync(long outboxId, string error, CancellationToken cancellationToken)
+    {
+        string lastSendError = CutToColumn(error);
+
+        await context.OutboxMessages
+            .Where(row => row.Id == outboxId && row.SubmittedAt == null)
+            .ExecuteUpdateAsync(setters => RecordFailure(setters, lastSendError), cancellationToken);
+    }
+
+    private static void RecordFailure(UpdateSettersBuilder<OutboxMessage> setters, string lastSendError)
+    {
+        setters.SetProperty(row => row.SendFailureCount, row => (short)(row.SendFailureCount + 1));
+        setters.SetProperty(row => row.LastSendError, lastSendError);
+    }
+
+    private static string CutToColumn(string error)
+    {
+        if (error.Length <= LastSendErrorLength)
+        {
+            return error;
+        }
+
+        return error[..LastSendErrorLength];
     }
 
     /// <summary>

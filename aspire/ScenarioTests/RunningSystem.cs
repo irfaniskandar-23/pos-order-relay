@@ -30,7 +30,7 @@ public sealed class RunningSystem : IAsyncLifetime
 
         App = await appHost.BuildAsync(ct);
         await App.StartAsync(ct);
-        foreach (string name in new[] { "service-bus", "order-plane", "ops-portal", "mock-pos" })
+        foreach (string name in new[] { "servicebus", "order-plane", "ops-portal", "mock-pos" })
         {
             await App.ResourceNotifications.WaitForResourceHealthyAsync(name, ct);
         }
