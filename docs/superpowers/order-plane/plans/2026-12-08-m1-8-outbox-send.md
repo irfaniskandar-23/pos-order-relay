@@ -74,4 +74,4 @@
 
 - [x] Scenario tests: `A_new_order_is_queued_and_its_message_sent` (status `QUEUED`, `SubmittedAt` set, a message with `MessageId` = row Id on `orders`); `A_resend_sends_no_second_message`. Make `LocalRunTests` look for its own message by `MessageId`.
 - [x] Bicep: namespace `posrelay-{uniqueCode}` Basic, `disableLocalAuth: true`, queue `orders`, Data Sender (`69a216fc-b8fb-44d8-bc22-1f3c2cd27a39`) on the queue for `orderPlaneIdentity`, app setting `ConnectionStrings__servicebus` = the namespace's host name. Update the file's opening comment. `dotnet build` builds Bicep.
-- [ ] Run the scenario suite (output to a file). PASS. Commit `feat(infra): the orders queue on Service Bus Basic (M1.8)`.
+- [x] Run the scenario suite (output to a file). PASS, in the PR's `scenario-tests` check. Commit `feat(infra): the orders queue on Service Bus Basic (M1.8)`.
