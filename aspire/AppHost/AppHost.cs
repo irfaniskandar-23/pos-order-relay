@@ -22,6 +22,7 @@ builder.AddDotnetProject("ops-portal", "../../ops-portal/src/OpsPortal.Api/OpsPo
     .WithHttpHealthCheck("/health");
 
 builder.AddDotnetProject("mock-pos", "../../simulators/MockPos/MockPos.csproj")
-    .WithHttpHealthCheck("/health");
+    .WithHttpHealthCheck("/health")
+    .WithLocalPos(builder.Configuration);
 
 builder.Build().Run();

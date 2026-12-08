@@ -1,7 +1,7 @@
 # ADR-0022: Order plane security: Grab's token, the store check, the POS key and admin access
 
 - **Status:** Accepted
-- **Date:** 2026-12-03. Split from [ADR-0010](../general/0010-security-boundaries.md), where these decisions were made between 2026-10-30 and 2026-11-30. Revised 2026-12-04, when the admin endpoints' checks moved here from ADR-0010. Revised 2026-12-06: how the token endpoint runs locally (§1), and the POS key confirmed (§3). Revised 2026-12-07: a client rotation ends by disabling the old hash, not deleting it (§1); the local OAuth clients without Aspire, the signing key became a Key Vault secret that `JsonWebTokenHandler` signs with, the `kid` became the key's thumbprint, and OpenIddict was weighed and rejected (§1); what the door refuses (§7).
+- **Date:** 2026-12-03. Split from [ADR-0010](../general/0010-security-boundaries.md), where these decisions were made between 2026-10-30 and 2026-11-30. Revised 2026-12-04, when the admin endpoints' checks moved here from ADR-0010. Revised 2026-12-06: how the token endpoint runs locally (§1), and the POS key confirmed (§3). Revised 2026-12-07: a client rotation ends by disabling the old hash, not deleting it (§1); the local OAuth clients without Aspire, the signing key became a Key Vault secret that `JsonWebTokenHandler` signs with, the `kid` became the key's thumbprint, and OpenIddict was weighed and rejected (§1); what the door refuses (§7). Revised 2026-12-08: how the mock POS gets the same keys (§3).
 - **Deciders:** Project owner
 
 ## Context
@@ -124,7 +124,8 @@ The token proves "this is Grab", not which store an order is for. **The store co
 - **The key is stored raw in Key Vault, as `PosKeys--{PosCustomerId}`, because we have to send it.** It's cached after the first read.
 - A missing key, or a 401 or 403 from the POS, parks the order as `REQUIRE_SETUP` ([ADR-0003 §7](0003-order-plane.md#7-classifying-results-did-the-pos-answer)).
 - **Confirmed on 2026-12-06.** The POS API is our own company's, but its one contract identifies each customer by its own key. `REQUIRE_SETUP` for a missing or refused key, and the demo's expired-key switch ([PRD DEMO-2](../../product/prd.md#76-demo-data-and-failure-modes)), rest on that. A single identity for the relay was rejected: it would let a relay bug write into the wrong customer's POS.
-- **Running locally,** the keys come from the AppHost's configuration under the same `PosKeys` names, matching the keys the mock POS is seeded with.
+- **Running locally,** the AppHost gives the order plane and the mock POS the same key under the same `PosKeys` names.
+- **The mock POS checks keys against the same secrets.** In Azure, its own managed identity reads `PosKeys--{PosCustomerId}` through a Key Vault reference ([Learn](https://learn.microsoft.com/azure/app-service/app-service-key-vault-references)). A reference that hasn't resolved is never accepted as a key ([ADR-0021](0021-order-plane-testing.md)).
 
 ### 4. Ops app and owner's laptop → admin endpoints and `/health/ready`
 

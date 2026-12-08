@@ -16,6 +16,8 @@ public sealed class RunningSystem : IAsyncLifetime
 
     public string ClientSecret { get; private set; } = "";
 
+    public string PosKey { get; private set; } = "";
+
     /// <summary>
     /// Allows 10 minutes, because a first run downloads about 3 GB of images.
     /// </summary>
@@ -27,6 +29,7 @@ public sealed class RunningSystem : IAsyncLifetime
         IDistributedApplicationTestingBuilder appHost = await DistributedApplicationTestingBuilder.CreateAsync<Projects.AppHost>(ct);
         ClientId = appHost.Configuration["LocalOAuthClient:ClientId"]!;
         ClientSecret = appHost.Configuration["LocalOAuthClient:Secret"]!;
+        PosKey = appHost.Configuration["LocalPosKey:Key"]!;
 
         App = await appHost.BuildAsync(ct);
         await App.StartAsync(ct);

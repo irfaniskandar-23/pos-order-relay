@@ -1,7 +1,7 @@
 # ADR-0010: Security boundaries: shared rules and managed identity
 
 - **Status:** Accepted
-- **Date:** 2026-10-30. Revised 2026-11-28, 2026-11-30, 2026-12-03 and 2026-12-04, when each app's own doors moved to [ADR-0022](../order-plane/0022-order-plane-security.md) and [ADR-0023](../ops-portal/0023-ops-portal-security.md).
+- **Date:** 2026-10-30. Revised 2026-11-28, 2026-11-30, 2026-12-03 and 2026-12-04, when each app's own doors moved to [ADR-0022](../order-plane/0022-order-plane-security.md) and [ADR-0023](../ops-portal/0023-ops-portal-security.md). Revised 2026-12-08: the mock POS reads Key Vault with managed identity (§1).
 - **Deciders:** Project owner
 
 ## Context
@@ -39,7 +39,7 @@ This ADR holds what both apps share: the rules every door follows and how our co
 | Order plane | Webhook | Grab | Our signed token with scope `food.partner_api` | [ADR-0022 §1](../order-plane/0022-order-plane-security.md#1-grab--order-plane-oauth-client-credentials-in-grabs-dialect) |
 | Order plane | Admin endpoints (re-run, dead-letter re-queue, store setup) and `/health/ready` | The ops app; the owner's laptop | A Microsoft Entra ID access token with the `Orders.Admin` role | [ADR-0022 §4](../order-plane/0022-order-plane-security.md#4-ops-app-and-owners-laptop--admin-endpoints-and-healthready) |
 | Ops app | Portal pages and API | People's browsers | App Service's session cookie | [ADR-0023](../ops-portal/0023-ops-portal-security.md) |
-| Azure resources | SQL, Service Bus, Storage, Key Vault | The order plane and the ops app | Managed identity | [§1](#1-our-code--azure-resources-managed-identity) |
+| Azure resources | SQL, Service Bus, Storage, Key Vault | The order plane and the ops app; the mock POS (Key Vault only) | Managed identity | [§1](#1-our-code--azure-resources-managed-identity) |
 | Mock POS | POS API | The processor | The POS customer's API key | [ADR-0022 §3](../order-plane/0022-order-plane-security.md#3-processor--pos-the-poss-contract) |
 
 ### Products and services
@@ -110,6 +110,7 @@ Each flow has its own diagram, in the ADR that decides it:
 ### 1. Our code → Azure resources: managed identity
 
 - The order plane and the ops app reach SQL, Service Bus, Storage and Key Vault with managed identity. Configuration holds no passwords or connection strings.
+- The mock POS reads only the POS keys from Key Vault, with its own managed identity, to check the keys the processor sends ([ADR-0022 §3](../order-plane/0022-order-plane-security.md#3-processor--pos-the-poss-contract)).
 - Locally, the emulators can't use managed identity, so they use local-only connection strings ([ADR-0009](0009-local-development.md)).
 
 ## Options considered

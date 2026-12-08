@@ -110,9 +110,8 @@ There's **no `CreatedBy` or `UpdatedBy`.** The order plane stores no people; who
 |---|---|---|
 | `relay` | The order plane, which reads and writes; the ops portal, which only reads | The order plane's tables in `dbo`, and the portal's read objects in `ops` |
 | `ops` | The ops portal | The re-run audit entries |
-| `mockpos` | The mock POS | The fake POS's own data, designed with the mock POS |
 
-All three are free-tier databases on one logical server, and each one sleeps, wakes and is billed on its own ([ADR-0008](../adr/general/0008-zero-cost-hosting.md)). Each app signs in with its own managed identity and gets only what it needs ([ADR-0010 §1](../adr/general/0010-security-boundaries.md#1-our-code--azure-resources-managed-identity)). Schema changes run under the deployment's identity, never an app's. The user names are fixed: each user is tied to its app's identity by that identity's client ID, so no directory lookup is needed and the deployer, itself a service principal, can create them ([CREATE USER, example K](https://learn.microsoft.com/sql/t-sql/statements/create-user-transact-sql#examples)):
+Both are free-tier databases on one logical server, and each one sleeps, wakes and is billed on its own ([ADR-0008](../adr/general/0008-zero-cost-hosting.md)). Each app signs in with its own managed identity and gets only what it needs ([ADR-0010 §1](../adr/general/0010-security-boundaries.md#1-our-code--azure-resources-managed-identity)). Schema changes run under the deployment's identity, never an app's. The user names are fixed: each user is tied to its app's identity by that identity's client ID, so no directory lookup is needed and the deployer, itself a service principal, can create them ([CREATE USER, example K](https://learn.microsoft.com/sql/t-sql/statements/create-user-transact-sql#examples)):
 
 ```sql
 -- relay
@@ -277,7 +276,7 @@ CREATE TABLE dbo.PosCustomers (
 );
 ```
 
-- **`PosCustomerId` is the POS's customer number.** It names the customer's POS key in Key Vault, `PosKeys--1042` ([ADR-0022 §3](../adr/order-plane/0022-order-plane-security.md#3-processor--pos-the-poss-contract)). The mock POS hands out numbers from 1000 to 9999, which are easy to read in the demo.
+- **`PosCustomerId` is the POS's customer number.** It names the customer's POS key in Key Vault, `PosKeys--1042` ([ADR-0022 §3](../adr/order-plane/0022-order-plane-security.md#3-processor--pos-the-poss-contract)). Customer numbers run from 1000 to 9999, which are easy to read in the demo. The mock POS keeps its orders in memory, so it has no database ([ADR-0021](../adr/order-plane/0021-order-plane-testing.md)).
 - **`Name` isn't unique.** The POS shows trading names, and those repeat ("Restoran Ali" in Bangsar and again in Penang). The real duplicate, the same customer added twice, is already blocked by the customer number. The portal shows both, as in `Restoran Ali (1042)`.
 
 #### `dbo.PosStores`

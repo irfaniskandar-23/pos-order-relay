@@ -1,7 +1,7 @@
 # ADR-0014: Ops portal: a separate app with one page, reading the relay database's views
 
 - **Status:** Accepted
-- **Date:** 2026-11-29. Revised 2026-11-30: template, flow diagrams and the audit-log shape added, and per-merchant counts became per-store counts. Revised 2026-12-03: sign-in moved to ADR-0023, and the safe-field lists to `shared/SafeFields`. Revised 2026-12-05: the F1 plan is this project's own ([ADR-0008](../general/0008-zero-cost-hosting.md#decision)).
+- **Date:** 2026-11-29. Revised 2026-11-30: template, flow diagrams and the audit-log shape added, and per-merchant counts became per-store counts. Revised 2026-12-03: sign-in moved to ADR-0023, and the safe-field lists to `shared/SafeFields`. Revised 2026-12-05: the F1 plan is this project's own ([ADR-0008](../general/0008-zero-cost-hosting.md#decision)). Revised 2026-12-08: two databases, not three, since the mock POS has none.
 - **Deciders:** Project owner
 
 ## Context
@@ -110,7 +110,7 @@ sequenceDiagram
 
 ### 6. Audit log in its own free database
 
-- Every re-run writes **one audit entry per order** to an **ops database**: a separate Azure SQL free-tier database, the subscription's third after the relay and the mock POS.
+- Every re-run writes **one audit entry per order** to an **ops database**: a separate Azure SQL free-tier database, the subscription's second after the relay. The mock POS has none ([ADR-0021](../order-plane/0021-order-plane-testing.md)).
 - The entry is written even when the call to the order plane fails. It's the only record of who acted, because the order plane stores no people ([ADR-0022 §4](../order-plane/0022-order-plane-security.md#4-ops-app-and-owners-laptop--admin-endpoints-and-healthready)).
 - The order panel reads the audit entries only for orders with a re-run count above zero, so viewing orders rarely wakes this database.
 - The table, `AuditEntries`, is defined in the [data model](../../architecture/data-model.md#dboauditentries). One confirmed action shares one batch ID across its entries, and the portal's identity can only insert and read, so entries can't be changed.
@@ -204,7 +204,7 @@ Option A keeps the portal small and current, at the cost of one accepted risk: r
   - The portal can be stopped, redeployed or broken without affecting orders (scenario [S10](../../product/prd.md#s10)).
 - **Harder:**
   - The order plane gains a batch re-run endpoint and an `ops` schema of read objects. Both are part of its contract with the portal, so changing them needs a change on both sides.
-  - The subscription runs three free-tier databases: relay, mock POS and ops.
+  - The subscription runs two free-tier databases: relay and ops.
 - **Revisit when:** reviewer traffic grows. The reviewer snapshot (Option C) is then the next step.
 
 ## Action items

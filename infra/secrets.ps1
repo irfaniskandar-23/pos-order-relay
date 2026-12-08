@@ -14,17 +14,20 @@
                             Both work until FinishRotation. Wait one configuration reload (30 minutes)
                             before handing the new secret over.
     -Action FinishRotation  Disables the client's PreviousSecretHash, so the old secret stops working.
+    -Action PosKey          Creates PosKeys--{PosCustomerId}, a POS customer's key, if there is none (§3). The mock POS
+                            accepts it, and the processor will send it. It's never shown.
 
     Rotating the signing key isn't scripted yet: see docs/open-questions.md.
 
 .EXAMPLE
     ./infra/secrets.ps1 -Action SigningKey
     ./infra/secrets.ps1 -Action NewClient -ClientId ([guid]::NewGuid().ToString('N')) -ForSimulator
+    ./infra/secrets.ps1 -Action PosKey -PosCustomerId 1042
 #>
 #Requires -Version 7.4
 param(
     [Parameter(Mandatory)]
-    [ValidateSet('SigningKey', 'NewClient', 'RotateSecret', 'FinishRotation')]
+    [ValidateSet('SigningKey', 'NewClient', 'RotateSecret', 'FinishRotation', 'PosKey')]
     [string] $Action,
 
     # Grab allows at most 32 characters. Key Vault names allow only letters, digits and dashes.
@@ -32,6 +35,10 @@ param(
     [string] $ClientId,
 
     [switch] $ForSimulator,
+
+    # The POS's customer numbers run from 1000 to 9999 (data model, PosCustomers).
+    [ValidateRange(1000, 9999)]
+    [int] $PosCustomerId,
 
     [string] $ResourceGroup = 'pos-order-relay'
 )
@@ -42,7 +49,11 @@ $PSNativeCommandUseErrorActionPreference = $true
 $platform = 'grab'
 $scope = 'food.partner_api'
 
-if ($Action -ne 'SigningKey' -and -not $ClientId) {
+if ($Action -eq 'PosKey' -and -not $PosCustomerId) {
+    throw '-Action PosKey needs -PosCustomerId.'
+}
+
+if ($Action -notin 'SigningKey', 'PosKey' -and -not $ClientId) {
     throw "-Action $Action needs -ClientId."
 }
 
@@ -184,5 +195,15 @@ switch ($Action) {
         az keyvault secret set-attributes --vault-name $vault --name "$clientPrefix--PreviousSecretHash" `
             --enabled false --output none
         Write-Host "Client $ClientId's old secret stops working at the next configuration reload."
+    }
+
+    'PosKey' {
+        $name = "PosKeys--$PosCustomerId"
+        if (Get-Secret $name) {
+            Write-Host "$name already exists. Left as it is."
+            break
+        }
+        Set-Secret $name (New-ClientSecret)
+        Write-Host "$name created. Restart the mock POS so App Service reads it again: az webapp restart."
     }
 }

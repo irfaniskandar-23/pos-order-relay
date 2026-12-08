@@ -1,7 +1,7 @@
 # ADR-0021: Order plane: local tooling and testing
 
 - **Status:** Accepted
-- **Date:** 2026-12-02. Revised 2026-12-03: became the order plane's testing ADR, taking in the testing parts of [ADR-0009](../general/0009-local-development.md) and the Grab simulator. Revised 2026-12-06: the parked test ideas were accepted as the data model tests, and services gained unit tests with fakes ([ADR-0026](0026-order-plane-code-structure.md)).
+- **Date:** 2026-12-02. Revised 2026-12-03: became the order plane's testing ADR, taking in the testing parts of [ADR-0009](../general/0009-local-development.md) and the Grab simulator. Revised 2026-12-06: the parked test ideas were accepted as the data model tests, and services gained unit tests with fakes ([ADR-0026](0026-order-plane-code-structure.md)). Revised 2026-12-08: the mock POS keeps its orders in memory and answers at random.
 - **Deciders:** Project owner
 
 ## Context
@@ -28,8 +28,12 @@ The commands, and the emulators' limits, are in [developer-experience.md](../../
   - The tests use the same order builder, `simulators/GrabOrders`, so Grab's payload shape exists in one place.
   - It runs when asked, and `aspire run` doesn't start it. The demo script, `demo.ps1`, tells the story and calls the simulator to send orders ([demo](../../engineering/demo.md#the-outage-script)).
   - A `.http` file next to it sends a single request by hand.
-- **The mock POS is an ASP.NET Core minimal API with its own database** ([architecture §4.2](../../architecture/architecture.md#42-components)). Its failure-mode switches let the tests and the demo cause each failure on purpose ([PRD DEMO-2](../../product/prd.md#76-demo-data-and-failure-modes)).
-  - It reaches its database with EF Core and applies its own migrations when it starts. It's a stand-in, so Learn's trade-offs for migrating at startup are accepted there, and its deploy needs no extra step. The order plane does it differently ([ADR-0026 §3](0026-order-plane-code-structure.md#3-schema-changes-ef-core-migrations-applied-by-the-deploy)).
+- **The mock POS is an ASP.NET Core minimal API that keeps its orders in memory** ([architecture §4.2](../../architecture/architecture.md#42-components), [M1.9 design](../../superpowers/order-plane/specs/2026-12-08-m1-9-mock-pos-design.md)). The project shows the order plane's handling, so the POS is only a mock: random but honest.
+  - **Random:** a new create or an update succeeds, fails with 500, or times out, by weighted odds. A timeout saves the order first, as a real POS can. Item codes force the outcome, so a test never passes by luck.
+  - **Honest:** a create of an order it already has is always 409, the order plane's main guard against a second POS order ([ADR-0003 §6](0003-order-plane.md#6-processing-an-order)).
+  - It ignores `Idempotency-Key`, so it plays a POS without key support: the hardest one the order plane must handle.
+  - Its failure-mode switches let the tests and the demo cause each failure on purpose ([PRD DEMO-2](../../product/prd.md#76-demo-data-and-failure-modes)).
+  - **Rejected: its own database.** A second app's worth of tables for a stand-in. In memory, F1's sleep makes it forget its orders, which a mock accepts.
 
 ### Data model tests
 
