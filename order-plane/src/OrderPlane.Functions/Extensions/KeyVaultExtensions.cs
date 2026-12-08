@@ -8,11 +8,9 @@ public static class KeyVaultExtensions
 {
     private const string VaultUriSetting = "KeyVault:Uri";
     private const string IdentityClientIdSetting = "Identity:ClientId";
-    private const string OAuthClientsPrefix = "OAuthClients--";
-    private const string TokensPrefix = "Tokens--";
 
     /// <summary>
-    /// Loads the OAuth clients and the signing key from Key Vault, when a vault is configured (ADR-0022 §1),
+    /// Loads the OAuth clients, signing key and POS keys from Key Vault, when one is configured (ADR-0022 §1, §3),
     /// signing in with the app's user-assigned identity.
     /// </summary>
     public static IHostApplicationBuilder AddKeyVaultSecrets(this IHostApplicationBuilder builder)
@@ -34,7 +32,7 @@ public static class KeyVaultExtensions
 
         AzureKeyVaultConfigurationOptions options = new()
         {
-            Manager = new PrefixedSecretManager(OAuthClientsPrefix, TokensPrefix),
+            Manager = PrefixedSecretManager.ForOrderPlane(),
             ReloadInterval = TimeSpan.FromMinutes(30),
         };
 

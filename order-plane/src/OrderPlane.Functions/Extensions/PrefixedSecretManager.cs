@@ -9,6 +9,18 @@ namespace Microsoft.Extensions.Hosting;
 /// </summary>
 public sealed class PrefixedSecretManager(params string[] prefixes) : KeyVaultSecretManager
 {
+    private const string OAuthClientsPrefix = "OAuthClients--";
+    private const string TokensPrefix = "Tokens--";
+    private const string PosKeysPrefix = "PosKeys--";
+
+    /// <summary>
+    /// The secrets the order plane loads: OAuth clients, signing key (ADR-0022 §1) and POS keys (ADR-0022 §3).
+    /// </summary>
+    public static PrefixedSecretManager ForOrderPlane()
+    {
+        return new PrefixedSecretManager(OAuthClientsPrefix, TokensPrefix, PosKeysPrefix);
+    }
+
     public override bool Load(SecretProperties secret)
     {
         foreach (string prefix in prefixes)
