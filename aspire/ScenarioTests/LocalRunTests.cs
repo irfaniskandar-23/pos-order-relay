@@ -5,6 +5,9 @@ using Aspire.Hosting.Testing;
 using Azure.Messaging.ServiceBus;
 using Xunit;
 
+/// <summary>
+/// The system starts, and the processor takes a message off the queue; one it can't read goes to the dead-letter queue.
+/// </summary>
 public class LocalRunTests(RunningSystem system)
 {
     [Fact]
@@ -30,9 +33,10 @@ public class LocalRunTests(RunningSystem system)
         };
         await OrdersQueue.SendAsync(system.App, hello, ct);
 
-        IReadOnlyList<ServiceBusReceivedMessage> found = await OrdersQueue.FindAsync(system.App, messageId, ct);
+        IReadOnlyList<ServiceBusReceivedMessage> found = await OrdersQueue.FindDeadLetteredAsync(system.App, messageId, ct);
         ServiceBusReceivedMessage received = Assert.Single(found);
         Assert.Equal("hello", received.Body.ToString());
+        Assert.Equal("UnreadableMessage", received.DeadLetterReason);
     }
 
     /// <summary>

@@ -16,14 +16,31 @@ public static class GrabOrderSamples
     public const string TeaCode = "BV001";
 
     private const int TeaPrice = 450;
+    private const string TeaNote = "少糖, less sugar";
     private const int DeliveryFee = 500;
 
     /// <summary>
-    /// A new order: one milk tea, with a note in Chinese so tests see non-ASCII text survive.
+    /// Milk tea, with a note in Chinese so tests see non-ASCII text survive.
+    /// </summary>
+    public static SampleItem Tea(int quantity)
+    {
+        return new SampleItem(TeaCode, quantity, TeaPrice, TeaNote, false);
+    }
+
+    /// <summary>
+    /// A new order: one milk tea.
     /// </summary>
     public static string NewOrder(string orderId)
     {
-        return Order(orderId, isEdit: false, teaQuantity: 1);
+        return Order(orderId, StoreId, false, [Tea(1)]);
+    }
+
+    /// <summary>
+    /// A new order for a given store, so each test can use its own store.
+    /// </summary>
+    public static string NewOrder(string orderId, string storeId, params IReadOnlyList<SampleItem> items)
+    {
+        return Order(orderId, storeId, false, items);
     }
 
     /// <summary>
@@ -31,20 +48,22 @@ public static class GrabOrderSamples
     /// </summary>
     public static string Edit(string orderId, int teaQuantity)
     {
-        return Order(orderId, isEdit: true, teaQuantity);
+        return Order(orderId, StoreId, true, [Tea(teaQuantity)]);
     }
 
-    private static string Order(string orderId, bool isEdit, int teaQuantity)
+    private static string Order(string orderId, string storeId, bool isEdit, IReadOnlyList<SampleItem> items)
     {
-        int subtotal = TeaPrice * teaQuantity;
+        int subtotal = items.Sum(LineTotal);
         int total = subtotal + DeliveryFee;
         string editFlag = isEdit.ToString().ToLowerInvariant();
+        IEnumerable<string> itemTexts = items.Select(ItemText);
+        string itemsText = string.Join(",", itemTexts);
 
         return $$"""
             {
               "orderID": "{{orderId}}",
               "shortOrderNumber": "{{ShortOrderNumber}}",
-              "merchantID": "{{StoreId}}",
+              "merchantID": "{{storeId}}",
               "partnerMerchantID": "store-kl-01",
               "paymentType": "CASHLESS",
               "cutlery": false,
@@ -59,17 +78,7 @@ public static class GrabOrderSamples
                 "orderType": "DeliveredByGrab",
                 "isMexEditOrder": {{editFlag}}
               },
-              "items": [
-                {
-                  "id": "{{TeaCode}}",
-                  "grabItemID": "MYITE2026120100001",
-                  "quantity": {{teaQuantity}},
-                  "price": {{TeaPrice}},
-                  "tax": 0,
-                  "specifications": "少糖, less sugar",
-                  "modifiers": []
-                }
-              ],
+              "items": [{{itemsText}}],
               "campaigns": null,
               "promos": null,
               "price": {
@@ -94,6 +103,35 @@ public static class GrabOrderSamples
               },
               "orderReadyEstimation": null,
               "membershipID": ""
+            }
+            """;
+    }
+
+    private static int LineTotal(SampleItem item)
+    {
+        return item.Price * item.Quantity;
+    }
+
+    /// <summary>
+    /// One add-on is enough for the processor to refuse the order (M1.10 design).
+    /// </summary>
+    private static string ItemText(SampleItem item)
+    {
+        string modifiers = "[]";
+        if (item.HasAddOn)
+        {
+            modifiers = """[{ "id": "AD001", "price": 150, "quantity": 1 }]""";
+        }
+
+        return $$"""
+            {
+              "id": "{{item.Code}}",
+              "grabItemID": "MYITE2026120100001",
+              "quantity": {{item.Quantity}},
+              "price": {{item.Price}},
+              "tax": 0,
+              "specifications": "{{item.Note}}",
+              "modifiers": {{modifiers}}
             }
             """;
     }

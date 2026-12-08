@@ -135,6 +135,9 @@ resource orderPlane 'Microsoft.Web/sites@2024-11-01' = {
       // (https://www.nuget.org/packages/Aspire.Azure.Messaging.ServiceBus#readme-body-tab,
       // https://learn.microsoft.com/troubleshoot/azure/app-service/faqs-app-service-linux-new#other-questions).
       ConnectionStrings__servicebus: '${serviceBus.name}.servicebus.windows.net'
+      // The processor stays off until M1.11b gives it the queue role and the POS keys (M1.11a design)
+      // (https://learn.microsoft.com/azure/azure-functions/disable-function).
+      'AzureWebJobs.ProcessorFunction.Disabled': 'true'
     }
   }
 

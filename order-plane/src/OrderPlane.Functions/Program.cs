@@ -13,6 +13,7 @@ builder.AddOAuth();
 builder.AddRelayDatabase();
 builder.AddOrderQueue();
 builder.AddIngest();
+builder.AddProcessing();
 
 IHost host = builder.Build();
 await host.MigrateRelayDatabaseInDevelopmentAsync();
