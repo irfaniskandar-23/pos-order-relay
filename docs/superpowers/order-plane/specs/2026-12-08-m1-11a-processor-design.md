@@ -81,7 +81,7 @@ Locally the AppHost sets a 3 s POS timeout and the mock POS's timeout delay to 5
 
 ### Where the code goes ([ADR-0026](../../../adr/order-plane/0026-order-plane-code-structure.md))
 
-- `Functions/Processing/ProcessorFunction`: the Service Bus trigger on `orders`, connection `servicebus`; it calls one service and completes or abandons the message.
+- `Functions/Processing/ProcessorFunction`: the Service Bus trigger on `orders`, connection `servicebus`; it calls one service and settles the message: completes it, dead-letters it, or leaves it for the lock.
 - `Core/Processing/ProcessingService`: the steps above. `Core/Rules/` decides the status from the answer.
 - Ports in the core's words: the claim and result write (SQL), the store lookup, the POS key, and the POS (`IPos.CreateAsync(...)` returns an answer: a status code, a POS order ID, or no answer).
 - `Adapters/Sql`: the repository methods; `Adapters/Pos`: the `HttpClient` POS client, with one timeout and no retry handler (ADR-0003 §7), and M1.10's mapper.

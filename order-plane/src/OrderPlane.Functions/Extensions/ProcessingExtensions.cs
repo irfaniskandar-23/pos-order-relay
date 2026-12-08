@@ -39,7 +39,8 @@ public static class ProcessingExtensions
         builder.Services.AddScoped<ProcessingService>();
 
         Uri posBaseAddress = ReadPosBaseAddress(builder.Configuration);
-        builder.Services.AddHttpClient<IPos, HttpPos>((services, client) => ConfigurePosClient(services, client, posBaseAddress));
+        builder.Services.AddHttpClient<IPos, HttpPos>((services, client) => ConfigurePosClient(services, client, posBaseAddress))
+            .ConfigurePrimaryHttpMessageHandler(NoRedirects);
 
         return builder;
     }
@@ -52,6 +53,17 @@ public static class ProcessingExtensions
         IOptions<ProcessorOptions> options = services.GetRequiredService<IOptions<ProcessorOptions>>();
         client.BaseAddress = posBaseAddress;
         client.Timeout = options.Value.PosCallTimeout;
+    }
+
+    /// <summary>
+    /// A redirect is the POS's answer: following it would resend the POS key and turn the create into a GET.
+    /// </summary>
+    private static HttpMessageHandler NoRedirects()
+    {
+        return new SocketsHttpHandler
+        {
+            AllowAutoRedirect = false,
+        };
     }
 
     private static Uri ReadPosBaseAddress(IConfiguration configuration)
