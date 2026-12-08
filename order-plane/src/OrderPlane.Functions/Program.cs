@@ -11,6 +11,7 @@ builder.UseGrabTokenCheck();
 builder.UseRequestShapeCheck();
 builder.AddOAuth();
 builder.AddRelayDatabase();
+builder.AddOrderQueue();
 builder.AddIngest();
 
 IHost host = builder.Build();

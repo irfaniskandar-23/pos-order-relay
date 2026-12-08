@@ -14,7 +14,9 @@ builder.AddAzureFunctionsProject("order-plane", "../../order-plane/src/OrderPlan
     .WithHttpHealthCheck("/alive")
     .WithLocalOAuth(builder.Configuration)
     .WithReference(relay)
-    .WaitFor(relay);
+    .WaitFor(relay)
+    .WithReference(serviceBus)
+    .WaitFor(serviceBus);
 
 builder.AddDotnetProject("ops-portal", "../../ops-portal/src/OpsPortal.Api/OpsPortal.Api.csproj")
     .WithHttpHealthCheck("/health");
