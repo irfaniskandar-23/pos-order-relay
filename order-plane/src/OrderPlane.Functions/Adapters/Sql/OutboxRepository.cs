@@ -65,12 +65,15 @@ public sealed class OutboxRepository(RelayDbContext context) : IOutboxRepository
             .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.SubmittedAt, DateTimeOffset.UtcNow), cancellationToken);
     }
 
+    /// <summary>
+    /// Only an unsent row records it: the failure explains an order stuck in RECEIVED (data model: OutboxMessages).
+    /// </summary>
     public async Task RecordSendFailureAsync(long outboxId, string error, CancellationToken cancellationToken)
     {
         string lastSendError = CutToColumn(error);
 
         await context.OutboxMessages
-            .Where(row => row.Id == outboxId)
+            .Where(row => row.Id == outboxId && row.SubmittedAt == null)
             .ExecuteUpdateAsync(setters => RecordFailure(setters, lastSendError), cancellationToken);
     }
 

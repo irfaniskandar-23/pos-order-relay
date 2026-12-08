@@ -98,6 +98,24 @@ public sealed class OutboxSendRepositoryTests(RelayDatabase database)
         Assert.Null(row.SubmittedAt);
     }
 
+    /// <summary>
+    /// A second sender's failure after the first one succeeded must not blame a sent row (data model: OutboxMessages).
+    /// </summary>
+    [Fact]
+    public async Task A_send_failure_leaves_a_submitted_row_alone()
+    {
+        (long orderId, _) = await AddOrderAsync();
+        long outboxId = await AddMessageAsync(orderId, ProcessingType.NewOrder);
+
+        await RunAsync(context => new OutboxRepository(context).MarkSubmittedAsync(outboxId, Ct));
+        await RunAsync(context => new OutboxRepository(context).RecordSendFailureAsync(outboxId, "late failure", Ct));
+
+        await using RelayDbContext check = database.CreateContext();
+        OutboxMessage row = await check.OutboxMessages.SingleAsync(message => message.Id == outboxId, Ct);
+        Assert.Equal(0, row.SendFailureCount);
+        Assert.Null(row.LastSendError);
+    }
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private async Task<(long OrderId, string PlatformOrderId)> AddOrderAsync()
