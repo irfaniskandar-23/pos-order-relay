@@ -12,6 +12,7 @@ namespace OrderPlane.Functions.Core.Processing;
 /// </summary>
 public sealed class ProcessingService(
     IProcessingRepository repository,
+    IUnitOfWork unitOfWork,
     IPlatformAdapters adapters,
     IPosKeys keys,
     IPos pos,
@@ -43,13 +44,29 @@ public sealed class ProcessingService(
         }
 
         ResultWrite write = await RunAsync(request, claim.Order!, cancellationToken);
-        bool written = await repository.WriteResultAsync(write, time.GetUtcNow(), cancellationToken);
+        bool written = await WriteAsync(write, cancellationToken);
         if (!written)
         {
             logger.LogWarning("Order {Platform}:{PlatformOrderId} lost its lease before the result was written; nothing was saved.", request.Platform, request.PlatformOrderId);
         }
 
         return Settlement.Complete;
+    }
+
+    /// <summary>
+    /// The result and the order's status commit together, or not at all (ADR-0003 §6, step 7).
+    /// </summary>
+    private async Task<bool> WriteAsync(ResultWrite write, CancellationToken cancellationToken)
+    {
+        bool written = false;
+
+        async Task WriteOnceAsync(CancellationToken attemptToken)
+        {
+            written = await repository.WriteResultAsync(write, time.GetUtcNow(), attemptToken);
+        }
+
+        await unitOfWork.RunInTransactionAsync(WriteOnceAsync, cancellationToken);
+        return written;
     }
 
     private async Task<ResultWrite> RunAsync(ProcessingRequest request, ClaimedOrder order, CancellationToken cancellationToken)

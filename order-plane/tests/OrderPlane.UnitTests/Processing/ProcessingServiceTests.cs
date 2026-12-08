@@ -27,6 +27,8 @@ public sealed class ProcessingServiceTests
 
     private readonly FakePosKeys _keys = new();
 
+    private readonly FakeUnitOfWork _unitOfWork = new();
+
     private readonly CountingLogger<ProcessingService> _logger = new();
 
     private readonly ProcessorOptions _options = new();
@@ -39,12 +41,25 @@ public sealed class ProcessingServiceTests
         _repository.Store = _store;
         _service = new ProcessingService(
             _repository,
+            _unitOfWork,
             new FakePlatformAdapters(),
             _keys,
             _pos,
             Options.Create(_options),
             new FixedTime(_now),
             _logger);
+    }
+
+    /// <summary>
+    /// The service owns the transaction; the repository never commits (order-plane rules 4 and 7).
+    /// </summary>
+    [Fact]
+    public async Task The_result_is_written_in_one_transaction()
+    {
+        await ProcessAsync();
+
+        Assert.Equal(1, _unitOfWork.Runs);
+        Assert.Single(_repository.Writes);
     }
 
     [Fact]
