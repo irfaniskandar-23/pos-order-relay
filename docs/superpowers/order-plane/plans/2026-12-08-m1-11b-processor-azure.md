@@ -1,6 +1,6 @@
 # M1.11b Processor in Azure Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** The processor runs in Azure: it reads the live `orders` queue with the order plane's identity, finds customer 1042's POS key in Key Vault, and calls the live mock POS.
 
@@ -26,7 +26,7 @@
 1. **Both connection forms in Azure.** If `ConnectionStrings__servicebus` survived, the trigger would read the bare host name as a connection string and fail. Check the final settings list has no `ConnectionStrings__servicebus`.
 2. **Base address without the trailing slash.** `https://host` plus relative `orders` still works, but `https://host/api` would drop `api`. Check that the Bicep value ends in `/`.
 3. **The local run.** Aspire still sets `ConnectionStrings__servicebus` to the emulator's string, which wins over the settings section. The full scenario suite runs once before the PR (Task 3, step 6).
-4. **Role propagation.** The first deliveries may fail for up to 5 minutes. Ten deliveries with a one-minute lock each outlast that, so nothing is dead-lettered. Check `maxDeliveryCount` stays 10.
+4. **Role propagation.** For up to 5 minutes the trigger can't open the queue and keeps retrying, but no message is taken, so none is counted or dead-lettered. `maxDeliveryCount` 10 guards failures after a message is taken.
 5. **An empty POS key secret.** `ConfiguredPosKeys` already returns null for an empty value, so the order parks as `POS_KEY_MISSING` rather than sending an empty key. No change, but the reviewer confirms.
 
 ---
@@ -41,20 +41,20 @@
 **Interfaces:**
 - Produces: `public static PrefixedSecretManager ForOrderPlane()` on `PrefixedSecretManager`, the one list of prefixes the app loads.
 
-- [ ] **Step 1: Make the test use the app's own list**
+- [x] **Step 1: Make the test use the app's own list**
 
 `_manager = PrefixedSecretManager.ForOrderPlane();`. Today the test builds its own list, so a new prefix in the app could never fail it.
 
-- [ ] **Step 2: Add `ForOrderPlane()` with today's two prefixes**
+- [x] **Step 2: Add `ForOrderPlane()` with today's two prefixes**
 
 Move `OAuthClientsPrefix` and `TokensPrefix` from `KeyVaultExtensions` into `PrefixedSecretManager`. `AddKeyVaultSecrets` uses `PrefixedSecretManager.ForOrderPlane()`. This is a refactor: no behaviour changes.
 
-- [ ] **Step 3: Run the tests: green**
+- [x] **Step 3: Run the tests: green**
 
 Run: `dotnet test order-plane/tests/OrderPlane.UnitTests --filter "FullyQualifiedName~KeyVault" > <workspace>/t1.txt`
 Expected: all pass, with nothing loaded that wasn't before.
 
-- [ ] **Step 4: Write the failing rows**
+- [x] **Step 4: Write the failing rows**
 
 Add `[InlineData("PosKeys--1042")]` to `The_order_planes_secrets_are_loaded`. Remove `PosKeys--customer-1` from `Other_secrets_are_not_loaded`; `Simulator--ClientSecret` stays.
 
@@ -72,19 +72,19 @@ public void A_pos_key_becomes_its_customers_setting()
 }
 ```
 
-- [ ] **Step 5: Run: red**
+- [x] **Step 5: Run: red**
 
 Expected: `The_order_planes_secrets_are_loaded(name: "PosKeys--1042")` fails, because `Load` returns false. `A_pos_key_becomes_its_customers_setting` passes already: `GetKey` belongs to the base `KeyVaultSecretManager`, which turns `--` into `:`. It stays as the proof of spec §3's mapping.
 
-- [ ] **Step 6: Add `PosKeysPrefix = "PosKeys--"` to `ForOrderPlane()`**
+- [x] **Step 6: Add `PosKeysPrefix = "PosKeys--"` to `ForOrderPlane()`**
 
 Update the `AddKeyVaultSecrets` summary to name the POS keys (ADR-0022 §3).
 
-- [ ] **Step 7: Run: green**
+- [x] **Step 7: Run: green**
 
 Same command. Expected: all pass.
 
-- [ ] **Step 8: Commit**
+- [x] **Step 8: Commit**
 
 `feat(order-plane): load the POS keys from Key Vault (M1.11b)`
 
@@ -98,7 +98,7 @@ Same command. Expected: all pass.
 
 aspire.dev shows named sections under `Aspire:Azure:Messaging:ServiceBus`, but not this property by name. The package's own docs (17.0.1) list `AzureMessagingServiceBusSettings.FullyQualifiedNamespace`. This test proves the two fit together in our version, so a wrong Bicep name fails locally, not in Azure.
 
-- [ ] **Step 1: Write the test**
+- [x] **Step 1: Write the test**
 
 ```csharp
 [Fact]
@@ -118,16 +118,16 @@ public void The_sender_finds_its_namespace_in_aspires_setting()
 
 Building the client opens no connection, so the test needs no Azure.
 
-- [ ] **Step 2: Watch it fail with a wrong name**
+- [x] **Step 2: Watch it fail with a wrong name**
 
 This test pins library behaviour, so no code change follows. To prove it can fail, run it once with the key misspelled (`FullyQualifiedNamespac`). Expected: `InvalidOperationException` (neither connection string nor namespace given). Restore the key.
 
-- [ ] **Step 3: Run: green**
+- [x] **Step 3: Run: green**
 
 Run: `dotnet test order-plane/tests/OrderPlane.UnitTests --filter "FullyQualifiedName~Queues" > <workspace>/t2.txt`
 Expected: pass.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 `test(order-plane): pin the sender's namespace setting (M1.11b)`
 
@@ -140,38 +140,38 @@ Expected: pass.
 **Interfaces:**
 - Consumes: Task 1's `PosKeys--` loading (the vault secret `PosKeys--1042` already exists from M1.9); Task 2's setting name.
 
-- [ ] **Step 1: The role**
+- [x] **Step 1: The role**
 
 Add `var serviceBusDataReceiver = '4f6d3b9b-027b-4f4c-9142-0e5a2a2247e0'` beside the sender variable. Add `orderPlaneReceivesOrders`, shaped like `orderPlaneSendsOrders`: name `guid(serviceBus::orders.id, orderPlaneIdentity.id, serviceBusDataReceiver)`, scope `serviceBus::orders`. Rewrite the sender's comment so the two read together: the order plane sends to and reads from this one queue, and holds nothing broader. Link [Learn's scaling permissions](https://learn.microsoft.com/azure/azure-functions/functions-bindings-service-bus-trigger#scaling-permissions) for why it isn't Data Owner.
 
-- [ ] **Step 2: The queue**
+- [x] **Step 2: The queue**
 
 `properties: { lockDuration: 'PT1M', maxDeliveryCount: 10 }`. Replace the "stay at their defaults" comment: the values match the AppHost and Basic's defaults, set here so they don't depend on a default.
 
-- [ ] **Step 3: The settings**
+- [x] **Step 3: The settings**
 
 - Remove `ConnectionStrings__servicebus` and the `AzureWebJobs.ProcessorFunction.Disabled` setting with their comments.
 - Add `servicebus__fullyQualifiedNamespace`, `servicebus__credential: 'managedidentity'` and `servicebus__clientId: orderPlaneIdentity.properties.clientId`. The comment links [the identity-based connection page](https://learn.microsoft.com/dotnet/api/overview/azure/microsoft.azure.webjobs.extensions.servicebus-readme#identity-based-authentication) and says why there's no `ConnectionStrings__servicebus`: the trigger would read the bare host name as a connection string.
 - Add `Aspire__Azure__Messaging__ServiceBus__servicebus__FullyQualifiedNamespace`, with a comment linking the aspire.dev Connect page. Keep the existing note on Linux setting names.
 - Add `Pos__BaseAddress: 'https://${mockPos.properties.defaultHostName}/'`, with a comment that the trailing slash keeps the relative `orders` path.
 
-- [ ] **Step 4: Build the Bicep**
+- [x] **Step 4: Build the Bicep**
 
 Run: `dotnet build infra`
 Expected: build succeeded, 0 warnings.
 
-- [ ] **Step 5: ADR-0010**
+- [x] **Step 5: ADR-0010**
 
 In §1, add a bullet: the order plane's identity has Data Sender and Data Receiver on the `orders` queue only, never Data Owner; the cost is peek-based scaling estimates, which suit a demo. Append "Revised 2026-12-08: the order plane reads the orders queue (§1)." to the date line, merged with today's existing revision.
 Run: `python .github/scripts/check_links.py .`
 Expected: no broken links.
 
-- [ ] **Step 6: Run the whole suite**
+- [x] **Step 6: Run the whole suite**
 
 Run: `dotnet build PosOrderRelay.slnx`, then `dotnet test PosOrderRelay.slnx > <workspace>/t3.txt` (Docker running).
 Expected: 0 warnings, all tests pass. M1.11a's `ProcessorTests` prove the local connection is unchanged.
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 `feat(infra): switch the processor on in Azure (M1.11b)`
 

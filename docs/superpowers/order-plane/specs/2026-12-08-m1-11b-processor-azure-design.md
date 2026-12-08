@@ -56,7 +56,7 @@ Today `ConnectionStrings__servicebus` holds the bare host name for the app's own
 
 ### 2. The role
 
-Azure Service Bus Data Receiver (`4f6d3b9b-027b-4f4c-9142-0e5a2a2247e0`, [Learn](https://learn.microsoft.com/azure/role-based-access-control/built-in-roles/integration#azure-service-bus-data-receiver)) for the order plane identity, scoped to the `orders` queue, beside its Data Sender. A role takes up to five minutes to reach the service; the first deliveries may fail and are redelivered (10 deliveries over a minute's lock each).
+Azure Service Bus Data Receiver (`4f6d3b9b-027b-4f4c-9142-0e5a2a2247e0`, [Learn](https://learn.microsoft.com/azure/role-based-access-control/built-in-roles/integration#azure-service-bus-data-receiver)) for the order plane identity, scoped to the `orders` queue, beside its Data Sender. A role takes up to five minutes to reach the service. Until then the trigger can't open the queue, so it keeps retrying and no message is taken or counted.
 
 ### 3. The POS keys
 

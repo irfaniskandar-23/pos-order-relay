@@ -124,7 +124,7 @@ resource orderPlane 'Microsoft.Web/sites@2024-11-01' = {
       AzureWebJobsStorage__clientId: orderPlaneIdentity.properties.clientId
       // The app's own code signs in to Key Vault with the same identity.
       Identity__ClientId: orderPlaneIdentity.properties.clientId
-      // The app loads its OAuth clients and signing key from here (ADR-0022 §1).
+      // The app loads its OAuth clients and signing key (ADR-0022 §1) and the POS keys (§3) from here.
       KeyVault__Uri: vault.properties.vaultUri
       // Each token names who made it and who it's for.
       Tokens__Issuer: 'https://${orderPlane.properties.defaultHostName}'

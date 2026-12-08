@@ -10,8 +10,7 @@ public static class KeyVaultExtensions
     private const string IdentityClientIdSetting = "Identity:ClientId";
 
     /// <summary>
-    /// Loads the OAuth clients, signing key and POS keys from Key Vault, when one is configured (ADR-0022 §1, §3),
-    /// signing in with the app's user-assigned identity.
+    /// Loads the order plane's secrets from Key Vault with its user-assigned identity (ADR-0022 §1, §3).
     /// </summary>
     public static IHostApplicationBuilder AddKeyVaultSecrets(this IHostApplicationBuilder builder)
     {
