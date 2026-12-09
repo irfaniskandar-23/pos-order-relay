@@ -8,7 +8,7 @@ using OrderPlane.Functions.Core.Rules;
 namespace OrderPlane.Functions.Core.Processing;
 
 /// <summary>
-/// The processor's use case: one run of ADR-0003 §6 for a new order, ending in one result write (M1.11a design).
+/// The processor's use case: one run of ADR-0003 §6, ending in one result write (M1.11a, M1.12a designs).
 /// </summary>
 public sealed class ProcessingService(
     IProcessingRepository repository,
@@ -24,6 +24,28 @@ public sealed class ProcessingService(
     /// The size of <c>ProcessingResults.ErrorDetail</c> (data model).
     /// </summary>
     private const int ErrorDetailMaxLength = 2000;
+
+    private const int Conflict = 409;
+
+    /// <summary>
+    /// The update after a 409 is a different request from the create, so it gets its own key (ADR-0003 §6).
+    /// </summary>
+    private const string UpdateKeySuffix = ":update";
+
+    /// <summary>
+    /// What every POS call in one run shares.
+    /// </summary>
+    private sealed record PosOrderCall(
+        ClaimedOrder Claimed,
+
+        PosStoreRef Store,
+
+        StandardOrder Order,
+
+        string PosKey,
+
+        string IdempotencyKey
+    );
 
     public async Task<Settlement> ProcessAsync(ProcessingRequest request, CancellationToken cancellationToken)
     {
@@ -92,8 +114,72 @@ public sealed class ProcessingService(
         }
 
         string idempotencyKey = $"{request.Platform}:{request.PlatformOrderId}:v{order.Version}:r{order.RerunCount}";
-        PosAnswer answer = await pos.CreateAsync(mapping.Order, store.PosStoreId, key, idempotencyKey, cancellationToken);
-        return Called(order, store, idempotencyKey, answer);
+        PosOrderCall call = new(order, store, mapping.Order, key, idempotencyKey);
+        if (order.PosOrderId is not null)
+        {
+            return await UpdateAsync(call, order.PosOrderId.Value, cancellationToken);
+        }
+
+        PosAnswer created = await pos.CreateAsync(mapping.Order, store.PosStoreId, key, idempotencyKey, cancellationToken);
+        if (created.Call == PosCall.Answered && created.StatusCode == Conflict)
+        {
+            return await FindAndUpdateAsync(call, created, cancellationToken);
+        }
+
+        return Called(order, store, idempotencyKey, created);
+    }
+
+    /// <summary>
+    /// A synced order, such as an edit of a completed one, is updated, never created again (ADR-0003 §6, step 6).
+    /// </summary>
+    private async Task<ResultWrite> UpdateAsync(PosOrderCall call, int posOrderId, CancellationToken cancellationToken)
+    {
+        PosAnswer updated = await pos.UpdateAsync(call.Order, call.Store.PosStoreId, posOrderId, call.PosKey, call.IdempotencyKey, cancellationToken);
+        return Synced(call, updated, posOrderId);
+    }
+
+    /// <summary>
+    /// A 409 proves the order exists, not which version: look it up and update it (ADR-0003 §6, M1.12a design).
+    /// </summary>
+    private async Task<ResultWrite> FindAndUpdateAsync(PosOrderCall call, PosAnswer created, CancellationToken cancellationToken)
+    {
+        PosAnswer found = await pos.FindAsync(call.Order.ExternalOrderId, call.PosKey, cancellationToken);
+        int durationMs = created.DurationMs + found.DurationMs;
+        Decision lookup = ResultRules.Decide(found);
+        if (lookup.Status != OrderStatus.Completed)
+        {
+            PosAnswer failed = found with { DurationMs = durationMs };
+            return Recorded(call.Claimed, call.Store, call.IdempotencyKey, failed, lookup);
+        }
+
+        int posOrderId = found.PosOrderId!.Value;
+        string updateKey = call.IdempotencyKey + UpdateKeySuffix;
+        PosAnswer updated = await pos.UpdateAsync(call.Order, call.Store.PosStoreId, posOrderId, call.PosKey, updateKey, cancellationToken);
+        PosAnswer wholeRun = updated with { DurationMs = durationMs + updated.DurationMs };
+
+        ResultWrite write = Synced(call, wholeRun, posOrderId);
+        if (write.Status != OrderStatus.Completed)
+        {
+            return write;
+        }
+
+        return write with { ReasonCode = ReasonCodes.AlreadyInPos };
+    }
+
+    /// <summary>
+    /// The POS number is set once, so an update answering another number isn't taken as synced (data model: Orders).
+    /// </summary>
+    private ResultWrite Synced(PosOrderCall call, PosAnswer answer, int posOrderId)
+    {
+        Decision decision = ResultRules.Decide(answer);
+        if (decision.Status != OrderStatus.Completed || answer.PosOrderId == posOrderId)
+        {
+            return Recorded(call.Claimed, call.Store, call.IdempotencyKey, answer, decision);
+        }
+
+        string problem = $"The POS answered order {answer.PosOrderId} for order {posOrderId}.";
+        PosAnswer renumbered = answer with { ErrorBody = problem };
+        return Recorded(call.Claimed, call.Store, call.IdempotencyKey, renumbered, ResultRules.PosError());
     }
 
     private OrderMapping Map(string platform, string rawPayload)
@@ -110,7 +196,11 @@ public sealed class ProcessingService(
     private ResultWrite Called(ClaimedOrder order, PosStoreRef store, string idempotencyKey, PosAnswer answer)
     {
         Decision decision = ResultRules.Decide(answer);
+        return Recorded(order, store, idempotencyKey, answer, decision);
+    }
 
+    private ResultWrite Recorded(ClaimedOrder order, PosStoreRef store, string idempotencyKey, PosAnswer answer, Decision decision)
+    {
         short? attemptNumber = null;
         if (decision.UsesAttempt)
         {

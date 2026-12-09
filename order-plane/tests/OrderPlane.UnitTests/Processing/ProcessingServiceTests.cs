@@ -210,9 +210,141 @@ public sealed class ProcessingServiceTests
         Assert.Equal(1, _logger.Warnings);
     }
 
+    [Fact]
+    public async Task A_synced_order_is_updated_not_created()
+    {
+        _repository.NextClaim = Claimed(GrabOrderSamples.NewOrder(OrderId), 90043);
+        _pos.UpdateAnswer = PosAnswer.Answered(200, 90043, null, 50);
+
+        await ProcessAsync();
+
+        ResultWrite write = Assert.Single(_repository.Writes);
+        Assert.Equal(["update"], _pos.Calls);
+        Assert.Equal(90043, _pos.UpdatedPosOrderId);
+        Assert.Equal("grab:123-CYNKLPCVRN5:v1:r0", _pos.UpdateKey);
+        Assert.Equal(OrderStatus.Completed, write.Status);
+        Assert.Null(write.ReasonCode);
+        Assert.Equal(90043, write.PosOrderId);
+        Assert.Equal("grab:123-CYNKLPCVRN5:v1:r0", write.IdempotencyKey);
+    }
+
+    [Fact]
+    public async Task A_409_is_looked_up_and_updated()
+    {
+        _pos.CreateAnswer = Conflict();
+
+        await ProcessAsync();
+
+        ResultWrite write = Assert.Single(_repository.Writes);
+        Assert.Equal(["create", "find", "update"], _pos.Calls);
+        Assert.Equal(123456, _pos.UpdatedPosOrderId);
+        Assert.Equal("grab:123-CYNKLPCVRN5:v1:r0:update", _pos.UpdateKey);
+        Assert.Equal(OrderStatus.Completed, write.Status);
+        Assert.Equal(ReasonCodes.AlreadyInPos, write.ReasonCode);
+        Assert.Equal(123456, write.PosOrderId);
+        Assert.Equal(200, write.StatusCode);
+        Assert.Equal("grab:123-CYNKLPCVRN5:v1:r0", write.IdempotencyKey);
+        Assert.Equal((short)3, write.AttemptNumber);
+    }
+
+    [Fact]
+    public async Task A_409_run_counts_all_three_calls_in_its_duration()
+    {
+        _pos.CreateAnswer = Conflict();
+
+        await ProcessAsync();
+
+        Assert.Equal(100, Assert.Single(_repository.Writes).DurationMs);
+    }
+
+    [Fact]
+    public async Task A_409_whose_update_fails_takes_the_updates_answer()
+    {
+        _pos.CreateAnswer = Conflict();
+        _pos.UpdateAnswer = PosAnswer.Answered(500, null, "down", 10);
+
+        await ProcessAsync();
+
+        ResultWrite write = Assert.Single(_repository.Writes);
+        Assert.Equal(OrderStatus.RetryScheduled, write.Status);
+        Assert.Equal(ReasonCodes.PosError, write.ReasonCode);
+        Assert.Equal(500, write.StatusCode);
+        Assert.Null(write.PosOrderId);
+    }
+
+    [Fact]
+    public async Task A_409_whose_update_times_out_is_a_timeout()
+    {
+        _pos.CreateAnswer = Conflict();
+        _pos.UpdateAnswer = PosAnswer.NoAnswer(true, 10);
+
+        await ProcessAsync();
+
+        ResultWrite write = Assert.Single(_repository.Writes);
+        Assert.Equal(OrderStatus.RetryScheduled, write.Status);
+        Assert.Equal(ReasonCodes.Timeout, write.ReasonCode);
+        Assert.Equal(PosCall.NoAnswer, write.Call);
+        Assert.Equal((short)3, write.AttemptNumber);
+        Assert.Equal("grab:123-CYNKLPCVRN5:v1:r0", write.IdempotencyKey);
+    }
+
+    [Fact]
+    public async Task A_409_whose_lookup_finds_nothing_is_a_pos_error()
+    {
+        _pos.CreateAnswer = Conflict();
+        _pos.FindAnswer = PosAnswer.Answered(404, null, "", 10);
+
+        await ProcessAsync();
+
+        ResultWrite write = Assert.Single(_repository.Writes);
+        Assert.Equal(["create", "find"], _pos.Calls);
+        Assert.Equal(OrderStatus.RetryScheduled, write.Status);
+        Assert.Equal(ReasonCodes.PosError, write.ReasonCode);
+    }
+
+    [Fact]
+    public async Task A_lookup_without_a_pos_number_is_a_pos_error()
+    {
+        _pos.CreateAnswer = Conflict();
+        _pos.FindAnswer = PosAnswer.Answered(200, null, "{}", 10);
+
+        await ProcessAsync();
+
+        ResultWrite write = Assert.Single(_repository.Writes);
+        Assert.Equal(["create", "find"], _pos.Calls);
+        Assert.Equal(OrderStatus.RetryScheduled, write.Status);
+        Assert.Equal(ReasonCodes.PosError, write.ReasonCode);
+    }
+
+    [Fact]
+    public async Task An_update_answering_another_number_is_a_pos_error()
+    {
+        _repository.NextClaim = Claimed(GrabOrderSamples.NewOrder(OrderId), 90043);
+        _pos.UpdateAnswer = PosAnswer.Answered(200, 123456, null, 50);
+
+        await ProcessAsync();
+
+        ResultWrite write = Assert.Single(_repository.Writes);
+        Assert.Equal(OrderStatus.RetryScheduled, write.Status);
+        Assert.Equal(ReasonCodes.PosError, write.ReasonCode);
+        Assert.Null(write.PosOrderId);
+        Assert.Contains("90043", write.ErrorDetail);
+        Assert.Contains("123456", write.ErrorDetail);
+    }
+
+    private static PosAnswer Conflict()
+    {
+        return PosAnswer.Answered(409, null, "{}", 30);
+    }
+
     private static Claim Claimed(string rawPayload)
     {
-        ClaimedOrder order = new(100245, 1, rawPayload, GrabOrderSamples.StoreId, 2, 0, _now.AddSeconds(45), null);
+        return Claimed(rawPayload, null);
+    }
+
+    private static Claim Claimed(string rawPayload, int? posOrderId)
+    {
+        ClaimedOrder order = new(100245, 1, rawPayload, GrabOrderSamples.StoreId, 2, 0, _now.AddSeconds(45), posOrderId);
         return new Claim(order, ClaimState.Claimed);
     }
 
