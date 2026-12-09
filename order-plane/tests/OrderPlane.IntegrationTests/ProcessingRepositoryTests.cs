@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using OrderPlane.Functions.Adapters.Sql;
 using OrderPlane.Functions.Adapters.Sql.Tables;
 using OrderPlane.Functions.Core.Ingest;
+using OrderPlane.Functions.Core.Outbox;
 using OrderPlane.Functions.Core.Processing;
 using OrderPlane.Functions.Core.Rules;
 using Xunit;
@@ -72,7 +73,7 @@ public sealed class ProcessingRepositoryTests(RelayDatabase database)
     [Fact]
     public async Task An_unknown_order_is_not_found()
     {
-        ProcessingRequest request = new(Grab, Guid.NewGuid().ToString("N"));
+        ProcessingRequest request = new(Grab, Guid.NewGuid().ToString("N"), null, ProcessingType.NewOrder);
 
         Claim claim = await ClaimAsync(request, DateTimeOffset.UtcNow);
 
@@ -288,7 +289,7 @@ public sealed class ProcessingRepositoryTests(RelayDatabase database)
 
         await using RelayDbContext context = database.CreateContext();
         long orderId = await new OrderRepository(context).AddOrderAsync(Grab, envelope, Payload, Ct);
-        return (orderId, new ProcessingRequest(Grab, platformOrderId));
+        return (orderId, new ProcessingRequest(Grab, platformOrderId, null, ProcessingType.NewOrder));
     }
 
     private async Task AddEditAsync(long orderId)

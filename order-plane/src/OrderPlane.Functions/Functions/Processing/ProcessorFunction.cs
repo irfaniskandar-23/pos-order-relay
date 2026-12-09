@@ -2,6 +2,8 @@ using System.Text.Json;
 using Azure.Messaging.ServiceBus;
 using Microsoft.Azure.Functions.Worker;
 using Microsoft.Extensions.Logging;
+using OrderPlane.Functions.Adapters.Sql;
+using OrderPlane.Functions.Core.Outbox;
 using OrderPlane.Functions.Core.Processing;
 using OrderPlane.Functions.Models.Queues;
 
@@ -28,7 +30,7 @@ public sealed class ProcessorFunction(ProcessingService processingService, ILogg
         ServiceBusMessageActions actions,
         CancellationToken cancellationToken)
     {
-        ProcessingRequest? request = Read(message);
+        ProcessingRequest? request = Read(message.Body);
         if (request is null)
         {
             logger.LogWarning("Message {MessageId} can't be read; dead-lettered.", message.MessageId);
@@ -46,12 +48,12 @@ public sealed class ProcessorFunction(ProcessingService processingService, ILogg
     /// <summary>
     /// Redelivering an unreadable body can't help, so it goes straight to the dead-letter queue (M1.11a design).
     /// </summary>
-    private static ProcessingRequest? Read(ServiceBusReceivedMessage message)
+    public static ProcessingRequest? Read(BinaryData messageBody)
     {
         OrderMessageDto? body;
         try
         {
-            body = message.Body.ToObjectFromJson<OrderMessageDto>();
+            body = messageBody.ToObjectFromJson<OrderMessageDto>();
         }
         catch (JsonException)
         {
@@ -63,6 +65,32 @@ public sealed class ProcessorFunction(ProcessingService processingService, ILogg
             return null;
         }
 
-        return new ProcessingRequest(body.Platform, body.PlatformOrderId);
+        ProcessingType? processingType = ReadType(body.ProcessingType);
+        if (processingType is null)
+        {
+            return null;
+        }
+
+        return new ProcessingRequest(body.Platform, body.PlatformOrderId, body.PlatformShortOrderNumber, processingType.Value);
+    }
+
+    /// <summary>
+    /// The type is resent with a reschedule, so a message without a known one can't be processed (M1.12b design).
+    /// </summary>
+    private static ProcessingType? ReadType(string? code)
+    {
+        if (string.IsNullOrEmpty(code))
+        {
+            return null;
+        }
+
+        try
+        {
+            return CodeConverter<ProcessingType>.FromCode(code);
+        }
+        catch (ArgumentException)
+        {
+            return null;
+        }
     }
 }

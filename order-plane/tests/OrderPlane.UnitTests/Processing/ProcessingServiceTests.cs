@@ -1,6 +1,7 @@
 using GrabOrders;
 using Microsoft.Extensions.Options;
 using OrderPlane.Functions.Config;
+using OrderPlane.Functions.Core.Outbox;
 using OrderPlane.Functions.Core.Processing;
 using OrderPlane.Functions.Core.Rules;
 using OrderPlane.UnitTests.Ingest;
@@ -364,7 +365,7 @@ public sealed class ProcessingServiceTests
 
     private async Task<Settlement> ProcessAsync()
     {
-        ProcessingRequest request = new(Grab, OrderId);
+        ProcessingRequest request = new(Grab, OrderId, null, ProcessingType.NewOrder);
         return await _service.ProcessAsync(request, TestContext.Current.CancellationToken);
     }
 }
