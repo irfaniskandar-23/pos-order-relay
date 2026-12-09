@@ -483,11 +483,11 @@ The same trade-off runs through the rest of this record. Correctness lives in **
 1. [x] Write the schema from §11: exact types, indexes and the `ops` read objects, in the [data model](../../architecture/data-model.md).
 2. [ ] Set the numbers: retry schedule, attempt limit, breaker threshold, health-check interval, lease and Stuck margins ([Q7](../../open-questions.md)).
 3. [ ] Add scenario tests for:
-   - the same edit delivered twice;
-   - a late retry of an older edit;
-   - an order and its edit processed at once;
+   - the same edit delivered twice (done, M1 exit);
+   - a late retry of an older edit (done, M1 exit);
+   - an order and its edit processed at once (done, M1.12b);
    - a failed send recovered by the sweep;
    - setup release;
-   - a create the POS saved without confirming (the mock POS's timeout), then an edit: the 409 path must leave the POS holding the edit.
+   - a create the POS saved without confirming (the mock POS's timeout), then an edit: the 409 path must leave the POS holding the edit (done, M1.12a).
 4. [x] Build the mock POS with 409 for duplicate external IDs, a lookup by external order ID, an update endpoint, and random outcomes where a timeout saves the order first (M1.9). It has no idempotency-key store: it plays a POS without key support ([ADR-0021](0021-order-plane-testing.md)). Its failure-mode switches come with M2.
 5. [ ] Verify Grab's webhook retry policy ([V1](../../open-questions.md)).
