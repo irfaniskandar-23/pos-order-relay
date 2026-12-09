@@ -14,36 +14,41 @@ public sealed class OutboxSender(
     ILogger<OutboxSender> logger) : IOutboxSender
 {
     /// <summary>
-    /// The order is already saved, so a failure here is logged and the row waits for the next try.
+    /// The order is already saved, so a failure here is logged, answered <c>false</c>, and the row waits.
     /// </summary>
-    public async Task SendUnsentAsync(string platform, string platformOrderId, CancellationToken cancellationToken)
+    public async Task<bool> SendUnsentAsync(string platform, string platformOrderId, CancellationToken cancellationToken)
     {
+        bool allSent = false;
         try
         {
             IReadOnlyList<PendingMessage> unsent = await outbox.FindUnsentAsync(platform, platformOrderId, cancellationToken);
-            await SendEachAsync(unsent, cancellationToken);
+            allSent = await SendEachAsync(unsent, cancellationToken);
         }
         catch (Exception exception) when (!IsCancelled(exception, cancellationToken))
         {
             logger.LogWarning(exception, "Order {Platform}:{PlatformOrderId} is saved, but its messages weren't all sent", platform, platformOrderId);
         }
+
+        return allSent;
     }
 
     /// <summary>
     /// The first failed send stops the rest: they'd meet the same queue.
     /// </summary>
-    private async Task SendEachAsync(IReadOnlyList<PendingMessage> unsent, CancellationToken cancellationToken)
+    private async Task<bool> SendEachAsync(IReadOnlyList<PendingMessage> unsent, CancellationToken cancellationToken)
     {
         foreach (PendingMessage message in unsent)
         {
             bool sent = await TrySendAsync(message, cancellationToken);
             if (!sent)
             {
-                return;
+                return false;
             }
 
             await unitOfWork.RunInTransactionAsync(attempt => MarkSentAsync(message, attempt), cancellationToken);
         }
+
+        return true;
     }
 
     private async Task<bool> TrySendAsync(PendingMessage message, CancellationToken cancellationToken)

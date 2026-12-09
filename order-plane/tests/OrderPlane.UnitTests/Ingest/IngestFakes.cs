@@ -190,9 +190,11 @@ internal sealed class FakeOutboxSender : IOutboxSender
 {
     public List<string> SentFor { get; } = [];
 
-    public Task SendUnsentAsync(string platform, string platformOrderId, CancellationToken cancellationToken)
+    public bool AllSent { get; set; } = true;
+
+    public Task<bool> SendUnsentAsync(string platform, string platformOrderId, CancellationToken cancellationToken)
     {
         SentFor.Add($"{platform}:{platformOrderId}");
-        return Task.CompletedTask;
+        return Task.FromResult(AllSent);
     }
 }

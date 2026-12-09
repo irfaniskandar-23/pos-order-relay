@@ -85,6 +85,76 @@ public sealed class OutboxSenderTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => _sender.SendUnsentAsync(Grab, OrderId, cancelled.Token));
     }
 
+    [Fact]
+    public async Task Every_row_sent_answers_true()
+    {
+        _outbox.Unsent.AddRange([Pending(1000), Pending(1001)]);
+
+        bool allSent = await SendAnsweringAsync();
+
+        Assert.True(allSent);
+    }
+
+    [Fact]
+    public async Task Nothing_to_send_answers_true()
+    {
+        bool allSent = await SendAnsweringAsync();
+
+        Assert.True(allSent);
+    }
+
+    [Fact]
+    public async Task A_failed_send_answers_false()
+    {
+        _outbox.Unsent.Add(Pending(1000));
+        _queue.FailWith = new InvalidOperationException("The messaging entity could not be found.");
+
+        bool allSent = await SendAnsweringAsync();
+
+        Assert.False(allSent);
+    }
+
+    [Fact]
+    public async Task A_failed_mark_answers_false()
+    {
+        _outbox.Unsent.Add(Pending(1000));
+        _outbox.FailWhenMarking = true;
+
+        bool allSent = await SendAnsweringAsync();
+
+        Assert.False(allSent);
+    }
+
+    [Fact]
+    public async Task A_failed_read_answers_false()
+    {
+        _outbox.FailWhenReading = true;
+
+        bool allSent = await SendAnsweringAsync();
+
+        Assert.False(allSent);
+    }
+
+    /// <summary>
+    /// An older row that can't go out holds back the reschedule's message too (M1.12b design).
+    /// </summary>
+    [Fact]
+    public async Task An_older_row_that_fails_answers_false()
+    {
+        _outbox.Unsent.AddRange([Pending(1000), Pending(1001)]);
+        _queue.FailWith = new InvalidOperationException("The messaging entity could not be found.");
+
+        bool allSent = await SendAnsweringAsync();
+
+        Assert.False(allSent);
+        Assert.Empty(_outbox.Submitted);
+    }
+
+    private async Task<bool> SendAnsweringAsync()
+    {
+        return await _sender.SendUnsentAsync(Grab, OrderId, TestContext.Current.CancellationToken);
+    }
+
     private static PendingMessage Pending(long id)
     {
         return new PendingMessage(id, 7, """{"processingType":"NEW_ORDER"}""", DateTimeOffset.UtcNow);
