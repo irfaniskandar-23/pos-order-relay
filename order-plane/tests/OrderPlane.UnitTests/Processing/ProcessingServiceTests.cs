@@ -75,7 +75,7 @@ public sealed class ProcessingServiceTests
         Assert.Equal(_store, write.Store);
         Assert.Equal((short)3, write.AttemptNumber);
         Assert.Equal("grab:123-CYNKLPCVRN5:v1:r0", write.IdempotencyKey);
-        Assert.Equal("grab:123-CYNKLPCVRN5:v1:r0", _pos.LastIdempotencyKey);
+        Assert.Equal("grab:123-CYNKLPCVRN5:v1:r0", _pos.CreateKey);
         Assert.Null(write.NextTryAt);
     }
 
@@ -93,7 +93,7 @@ public sealed class ProcessingServiceTests
         Assert.Equal(PosCall.NotCalled, write.Call);
         Assert.Null(write.AttemptNumber);
         Assert.Null(write.IdempotencyKey);
-        Assert.Equal(0, _pos.Calls);
+        Assert.Empty(_pos.Calls);
     }
 
     [Fact]
@@ -108,7 +108,7 @@ public sealed class ProcessingServiceTests
         Assert.Equal(ReasonCodes.MappingFailed, write.ReasonCode);
         Assert.False(string.IsNullOrWhiteSpace(write.ErrorDetail));
         Assert.Equal(_store, write.Store);
-        Assert.Equal(0, _pos.Calls);
+        Assert.Empty(_pos.Calls);
     }
 
     [Theory]
@@ -124,13 +124,13 @@ public sealed class ProcessingServiceTests
         Assert.Equal(OrderStatus.RequireSetup, write.Status);
         Assert.Equal(ReasonCodes.PosKeyMissing, write.ReasonCode);
         Assert.Equal(_store, write.Store);
-        Assert.Equal(0, _pos.Calls);
+        Assert.Empty(_pos.Calls);
     }
 
     [Fact]
     public async Task A_pos_error_is_parked_for_the_first_retry_time()
     {
-        _pos.Answer = PosAnswer.Answered(500, null, """{"error":"busy"}""", 40);
+        _pos.CreateAnswer = PosAnswer.Answered(500, null, """{"error":"busy"}""", 40);
 
         await ProcessAsync();
 
@@ -144,7 +144,7 @@ public sealed class ProcessingServiceTests
     [Fact]
     public async Task A_429_waits_for_retry_after()
     {
-        _pos.Answer = PosAnswer.Answered(429, null, null, 40) with { RetryAfter = TimeSpan.FromSeconds(30) };
+        _pos.CreateAnswer = PosAnswer.Answered(429, null, null, 40) with { RetryAfter = TimeSpan.FromSeconds(30) };
 
         await ProcessAsync();
 
@@ -157,7 +157,7 @@ public sealed class ProcessingServiceTests
     public async Task A_429_with_a_date_waits_until_that_date()
     {
         DateTimeOffset later = _now.AddMinutes(2);
-        _pos.Answer = PosAnswer.Answered(429, null, null, 40) with { RetryAt = later };
+        _pos.CreateAnswer = PosAnswer.Answered(429, null, null, 40) with { RetryAt = later };
 
         await ProcessAsync();
 
@@ -167,7 +167,7 @@ public sealed class ProcessingServiceTests
     [Fact]
     public async Task An_error_body_is_cut_to_2000_characters()
     {
-        _pos.Answer = PosAnswer.Answered(500, null, new string('x', 5000), 40);
+        _pos.CreateAnswer = PosAnswer.Answered(500, null, new string('x', 5000), 40);
 
         await ProcessAsync();
 
@@ -185,7 +185,7 @@ public sealed class ProcessingServiceTests
 
         Assert.Equal(Settlement.Complete, settlement);
         Assert.Empty(_repository.Writes);
-        Assert.Equal(0, _pos.Calls);
+        Assert.Empty(_pos.Calls);
     }
 
     [Fact]

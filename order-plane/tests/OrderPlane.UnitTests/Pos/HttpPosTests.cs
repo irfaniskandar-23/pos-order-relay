@@ -125,6 +125,96 @@ public sealed class HttpPosTests
         Assert.Null(answer.RetryAfter);
     }
 
+    [Fact]
+    public async Task A_found_order_gives_its_pos_number()
+    {
+        var handler = FakeHandler.Answering(HttpStatusCode.OK, """{"posOrderId":123456,"externalOrderId":"123-CYNKLPCVRN5","storeId":"d3b07384-d9a0-4f5c-8b3e-2f5c6d7e8f9a","lines":[]}""");
+
+        PosAnswer answer = await FindAsync(handler);
+
+        Assert.Equal(PosCall.Answered, answer.Call);
+        Assert.Equal(200, answer.StatusCode);
+        Assert.Equal(123456, answer.PosOrderId);
+    }
+
+    [Fact]
+    public async Task A_lookup_sends_the_key_but_no_idempotency_key()
+    {
+        var handler = FakeHandler.Answering(HttpStatusCode.OK, """{"posOrderId":1}""");
+
+        await FindAsync(handler);
+
+        HttpRequestMessage request = handler.Requests.Single();
+        Assert.Equal(HttpMethod.Get, request.Method);
+        Assert.Equal("/orders/123-CYNKLPCVRN5", request.RequestUri!.AbsolutePath);
+        Assert.Equal(PosKey, request.Headers.GetValues(PosHeaders.ApiKey).Single());
+        Assert.False(request.Headers.Contains(PosHeaders.IdempotencyKey));
+    }
+
+    [Fact]
+    public async Task An_order_not_found_is_a_404_answer()
+    {
+        var handler = FakeHandler.Answering(HttpStatusCode.NotFound, "");
+
+        PosAnswer answer = await FindAsync(handler);
+
+        Assert.Equal(PosCall.Answered, answer.Call);
+        Assert.Equal(404, answer.StatusCode);
+        Assert.Null(answer.PosOrderId);
+    }
+
+    [Fact]
+    public async Task An_update_puts_the_lines_to_the_pos_number()
+    {
+        var handler = FakeHandler.Answering(HttpStatusCode.OK, """{"posOrderId":123456}""");
+
+        PosAnswer answer = await UpdateAsync(handler, TimeSpan.FromSeconds(10));
+
+        HttpRequestMessage request = handler.Requests.Single();
+        Assert.Equal(HttpMethod.Put, request.Method);
+        Assert.Equal("/orders/123456", request.RequestUri!.AbsolutePath);
+        Assert.Equal(PosKey, request.Headers.GetValues(PosHeaders.ApiKey).Single());
+        Assert.Equal(IdempotencyKey, request.Headers.GetValues(PosHeaders.IdempotencyKey).Single());
+        PosOrderRequestDto sent = JsonSerializer.Deserialize<PosOrderRequestDto>(handler.Bodies.Single(), JsonSerializerOptions.Web)!;
+        PosOrderLineDto[] expected = [new("BV001", 2, 450, "less sugar"), new("FD001", 1, 850, null)];
+        Assert.Equal(expected, sent.Lines);
+        Assert.Equal(123456, answer.PosOrderId);
+    }
+
+    [Fact]
+    public async Task An_update_that_times_out_is_no_answer()
+    {
+        var handler = FakeHandler.Waiting();
+
+        PosAnswer answer = await UpdateAsync(handler, TimeSpan.FromMilliseconds(100));
+
+        Assert.Equal(PosCall.NoAnswer, answer.Call);
+        Assert.True(answer.TimedOut);
+    }
+
+    private static async Task<PosAnswer> FindAsync(FakeHandler handler)
+    {
+        HttpPos pos = new(NewClient(handler, TimeSpan.FromSeconds(10)));
+
+        return await pos.FindAsync(_order.ExternalOrderId, PosKey, TestContext.Current.CancellationToken);
+    }
+
+    private static async Task<PosAnswer> UpdateAsync(FakeHandler handler, TimeSpan timeout)
+    {
+        HttpPos pos = new(NewClient(handler, timeout));
+
+        return await pos.UpdateAsync(_order, _posStoreId, 123456, PosKey, IdempotencyKey, TestContext.Current.CancellationToken);
+    }
+
+    private static HttpClient NewClient(FakeHandler handler, TimeSpan timeout)
+    {
+        return new HttpClient(handler)
+        {
+            BaseAddress = new Uri("http://mock-pos"),
+            Timeout = timeout,
+        };
+    }
+
     private static async Task<PosAnswer> CreateAsync(FakeHandler handler)
     {
         return await CreateAsync(handler, TimeSpan.FromSeconds(10));
