@@ -30,6 +30,10 @@ public sealed class ProcessingServiceTests
 
     private readonly FakeUnitOfWork _unitOfWork = new();
 
+    private readonly FakeOutboxRepository _outbox = new();
+
+    private readonly FakeOutboxSender _sender = new();
+
     private readonly CountingLogger<ProcessingService> _logger = new();
 
     private readonly ProcessorOptions _options = new();
@@ -46,6 +50,8 @@ public sealed class ProcessingServiceTests
             new FakePlatformAdapters(),
             _keys,
             _pos,
+            _outbox,
+            _sender,
             Options.Create(_options),
             new FixedTime(_now),
             _logger);
@@ -189,15 +195,47 @@ public sealed class ProcessingServiceTests
         Assert.Empty(_pos.Calls);
     }
 
+    /// <summary>
+    /// The message waits its turn through the outbox, keeping its type (ADR-0003 §6, step 1; M1.12b design).
+    /// </summary>
     [Fact]
-    public async Task A_held_lease_leaves_the_message_for_its_lock()
+    public async Task A_held_lease_reschedules_the_message()
     {
-        _repository.NextClaim = new Claim(null, ClaimState.LeaseHeld, null);
+        _repository.NextClaim = new Claim(null, ClaimState.LeaseHeld, new HeldLease(7, _now.AddSeconds(30)));
 
-        Settlement settlement = await ProcessAsync();
+        Settlement settlement = await ProcessEditAsync();
 
-        Assert.Equal(Settlement.LeaveForLock, settlement);
+        OrderMessage expected = new(Grab, OrderId, "GF-123", ProcessingType.Edit);
+        Assert.Equal([(7L, expected)], _outbox.Rows);
+        Assert.Equal([_now.AddSeconds(31)], _outbox.ScheduledTimes);
+        Assert.Equal(1, _unitOfWork.Runs);
+        Assert.Equal([$"{Grab}:{OrderId}"], _sender.SentFor);
         Assert.Empty(_repository.Writes);
+        Assert.Empty(_pos.Calls);
+        Assert.Equal(Settlement.Complete, settlement);
+    }
+
+    [Fact]
+    public async Task A_held_lease_whose_send_fails_is_left_for_the_lock()
+    {
+        _repository.NextClaim = new Claim(null, ClaimState.LeaseHeld, new HeldLease(7, _now.AddSeconds(30)));
+        _sender.AllSent = false;
+
+        Settlement settlement = await ProcessEditAsync();
+
+        Assert.Single(_outbox.Rows);
+        Assert.Equal(Settlement.LeaveForLock, settlement);
+    }
+
+    [Fact]
+    public async Task A_lease_already_past_is_still_rescheduled_after_it()
+    {
+        _repository.NextClaim = new Claim(null, ClaimState.LeaseHeld, new HeldLease(7, _now.AddSeconds(-5)));
+
+        Settlement settlement = await ProcessEditAsync();
+
+        Assert.Equal([_now.AddSeconds(-4)], _outbox.ScheduledTimes);
+        Assert.Equal(Settlement.Complete, settlement);
     }
 
     [Fact]
@@ -366,6 +404,12 @@ public sealed class ProcessingServiceTests
     private async Task<Settlement> ProcessAsync()
     {
         ProcessingRequest request = new(Grab, OrderId, null, ProcessingType.NewOrder);
+        return await _service.ProcessAsync(request, TestContext.Current.CancellationToken);
+    }
+
+    private async Task<Settlement> ProcessEditAsync()
+    {
+        ProcessingRequest request = new(Grab, OrderId, "GF-123", ProcessingType.Edit);
         return await _service.ProcessAsync(request, TestContext.Current.CancellationToken);
     }
 }
