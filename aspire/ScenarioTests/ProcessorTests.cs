@@ -26,6 +26,19 @@ public class ProcessorTests(RunningSystem system)
         WHERE o.PlatformOrderId = @orderId AND o.Platform = 'grab'
         """;
 
+    private const string LeaseQuery = """
+        SELECT LeaseExpiresAt FROM dbo.Orders
+        WHERE PlatformOrderId = @orderId AND Platform = 'grab'
+        """;
+
+    private const string OutboxQuery = """
+        SELECT m.ProcessingType, m.ScheduledAt, m.CreatedAt
+        FROM dbo.OutboxMessages m
+        JOIN dbo.Orders o ON o.Id = m.OrderId
+        WHERE o.PlatformOrderId = @orderId AND o.Platform = 'grab'
+        ORDER BY m.Id
+        """;
+
     /// <summary>
     /// Long enough for a forced timeout (3 s locally) and a cold first message.
     /// </summary>
@@ -96,6 +109,33 @@ public class ProcessorTests(RunningSystem system)
         PosOrderLineDto line = Assert.Single(inPos.Lines);
         Assert.Equal(GrabOrderSamples.TeaCode, line.ItemCode);
         Assert.Equal(2, line.Quantity);
+    }
+
+    /// <summary>
+    /// The edit waits out version 1's lease, then syncs; a resent webhook row may add an EDIT row (ADR-0003 §6).
+    /// </summary>
+    [Fact]
+    public async Task An_edit_that_meets_a_held_lease_waits_its_turn()
+    {
+        string storeId = await TestStores.AddAsync(system.App, Ct);
+        string orderId = NewOrderId();
+        SampleItem slow = new("ZZTMO1", 1, 100, "", false);
+        await SendAsync(GrabOrderSamples.NewOrder(orderId, storeId, slow));
+        await WaitForLeaseAsync(orderId);
+
+        await SendAsync(GrabOrderSamples.Edit(orderId, storeId, GrabOrderSamples.Tea(2)));
+        OrderResult edited = await WaitForResultAsync(orderId);
+
+        Assert.Equal("COMPLETED", edited.Status);
+        Assert.Equal((short)2, edited.SyncedVersion);
+        Assert.Equal("ALREADY_IN_POS", edited.ResultReasonCode);
+        PosOrderDto inPos = await FindInPosAsync(orderId);
+        PosOrderLineDto line = Assert.Single(inPos.Lines);
+        Assert.Equal(GrabOrderSamples.TeaCode, line.ItemCode);
+        Assert.Equal(2, line.Quantity);
+        IReadOnlyList<OutboxRow> edits = [.. (await ReadOutboxAsync(orderId)).Where(IsEdit)];
+        Assert.True(edits.Count >= 2, $"Expected the webhook's EDIT and a reschedule, found {edits.Count}.");
+        Assert.Contains(edits, IsRescheduled);
     }
 
     [Fact]
@@ -212,6 +252,69 @@ public class ProcessorTests(RunningSystem system)
         return result!;
     }
 
+    /// <summary>
+    /// The first run has claimed the order, so the next message for it meets a held lease.
+    /// </summary>
+    private async Task WaitForLeaseAsync(string orderId)
+    {
+        DateTimeOffset giveUpAt = DateTimeOffset.UtcNow + _patience;
+        bool leased = await IsLeasedAsync(orderId);
+        while (!leased && DateTimeOffset.UtcNow < giveUpAt)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(100), Ct);
+            leased = await IsLeasedAsync(orderId);
+        }
+
+        Assert.True(leased, $"Order {orderId} was never claimed after {_patience.TotalSeconds} s.");
+    }
+
+    private async Task<bool> IsLeasedAsync(string orderId)
+    {
+        await using SqlConnection connection = await OpenRelayAsync();
+        await using SqlCommand command = new(LeaseQuery, connection);
+        command.Parameters.AddWithValue("@orderId", orderId);
+        object? lease = await command.ExecuteScalarAsync(Ct);
+
+        return lease is not null && lease is not DBNull;
+    }
+
+    private async Task<IReadOnlyList<OutboxRow>> ReadOutboxAsync(string orderId)
+    {
+        await using SqlConnection connection = await OpenRelayAsync();
+        await using SqlCommand command = new(OutboxQuery, connection);
+        command.Parameters.AddWithValue("@orderId", orderId);
+        await using SqlDataReader reader = await command.ExecuteReaderAsync(Ct);
+
+        List<OutboxRow> rows = [];
+        while (await reader.ReadAsync(Ct))
+        {
+            rows.Add(new OutboxRow(reader.GetString(0), reader.GetDateTimeOffset(1), reader.GetDateTimeOffset(2)));
+        }
+
+        return rows;
+    }
+
+    private async Task<SqlConnection> OpenRelayAsync()
+    {
+        string? connectionString = await system.App.GetConnectionStringAsync("relay", Ct);
+        SqlConnection connection = new(connectionString);
+        await connection.OpenAsync(Ct);
+        return connection;
+    }
+
+    private static bool IsEdit(OutboxRow row)
+    {
+        return row.ProcessingType == "EDIT";
+    }
+
+    /// <summary>
+    /// The webhook's row is due at once; the reschedule's waits for the lease (12 s locally).
+    /// </summary>
+    private static bool IsRescheduled(OutboxRow row)
+    {
+        return row.ScheduledAt >= row.CreatedAt.AddSeconds(5);
+    }
+
     private static bool HasMovedOn(OrderResult? result)
     {
         if (result is null)
@@ -284,6 +387,14 @@ public class ProcessorTests(RunningSystem system)
         short? SyncedVersion,
 
         string? ResultReasonCode
+    );
+
+    private sealed record OutboxRow(
+        string ProcessingType,
+
+        DateTimeOffset ScheduledAt,
+
+        DateTimeOffset CreatedAt
     );
 
     private sealed record TokenResponseDto(

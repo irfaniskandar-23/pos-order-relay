@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using OrderPlane.Functions.Config;
+using OrderPlane.Functions.Core.Outbox;
 using OrderPlane.Functions.Core.Ports;
 using OrderPlane.Functions.Core.Rules;
 
@@ -16,6 +17,8 @@ public sealed class ProcessingService(
     IPlatformAdapters adapters,
     IPosKeys keys,
     IPos pos,
+    IOutboxRepository outbox,
+    IOutboxSender sender,
     IOptions<ProcessorOptions> options,
     TimeProvider time,
     ILogger<ProcessingService> logger)
@@ -26,6 +29,11 @@ public sealed class ProcessingService(
     private const int ErrorDetailMaxLength = 2000;
 
     private const int Conflict = 409;
+
+    /// <summary>
+    /// The claim needs the lease strictly past, and our clock and Service Bus's may differ (M1.12b design).
+    /// </summary>
+    private static readonly TimeSpan _rescheduleMargin = TimeSpan.FromSeconds(1);
 
     /// <summary>
     /// The update after a 409 is a different request from the create, so it gets its own key (ADR-0003 §6).
@@ -55,8 +63,7 @@ public sealed class ProcessingService(
 
         if (claim.State == ClaimState.LeaseHeld)
         {
-            logger.LogInformation("Order {Platform}:{PlatformOrderId} is leased by another run; waiting for the message lock.", request.Platform, request.PlatformOrderId);
-            return Settlement.LeaveForLock;
+            return await RescheduleAsync(request, claim.Held!, cancellationToken);
         }
 
         if (claim.State != ClaimState.Claimed)
@@ -70,6 +77,31 @@ public sealed class ProcessingService(
         if (!written)
         {
             logger.LogWarning("Order {Platform}:{PlatformOrderId} lost its lease before the result was written; nothing was saved.", request.Platform, request.PlatformOrderId);
+        }
+
+        return Settlement.Complete;
+    }
+
+    /// <summary>
+    /// Another run holds the lease: send this message again for after it (ADR-0003 §6, step 1).
+    /// </summary>
+    private async Task<Settlement> RescheduleAsync(ProcessingRequest request, HeldLease held, CancellationToken cancellationToken)
+    {
+        DateTimeOffset scheduledAt = held.ExpiresAt + _rescheduleMargin;
+        OrderMessage message = new(request.Platform, request.PlatformOrderId, request.PlatformShortOrderNumber, request.ProcessingType);
+
+        async Task AddRowAsync(CancellationToken attemptToken)
+        {
+            await outbox.AddAsync(held.OrderId, message, scheduledAt, attemptToken);
+        }
+
+        await unitOfWork.RunInTransactionAsync(AddRowAsync, cancellationToken);
+        logger.LogInformation("Order {Platform}:{PlatformOrderId} is leased by another run; rescheduled for {ScheduledAt}.", request.Platform, request.PlatformOrderId, scheduledAt);
+
+        bool allSent = await sender.SendUnsentAsync(request.Platform, request.PlatformOrderId, cancellationToken);
+        if (!allSent)
+        {
+            return Settlement.LeaveForLock;
         }
 
         return Settlement.Complete;

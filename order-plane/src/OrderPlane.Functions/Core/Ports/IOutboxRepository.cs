@@ -7,7 +7,10 @@ namespace OrderPlane.Functions.Core.Ports;
 /// </summary>
 public interface IOutboxRepository
 {
-    Task AddAsync(long orderId, OrderMessage message, CancellationToken cancellationToken);
+    /// <summary>
+    /// A row with no time is sent now; a future time is delivered then (ADR-0003 §5).
+    /// </summary>
+    Task AddAsync(long orderId, OrderMessage message, DateTimeOffset? scheduledAt, CancellationToken cancellationToken);
 
     /// <summary>
     /// The order's rows not yet accepted by the queue, oldest first.

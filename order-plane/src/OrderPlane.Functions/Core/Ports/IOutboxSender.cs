@@ -6,7 +6,7 @@ namespace OrderPlane.Functions.Core.Ports;
 public interface IOutboxSender
 {
     /// <summary>
-    /// Never throws for a failed send: the order is already saved (ADR-0003 §2).
+    /// <c>true</c> when every unsent row went out. Never throws for a failed send (ADR-0003 §2).
     /// </summary>
-    Task SendUnsentAsync(string platform, string platformOrderId, CancellationToken cancellationToken);
+    Task<bool> SendUnsentAsync(string platform, string platformOrderId, CancellationToken cancellationToken);
 }

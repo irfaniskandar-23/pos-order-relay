@@ -37,6 +37,7 @@ public static class LocalPosExtensions
 
         orderPlane.WithEnvironment($"PosKeys__{customerId}", key);
         orderPlane.WithEnvironment("Processor__PosCallTimeout", "00:00:03");
+        orderPlane.WithEnvironment("Processor__Lease", "00:00:12");
 
         return orderPlane;
     }

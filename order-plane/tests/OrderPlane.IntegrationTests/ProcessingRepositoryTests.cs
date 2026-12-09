@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using OrderPlane.Functions.Adapters.Sql;
 using OrderPlane.Functions.Adapters.Sql.Tables;
 using OrderPlane.Functions.Core.Ingest;
+using OrderPlane.Functions.Core.Outbox;
 using OrderPlane.Functions.Core.Processing;
 using OrderPlane.Functions.Core.Rules;
 using Xunit;
@@ -33,6 +34,19 @@ public sealed class ProcessingRepositoryTests(RelayDatabase database)
         Assert.Equal(1, claimed.Order!.Version);
         Assert.Equal(Payload, claimed.Order.RawPayload);
         Assert.Equal("1-STORE", claimed.Order.PlatformStoreId);
+    }
+
+    [Fact]
+    public async Task A_leased_order_names_its_lease()
+    {
+        (long orderId, ProcessingRequest request) = await AddOrderAsync("1-STORE");
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        Claim first = await ClaimAsync(request, now);
+
+        Claim second = await ClaimAsync(request, now + TimeSpan.FromSeconds(1));
+
+        Assert.Equal(ClaimState.LeaseHeld, second.State);
+        Assert.Equal(new HeldLease(orderId, first.Order!.LeaseExpiresAt), second.Held);
     }
 
     [Fact]
@@ -72,7 +86,7 @@ public sealed class ProcessingRepositoryTests(RelayDatabase database)
     [Fact]
     public async Task An_unknown_order_is_not_found()
     {
-        ProcessingRequest request = new(Grab, Guid.NewGuid().ToString("N"));
+        ProcessingRequest request = new(Grab, Guid.NewGuid().ToString("N"), null, ProcessingType.NewOrder);
 
         Claim claim = await ClaimAsync(request, DateTimeOffset.UtcNow);
 
@@ -288,7 +302,7 @@ public sealed class ProcessingRepositoryTests(RelayDatabase database)
 
         await using RelayDbContext context = database.CreateContext();
         long orderId = await new OrderRepository(context).AddOrderAsync(Grab, envelope, Payload, Ct);
-        return (orderId, new ProcessingRequest(Grab, platformOrderId));
+        return (orderId, new ProcessingRequest(Grab, platformOrderId, null, ProcessingType.NewOrder));
     }
 
     private async Task AddEditAsync(long orderId)

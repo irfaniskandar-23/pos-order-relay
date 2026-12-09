@@ -126,7 +126,7 @@ public sealed class IngestService(
         await orders.AddEditVersionAsync(orderId.Value, rawBody, cancellationToken);
 
         OrderMessage message = MessageFor(platform, envelope, ProcessingType.Edit);
-        await outbox.AddAsync(orderId.Value, message, cancellationToken);
+        await outbox.AddAsync(orderId.Value, message, null, cancellationToken);
     }
 
     private async Task AddOrderWithMessageAsync(string platform, InboundEnvelope envelope, string rawBody, CancellationToken cancellationToken)
@@ -134,7 +134,7 @@ public sealed class IngestService(
         long orderId = await orders.AddOrderAsync(platform, envelope, rawBody, cancellationToken);
 
         OrderMessage message = MessageFor(platform, envelope, ProcessingType.NewOrder);
-        await outbox.AddAsync(orderId, message, cancellationToken);
+        await outbox.AddAsync(orderId, message, null, cancellationToken);
     }
 
     private static OrderMessage MessageFor(string platform, InboundEnvelope envelope, ProcessingType processingType)
