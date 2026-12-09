@@ -112,7 +112,7 @@ public class ProcessorTests(RunningSystem system)
     }
 
     /// <summary>
-    /// The edit meets version 1's lease, waits for it through the outbox, then syncs (ADR-0003 §6, M1.12b design).
+    /// The edit waits out version 1's lease, then syncs; a resent webhook row may add an EDIT row (ADR-0003 §6).
     /// </summary>
     [Fact]
     public async Task An_edit_that_meets_a_held_lease_waits_its_turn()
@@ -134,7 +134,7 @@ public class ProcessorTests(RunningSystem system)
         Assert.Equal(GrabOrderSamples.TeaCode, line.ItemCode);
         Assert.Equal(2, line.Quantity);
         IReadOnlyList<OutboxRow> edits = [.. (await ReadOutboxAsync(orderId)).Where(IsEdit)];
-        Assert.Equal(2, edits.Count);
+        Assert.True(edits.Count >= 2, $"Expected the webhook's EDIT and a reschedule, found {edits.Count}.");
         Assert.Contains(edits, IsRescheduled);
     }
 
