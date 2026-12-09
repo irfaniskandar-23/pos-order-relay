@@ -43,7 +43,7 @@ public sealed class ProcessingRepository(RelayDbContext context) : IProcessingRe
             .FirstAsync(cancellationToken);
 
         ClaimedOrder order = new(row.Id, latest.Version, latest.RawPayload, row.PlatformStoreId, row.AttemptCount, row.RerunCount, row.LeaseExpiresAt, row.PosOrderId);
-        return new Claim(order, ClaimState.Claimed);
+        return new Claim(order, ClaimState.Claimed, null);
     }
 
     public async Task<PosStoreRef?> FindStoreAsync(string platform, string platformStoreId, CancellationToken cancellationToken)
@@ -120,20 +120,34 @@ public sealed class ProcessingRepository(RelayDbContext context) : IProcessingRe
     {
         OrderState? state = await context.Orders
             .Where(order => order.PlatformOrderId == request.PlatformOrderId && order.Platform == request.Platform)
-            .Select(order => new OrderState(order.Status, order.NextTryAt))
+            .Select(order => new OrderState(order.Id, order.Status, order.NextTryAt, order.LeaseExpiresAt))
             .SingleOrDefaultAsync(cancellationToken);
 
         if (state is null)
         {
-            return new Claim(null, ClaimState.NotFound);
+            return new Claim(null, ClaimState.NotFound, null);
         }
 
         if (IsDue(state, now))
         {
-            return new Claim(null, ClaimState.LeaseHeld);
+            HeldLease held = new(state.Id, HeldUntil(state, now));
+            return new Claim(null, ClaimState.LeaseHeld, held);
         }
 
-        return new Claim(null, ClaimState.NotDue);
+        return new Claim(null, ClaimState.NotDue, null);
+    }
+
+    /// <summary>
+    /// A holder that finished between the claim and this read left no lease, so the wait ends now.
+    /// </summary>
+    private static DateTimeOffset HeldUntil(OrderState state, DateTimeOffset now)
+    {
+        if (state.LeaseExpiresAt is null)
+        {
+            return now;
+        }
+
+        return state.LeaseExpiresAt.Value;
     }
 
     private static bool IsDue(OrderState state, DateTimeOffset now)
@@ -189,8 +203,12 @@ public sealed class ProcessingRepository(RelayDbContext context) : IProcessingRe
     );
 
     private sealed record OrderState(
+        long Id,
+
         OrderStatus Status,
 
-        DateTimeOffset? NextTryAt
+        DateTimeOffset? NextTryAt,
+
+        DateTimeOffset? LeaseExpiresAt
     );
 }

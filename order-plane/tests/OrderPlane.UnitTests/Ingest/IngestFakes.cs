@@ -117,6 +117,8 @@ internal sealed class FakeOutboxRepository : IOutboxRepository
 {
     public List<(long OrderId, OrderMessage Message)> Rows { get; } = [];
 
+    public List<DateTimeOffset?> ScheduledTimes { get; } = [];
+
     public List<PendingMessage> Unsent { get; } = [];
 
     public List<long> Submitted { get; } = [];
@@ -127,9 +129,10 @@ internal sealed class FakeOutboxRepository : IOutboxRepository
 
     public bool FailWhenMarking { get; set; }
 
-    public Task AddAsync(long orderId, OrderMessage message, CancellationToken cancellationToken)
+    public Task AddAsync(long orderId, OrderMessage message, DateTimeOffset? scheduledAt, CancellationToken cancellationToken)
     {
         Rows.Add((orderId, message));
+        ScheduledTimes.Add(scheduledAt);
         return Task.CompletedTask;
     }
 

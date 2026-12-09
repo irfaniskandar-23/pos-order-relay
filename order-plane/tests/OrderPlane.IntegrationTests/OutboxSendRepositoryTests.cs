@@ -31,6 +31,22 @@ public sealed class OutboxSendRepositoryTests(RelayDatabase database)
     }
 
     [Fact]
+    public async Task A_scheduled_row_keeps_its_time_and_type()
+    {
+        (long orderId, _) = await AddOrderAsync();
+        DateTimeOffset scheduledAt = new(2026, 12, 9, 7, 0, 46, TimeSpan.Zero);
+        OrderMessage message = new(Grab, "any", "GF-123", ProcessingType.Edit);
+
+        await RunAsync(context => new OutboxRepository(context).AddAsync(orderId, message, scheduledAt, Ct));
+
+        await using RelayDbContext context = database.CreateContext();
+        OutboxMessage row = await context.OutboxMessages.SingleAsync(row => row.OrderId == orderId, Ct);
+        Assert.Equal(scheduledAt, row.ScheduledAt);
+        Assert.Equal(ProcessingType.Edit, row.ProcessingType);
+        Assert.Contains("\"processingType\":\"EDIT\"", row.Body, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Rows_of_other_orders_are_not_unsent_rows_of_this_one()
     {
         (long otherOrderId, _) = await AddOrderAsync();
@@ -133,7 +149,7 @@ public sealed class OutboxSendRepositoryTests(RelayDatabase database)
         OrderMessage message = new(Grab, "any", null, processingType);
 
         await using RelayDbContext context = database.CreateContext();
-        await new OutboxRepository(context).AddAsync(orderId, message, Ct);
+        await new OutboxRepository(context).AddAsync(orderId, message, null, Ct);
         return await context.OutboxMessages
             .Where(row => row.OrderId == orderId)
             .MaxAsync(row => row.Id, Ct);

@@ -37,6 +37,19 @@ public sealed class ProcessingRepositoryTests(RelayDatabase database)
     }
 
     [Fact]
+    public async Task A_leased_order_names_its_lease()
+    {
+        (long orderId, ProcessingRequest request) = await AddOrderAsync("1-STORE");
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        Claim first = await ClaimAsync(request, now);
+
+        Claim second = await ClaimAsync(request, now + TimeSpan.FromSeconds(1));
+
+        Assert.Equal(ClaimState.LeaseHeld, second.State);
+        Assert.Equal(new HeldLease(orderId, first.Order!.LeaseExpiresAt), second.Held);
+    }
+
+    [Fact]
     public async Task An_expired_lease_can_be_claimed_again()
     {
         (_, ProcessingRequest request) = await AddOrderAsync("1-STORE");

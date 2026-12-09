@@ -25,7 +25,7 @@ public sealed class OutboxRepository(RelayDbContext context) : IOutboxRepository
     /// </summary>
     private const int LastSendErrorLength = 1000;
 
-    public async Task AddAsync(long orderId, OrderMessage message, CancellationToken cancellationToken)
+    public async Task AddAsync(long orderId, OrderMessage message, DateTimeOffset? scheduledAt, CancellationToken cancellationToken)
     {
         string processingType = CodeConverter<ProcessingType>.ToCode(message.ProcessingType);
         OrderMessageDto body = new(message.Platform, message.PlatformOrderId, message.PlatformShortOrderNumber, processingType);
@@ -37,6 +37,11 @@ public sealed class OutboxRepository(RelayDbContext context) : IOutboxRepository
             Body = JsonSerializer.Serialize(body),
             TraceParent = CurrentTraceParent(),
         };
+        if (scheduledAt is not null)
+        {
+            row.ScheduledAt = scheduledAt.Value;
+        }
+
         context.OutboxMessages.Add(row);
 
         await context.SaveChangesAsync(cancellationToken);

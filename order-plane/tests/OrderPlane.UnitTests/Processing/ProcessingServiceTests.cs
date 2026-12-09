@@ -180,7 +180,7 @@ public sealed class ProcessingServiceTests
     [InlineData(ClaimState.NotFound)]
     public async Task Not_due_and_missing_orders_complete_without_writing(ClaimState state)
     {
-        _repository.NextClaim = new Claim(null, state);
+        _repository.NextClaim = new Claim(null, state, null);
 
         Settlement settlement = await ProcessAsync();
 
@@ -192,7 +192,7 @@ public sealed class ProcessingServiceTests
     [Fact]
     public async Task A_held_lease_leaves_the_message_for_its_lock()
     {
-        _repository.NextClaim = new Claim(null, ClaimState.LeaseHeld);
+        _repository.NextClaim = new Claim(null, ClaimState.LeaseHeld, null);
 
         Settlement settlement = await ProcessAsync();
 
@@ -360,7 +360,7 @@ public sealed class ProcessingServiceTests
     private static Claim Claimed(string rawPayload, int? posOrderId)
     {
         ClaimedOrder order = new(100245, 1, rawPayload, GrabOrderSamples.StoreId, 2, 0, _now.AddSeconds(45), posOrderId);
-        return new Claim(order, ClaimState.Claimed);
+        return new Claim(order, ClaimState.Claimed, null);
     }
 
     private async Task<Settlement> ProcessAsync()

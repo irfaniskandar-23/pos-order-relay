@@ -205,7 +205,7 @@ public sealed class IngestRepositoryTests(RelayDatabase database)
 
     private static async Task<bool> AddMessageAsync(Work work, long orderId, OrderMessage message)
     {
-        await work.Outbox.AddAsync(orderId, message, Ct);
+        await work.Outbox.AddAsync(orderId, message, null, Ct);
         return true;
     }
 

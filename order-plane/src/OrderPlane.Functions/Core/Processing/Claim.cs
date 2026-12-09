@@ -6,7 +6,18 @@ namespace OrderPlane.Functions.Core.Processing;
 public sealed record Claim(
     ClaimedOrder? Order,
 
-    ClaimState State
+    ClaimState State,
+
+    HeldLease? Held
+);
+
+/// <summary>
+/// Another run's lease, so this message can be rescheduled for after it (ADR-0003 §6, step 1).
+/// </summary>
+public sealed record HeldLease(
+    long OrderId,
+
+    DateTimeOffset ExpiresAt
 );
 
 public enum ClaimState

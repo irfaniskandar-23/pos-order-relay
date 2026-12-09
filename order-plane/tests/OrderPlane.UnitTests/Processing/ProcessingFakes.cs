@@ -9,7 +9,7 @@ namespace OrderPlane.UnitTests.Processing;
 /// </summary>
 internal sealed class FakeProcessingRepository : IProcessingRepository
 {
-    public Claim NextClaim { get; set; } = new(null, ClaimState.NotFound);
+    public Claim NextClaim { get; set; } = new(null, ClaimState.NotFound, null);
 
     public PosStoreRef? Store { get; set; }
 
