@@ -17,10 +17,10 @@ public class ProcessorTests(RunningSystem system)
     private const string GrabWebhook = "/webhooks/grab/orders";
 
     private const string ResultQuery = """
-        SELECT o.Status, o.ReasonCode, o.PosOrderId, r.PosCall, r.PosHttpResponseStatusCode
+        SELECT o.Status, o.ReasonCode, o.PosOrderId, r.PosCall, r.PosHttpResponseStatusCode, o.SyncedVersion, r.ReasonCode
         FROM dbo.Orders o
         OUTER APPLY (
-            SELECT TOP 1 PosCall, PosHttpResponseStatusCode FROM dbo.ProcessingResults
+            SELECT TOP 1 PosCall, PosHttpResponseStatusCode, ReasonCode FROM dbo.ProcessingResults
             WHERE OrderId = o.Id ORDER BY Id DESC
         ) r
         WHERE o.PlatformOrderId = @orderId AND o.Platform = 'grab'
@@ -46,6 +46,56 @@ public class ProcessorTests(RunningSystem system)
         Assert.Equal("ANSWERED", result.PosCall);
         PosOrderDto inPos = await FindInPosAsync(orderId);
         Assert.Equal(result.PosOrderId, inPos.PosOrderId);
+    }
+
+    /// <summary>
+    /// S4: an edit updates the POS order it already made, under the same number.
+    /// </summary>
+    [Fact]
+    public async Task An_edit_updates_the_completed_pos_order()
+    {
+        string storeId = await TestStores.AddAsync(system.App, Ct);
+        string orderId = NewOrderId();
+        await SendAsync(GrabOrderSamples.NewOrder(orderId, storeId, GrabOrderSamples.Tea(1)));
+        OrderResult first = await WaitForResultAsync(orderId);
+        Assert.Equal("COMPLETED", first.Status);
+
+        await SendAsync(GrabOrderSamples.Edit(orderId, storeId, GrabOrderSamples.Tea(3)));
+        OrderResult edited = await WaitForResultAsync(orderId);
+
+        Assert.Equal("COMPLETED", edited.Status);
+        Assert.Equal((short)2, edited.SyncedVersion);
+        Assert.Equal(first.PosOrderId, edited.PosOrderId);
+        PosOrderDto inPos = await FindInPosAsync(orderId);
+        Assert.Equal(first.PosOrderId, inPos.PosOrderId);
+        PosOrderLineDto line = Assert.Single(inPos.Lines);
+        Assert.Equal(3, line.Quantity);
+    }
+
+    /// <summary>
+    /// ADR-0003 action item 3: the POS saved a create without answering; the edit's 409 path leaves it holding the edit.
+    /// </summary>
+    [Fact]
+    public async Task A_pos_that_saved_without_answering_gets_the_edit()
+    {
+        string storeId = await TestStores.AddAsync(system.App, Ct);
+        string orderId = NewOrderId();
+        SampleItem slow = new("ZZTMO1", 1, 100, "", false);
+        await SendAsync(GrabOrderSamples.NewOrder(orderId, storeId, slow));
+        OrderResult timedOut = await WaitForResultAsync(orderId);
+        Assert.Equal("TIMEOUT", timedOut.ReasonCode);
+
+        await SendAsync(GrabOrderSamples.Edit(orderId, storeId, GrabOrderSamples.Tea(2)));
+        OrderResult edited = await WaitForResultAsync(orderId);
+
+        Assert.Equal("COMPLETED", edited.Status);
+        Assert.Null(edited.ReasonCode);
+        Assert.Equal("ALREADY_IN_POS", edited.ResultReasonCode);
+        PosOrderDto inPos = await FindInPosAsync(orderId);
+        Assert.Equal(edited.PosOrderId, inPos.PosOrderId);
+        PosOrderLineDto line = Assert.Single(inPos.Lines);
+        Assert.Equal(GrabOrderSamples.TeaCode, line.ItemCode);
+        Assert.Equal(2, line.Quantity);
     }
 
     [Fact]
@@ -192,7 +242,9 @@ public class ProcessorTests(RunningSystem system)
             ReadOrNull<string>(reader, 1),
             ReadOrNull<int?>(reader, 2),
             ReadOrNull<string>(reader, 3),
-            ReadOrNull<short?>(reader, 4));
+            ReadOrNull<short?>(reader, 4),
+            ReadOrNull<short?>(reader, 5),
+            ReadOrNull<string>(reader, 6));
     }
 
     private static T? ReadOrNull<T>(SqlDataReader reader, int column)
@@ -227,7 +279,11 @@ public class ProcessorTests(RunningSystem system)
 
         string? PosCall,
 
-        short? PosStatusCode
+        short? PosStatusCode,
+
+        short? SyncedVersion,
+
+        string? ResultReasonCode
     );
 
     private sealed record TokenResponseDto(
