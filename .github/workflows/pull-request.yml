@@ -106,6 +106,7 @@ jobs:
           az deployment group what-if
           --resource-group pos-order-relay
           --template-file infra/main.bicep
+          --parameters sqlAdminGroupId="${{ secrets.AZURE_SQL_ADMIN_GROUP_ID }}"
           --validation-level ProviderNoRbac
 
   # The one check the ruleset requires (ADR-0025 §2), so adding a job never means editing the ruleset.

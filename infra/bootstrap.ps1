@@ -13,7 +13,8 @@
        main.bicep's metric alerts, such as the free database's free-amount alert.
     4. Creates the two robot identities that GitHub Actions signs in as, with their roles and OIDC trust,
        and the custom role that lets the previewer run what-if.
-    5. Saves the IDs the workflows sign in with as GitHub secrets.
+    5. Creates the SQL admin group, with the deployer and the signed-in owner in it (ADR-0010 §1).
+    6. Saves the IDs the workflows sign in with, and the SQL admin group's ID, as GitHub secrets.
 
     The admin API's Entra setup (ADR-0022 action item 3) joins this script in M4, with the admin API.
 #>
@@ -164,11 +165,30 @@ $onlyAppsAndNoAdminRoles = @(
 ) -join ''
 Grant-Role $deployer 'Role Based Access Control Administrator' $onlyAppsAndNoAdminRoles
 
-# --- 5. GitHub secrets ---
+# --- 5. SQL admin group ---
+# The SQL server's Entra admin is this group, so both the deployer (migrations, the apps' users) and the owner
+# (one-off SQL, such as demo data) can sign in. Bicep names the group by its ID; it can't create Entra groups.
+$sqlAdminGroupName = 'pos-order-relay-sql-admins'
+$sqlAdminGroupId = az ad group list --display-name $sqlAdminGroupName --query '[0].id' --output tsv
+if (-not $sqlAdminGroupId) {
+    $sqlAdminGroupId = az ad group create --display-name $sqlAdminGroupName --mail-nickname $sqlAdminGroupName `
+        --query id --output tsv
+    Write-Host "Group: $sqlAdminGroupName created"
+}
+$ownerId = az ad signed-in-user show --query id --output tsv
+foreach ($memberId in $deployer.principalId, $ownerId) {
+    if ((az ad group member check --group $sqlAdminGroupId --member-id $memberId --query value --output tsv) -ne 'true') {
+        az ad group member add --group $sqlAdminGroupId --member-id $memberId --output none
+    }
+}
+Write-Host "Group: $sqlAdminGroupName holds the deployer and the owner"
+
+# --- 6. GitHub secrets ---
 # These are IDs, not passwords: the OIDC trust above is what protects the sign-in. They're kept as secrets,
 # as Microsoft's steps advise, so GitHub hides them in this public repository's logs.
 gh secret set AZURE_TENANT_ID --repo $Repository --body $account.tenantId
 gh secret set AZURE_SUBSCRIPTION_ID --repo $Repository --body $account.id
 gh secret set AZURE_PREVIEWER_CLIENT_ID --repo $Repository --body $previewer.clientId
 gh secret set AZURE_DEPLOYER_CLIENT_ID --repo $Repository --body $deployer.clientId
+gh secret set AZURE_SQL_ADMIN_GROUP_ID --repo $Repository --body $sqlAdminGroupId
 Write-Host 'GitHub secrets: saved. Done.'

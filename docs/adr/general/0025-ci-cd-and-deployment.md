@@ -1,7 +1,7 @@
 # ADR-0025: CI/CD and deployment: test in containers, deploy only what changed, straight to live
 
 - **Status:** Accepted
-- **Date:** 2026-12-04. Revised 2026-12-05: the build checks the Bicep, §5 corrects what the previewer needs, §6 lists everything the bootstrap script sets up, §4 adds the root build files and counts changes since the last deploy that succeeded, and §8 decides how each build is identified ([Q13](../../open-questions.md)). Revised 2026-12-06: the relay database's migrations joined the deploy order (§4).
+- **Date:** 2026-12-04. Revised 2026-12-05: the build checks the Bicep, §5 corrects what the previewer needs, §6 lists everything the bootstrap script sets up, §4 adds the root build files and counts changes since the last deploy that succeeded, and §8 decides how each build is identified ([Q13](../../open-questions.md)). Revised 2026-12-06: the relay database's migrations joined the deploy order (§4). Revised 2026-12-09: the bootstrap script creates the SQL admin group (§6).
 - **Deciders:** Project owner
 
 ## Context
@@ -98,7 +98,8 @@ Pull requests from forks get no sign-in.
 **Both are created once by [`infra/bootstrap.ps1`](../../../infra/bootstrap.ps1)**, run from the owner's laptop with `az login`. Bicep can't create the identity that runs it. The script also:
 - registers the resource providers the Bicep uses, which the deployer can't do from inside the resource group;
 - creates the resource group and its $1 budget alert ([ADR-0008](0008-zero-cost-hosting.md#decision));
-- saves the IDs the workflows sign in with as GitHub secrets. They're IDs, not passwords, and as secrets GitHub hides them in this public repository's logs;
+- creates the SQL admin group with the deployer and the owner in it ([ADR-0010 §1](0010-security-boundaries.md#1-our-code--azure-resources-managed-identity)). Bicep can't create Entra groups;
+- saves the IDs the workflows sign in with, and the SQL admin group's ID, as GitHub secrets. They're IDs, not passwords, and as secrets GitHub hides them in this public repository's logs;
 - from M4, creates the Entra setup from [ADR-0010](0010-security-boundaries.md#action-items) ([ADR-0022 action item 3](../order-plane/0022-order-plane-security.md#action-items)).
 
 It's rerun after a rebuild, a new subscription or a renamed repository.

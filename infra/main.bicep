@@ -4,6 +4,9 @@
 
 param location string = resourceGroup().location
 
+// The SQL admin group made by infra/bootstrap.ps1, passed in by the workflows (ADR-0010 §1).
+param sqlAdminGroupId string
+
 // Site and storage names are global in Azure, so each ends with a code unique to this resource group.
 var uniqueCode = uniqueString(resourceGroup().id)
 
@@ -259,12 +262,6 @@ resource orderPlaneReceivesOrders 'Microsoft.Authorization/roleAssignments@2022-
 
 // --- The relay database: Azure SQL free tier (ADR-0008) ---
 
-// The robot the deploy signs in as (infra/bootstrap.ps1). It's the server's only admin, so it can
-// apply migrations and create the apps' users (ADR-0026 §3).
-resource deployer 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' existing = {
-  name: 'github-deployer'
-}
-
 // Entra sign-in only: no SQL password exists (ADR-0010).
 resource sqlServer 'Microsoft.Sql/servers@2023-08-01' = {
   name: 'posrelay-${uniqueCode}'
@@ -275,11 +272,11 @@ resource sqlServer 'Microsoft.Sql/servers@2023-08-01' = {
     administrators: {
       administratorType: 'ActiveDirectory'
       azureADOnlyAuthentication: true
-      // An application admin is named by its client ID
-      // (https://learn.microsoft.com/azure/azure-sql/database/authentication-aad-configure#set-microsoft-entra-admin).
-      principalType: 'Application'
-      login: deployer.name
-      sid: deployer.properties.clientId
+      // A group, so the deployer (migrations, the apps' users, ADR-0026 §3) and the owner (one-off SQL)
+      // are both admins. A group admin is named by its object ID (ADR-0010 §1).
+      principalType: 'Group'
+      login: 'pos-order-relay-sql-admins'
+      sid: sqlAdminGroupId
       tenantId: tenant().tenantId
     }
   }

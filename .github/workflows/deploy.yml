@@ -131,6 +131,7 @@ jobs:
           az deployment group create
           --resource-group "$RESOURCE_GROUP"
           --template-file infra/main.bicep
+          --parameters sqlAdminGroupId="${{ secrets.AZURE_SQL_ADMIN_GROUP_ID }}"
           --output none
 
       # The names end with a code Bicep makes unique to the resource group (infra/main.bicep).
