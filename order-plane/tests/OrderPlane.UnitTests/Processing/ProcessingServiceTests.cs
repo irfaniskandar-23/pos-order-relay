@@ -212,7 +212,7 @@ public sealed class ProcessingServiceTests
 
     private static Claim Claimed(string rawPayload)
     {
-        ClaimedOrder order = new(100245, 1, rawPayload, GrabOrderSamples.StoreId, 2, 0, _now.AddSeconds(45));
+        ClaimedOrder order = new(100245, 1, rawPayload, GrabOrderSamples.StoreId, 2, 0, _now.AddSeconds(45), null);
         return new Claim(order, ClaimState.Claimed);
     }
 

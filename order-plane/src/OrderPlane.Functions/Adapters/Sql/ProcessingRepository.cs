@@ -22,7 +22,7 @@ public sealed class ProcessingRepository(RelayDbContext context) : IProcessingRe
             .SqlQuery<ClaimRow>($"""
                 UPDATE dbo.Orders
                 SET LeaseExpiresAt = {leaseUntil}
-                OUTPUT inserted.Id, inserted.PlatformStoreId, inserted.AttemptCount, inserted.RerunCount, inserted.LeaseExpiresAt
+                OUTPUT inserted.Id, inserted.PlatformStoreId, inserted.AttemptCount, inserted.RerunCount, inserted.LeaseExpiresAt, inserted.PosOrderId
                 WHERE Platform = {request.Platform}
                   AND PlatformOrderId = {request.PlatformOrderId}
                   AND (LeaseExpiresAt IS NULL OR LeaseExpiresAt < {now})
@@ -42,7 +42,7 @@ public sealed class ProcessingRepository(RelayDbContext context) : IProcessingRe
             .Select(version => new LatestVersion(version.Version, version.RawPayload))
             .FirstAsync(cancellationToken);
 
-        ClaimedOrder order = new(row.Id, latest.Version, latest.RawPayload, row.PlatformStoreId, row.AttemptCount, row.RerunCount, row.LeaseExpiresAt);
+        ClaimedOrder order = new(row.Id, latest.Version, latest.RawPayload, row.PlatformStoreId, row.AttemptCount, row.RerunCount, row.LeaseExpiresAt, row.PosOrderId);
         return new Claim(order, ClaimState.Claimed);
     }
 
@@ -75,13 +75,18 @@ public sealed class ProcessingRepository(RelayDbContext context) : IProcessingRe
     }
 
     /// <summary>
-    /// Every condition becomes SQL's <c>CASE</c>. A newer version keeps the status: the edit's own message syncs it (ADR-0003 §6, step 7).
+    /// A newer version keeps the status (ADR-0003 §6, step 7); a completed order keeps no reason (CK_Orders_ReasonCode).
     /// </summary>
     private void Record(UpdateSettersBuilder<Order> setters, ResultWrite write, DateTimeOffset now)
     {
         short claimed = write.Version;
         OrderStatus status = write.Status;
         string? reasonCode = write.ReasonCode;
+        if (status == OrderStatus.Completed)
+        {
+            reasonCode = null;
+        }
+
         DateTimeOffset? nextTryAt = write.NextTryAt;
 
         setters.SetProperty(order => order.StatusChangedAt, order => context.OrderVersions.Any(version => version.OrderId == order.Id && version.Version > claimed) || order.Status == status ? order.StatusChangedAt : now);
@@ -173,6 +178,8 @@ public sealed class ProcessingRepository(RelayDbContext context) : IProcessingRe
         public short RerunCount { get; set; }
 
         public DateTimeOffset LeaseExpiresAt { get; set; }
+
+        public int? PosOrderId { get; set; }
     }
 
     private sealed record LatestVersion(

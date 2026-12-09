@@ -1,7 +1,7 @@
 namespace OrderPlane.Functions.Core.Processing;
 
 /// <summary>
-/// An order this run holds the lease on, with its latest version (ADR-0003 §6, step 1).
+/// An order this run holds the lease on, with its latest version and POS number once synced (ADR-0003 §6).
 /// </summary>
 public sealed record ClaimedOrder(
     long OrderId,
@@ -16,5 +16,7 @@ public sealed record ClaimedOrder(
 
     short RerunCount,
 
-    DateTimeOffset LeaseExpiresAt
+    DateTimeOffset LeaseExpiresAt,
+
+    int? PosOrderId
 );
