@@ -145,7 +145,7 @@ public sealed class ProcessingService(
     {
         PosAnswer found = await pos.FindAsync(call.Order.ExternalOrderId, call.PosKey, cancellationToken);
         int durationMs = created.DurationMs + found.DurationMs;
-        Decision lookup = ResultRules.Decide(found);
+        Decision lookup = LookupDecision(found);
         if (lookup.Status != OrderStatus.Completed)
         {
             PosAnswer failed = found with { DurationMs = durationMs };
@@ -164,6 +164,20 @@ public sealed class ProcessingService(
         }
 
         return write with { ReasonCode = ReasonCodes.AlreadyInPos };
+    }
+
+    /// <summary>
+    /// The 409 proved the POS holds the order, so a refused lookup is a POS error, never a rejection (M1.12a design).
+    /// </summary>
+    private static Decision LookupDecision(PosAnswer found)
+    {
+        Decision decision = ResultRules.Decide(found);
+        if (decision.Status == OrderStatus.Rejected)
+        {
+            return ResultRules.PosError();
+        }
+
+        return decision;
     }
 
     /// <summary>

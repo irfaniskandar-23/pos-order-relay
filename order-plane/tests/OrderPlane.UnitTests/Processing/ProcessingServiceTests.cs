@@ -303,6 +303,20 @@ public sealed class ProcessingServiceTests
     }
 
     [Fact]
+    public async Task A_409_whose_lookup_is_refused_is_a_pos_error()
+    {
+        _pos.CreateAnswer = Conflict();
+        _pos.FindAnswer = PosAnswer.Answered(400, null, "bad id", 10);
+
+        await ProcessAsync();
+
+        ResultWrite write = Assert.Single(_repository.Writes);
+        Assert.Equal(["create", "find"], _pos.Calls);
+        Assert.Equal(OrderStatus.RetryScheduled, write.Status);
+        Assert.Equal(ReasonCodes.PosError, write.ReasonCode);
+    }
+
+    [Fact]
     public async Task A_lookup_without_a_pos_number_is_a_pos_error()
     {
         _pos.CreateAnswer = Conflict();
