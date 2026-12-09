@@ -71,7 +71,7 @@ public static class ResultRules
         return new Decision(OrderStatus.Completed, null, UsesAttempt: true);
     }
 
-    private static Decision PosError()
+    public static Decision PosError()
     {
         return new Decision(OrderStatus.RetryScheduled, ReasonCodes.PosError, UsesAttempt: true);
     }

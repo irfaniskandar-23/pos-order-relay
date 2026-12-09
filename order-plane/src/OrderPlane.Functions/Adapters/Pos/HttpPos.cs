@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -9,11 +10,15 @@ using PosApi;
 namespace OrderPlane.Functions.Adapters.Pos;
 
 /// <summary>
-/// One call to the POS, with the client's timeout and no retry handler: the processor classifies every outcome (ADR-0003 §7).
+/// Calls to the POS, each with the client's timeout and no retry handler: the processor classifies every outcome (ADR-0003 §7).
 /// </summary>
 public sealed class HttpPos(HttpClient client) : IPos
 {
     private const string CreatePath = "orders";
+
+    private const string FindPath = "orders/{0}";
+
+    private const string UpdatePath = "orders/{0}";
 
     /// <summary>
     /// A success must name the POS's number; one that doesn't is not taken as created.
@@ -25,12 +30,37 @@ public sealed class HttpPos(HttpClient client) : IPos
 
     public async Task<PosAnswer> CreateAsync(StandardOrder order, Guid posStoreId, string posKey, string idempotencyKey, CancellationToken cancellationToken)
     {
-        PosOrderRequestDto body = PosOrderMapper.ToRequest(order, posStoreId.ToString());
         using HttpRequestMessage request = new(HttpMethod.Post, CreatePath);
+        AddOrder(request, order, posStoreId, posKey, idempotencyKey);
+        return await SendAsync(request, cancellationToken);
+    }
+
+    public async Task<PosAnswer> FindAsync(string externalOrderId, string posKey, CancellationToken cancellationToken)
+    {
+        string path = string.Format(CultureInfo.InvariantCulture, FindPath, Uri.EscapeDataString(externalOrderId));
+        using HttpRequestMessage request = new(HttpMethod.Get, path);
+        request.Headers.Add(PosHeaders.ApiKey, posKey);
+        return await SendAsync(request, cancellationToken);
+    }
+
+    public async Task<PosAnswer> UpdateAsync(StandardOrder order, Guid posStoreId, int posOrderId, string posKey, string idempotencyKey, CancellationToken cancellationToken)
+    {
+        string path = string.Format(CultureInfo.InvariantCulture, UpdatePath, posOrderId);
+        using HttpRequestMessage request = new(HttpMethod.Put, path);
+        AddOrder(request, order, posStoreId, posKey, idempotencyKey);
+        return await SendAsync(request, cancellationToken);
+    }
+
+    private static void AddOrder(HttpRequestMessage request, StandardOrder order, Guid posStoreId, string posKey, string idempotencyKey)
+    {
+        PosOrderRequestDto body = PosOrderMapper.ToRequest(order, posStoreId.ToString());
         request.Headers.Add(PosHeaders.ApiKey, posKey);
         request.Headers.Add(PosHeaders.IdempotencyKey, idempotencyKey);
         request.Content = JsonContent.Create(body);
+    }
 
+    private async Task<PosAnswer> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
         var timer = Stopwatch.StartNew();
         try
         {

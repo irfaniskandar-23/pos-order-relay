@@ -213,7 +213,53 @@ public sealed class ProcessingRepositoryTests(RelayDatabase database)
         Assert.Single(await ResultsAsync(orderId));
     }
 
+    [Fact]
+    public async Task A_claim_carries_the_pos_number_of_a_synced_order()
+    {
+        (string platformStoreId, PosStoreRef store) = await AddStoreAsync();
+        (_, ProcessingRequest request) = await AddOrderAsync(platformStoreId);
+        Claim first = await ClaimAsync(request, DateTimeOffset.UtcNow);
+        Assert.Null(first.Order!.PosOrderId);
+        await WriteAsync(Completed(first.Order!, store));
+        await RestartWithEditAsync(request.PlatformOrderId);
+
+        Claim second = await ClaimAsync(request, DateTimeOffset.UtcNow);
+
+        Assert.Equal(ClaimState.Claimed, second.State);
+        Assert.Equal(123456, second.Order!.PosOrderId);
+        Assert.Equal((short)2, second.Order.Version);
+    }
+
+    /// <summary>
+    /// A completed order has no reason (CK_Orders_ReasonCode); the run's reason stays on its result row.
+    /// </summary>
+    [Fact]
+    public async Task A_completed_result_with_a_reason_leaves_the_order_without_one()
+    {
+        (string platformStoreId, PosStoreRef store) = await AddStoreAsync();
+        (long orderId, ProcessingRequest request) = await AddOrderAsync(platformStoreId);
+        Claim claim = await ClaimAsync(request, DateTimeOffset.UtcNow);
+        ResultWrite write = Completed(claim.Order!, store) with { ReasonCode = ReasonCodes.AlreadyInPos };
+
+        bool written = await WriteAsync(write);
+
+        Assert.True(written);
+        Order order = await OrderAsync(orderId);
+        Assert.Equal(OrderStatus.Completed, order.Status);
+        Assert.Null(order.ReasonCode);
+        ProcessingResult row = Assert.Single(await ResultsAsync(orderId));
+        Assert.Equal(ReasonCodes.AlreadyInPos, row.ReasonCode);
+    }
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private async Task RestartWithEditAsync(string platformOrderId)
+    {
+        await using RelayDbContext context = database.CreateContext();
+        OrderRepository orders = new(context);
+        long? orderId = await orders.RestartForEditAsync(Grab, platformOrderId, Ct);
+        await orders.AddEditVersionAsync(orderId!.Value, """{"orderID":"edited"}""", Ct);
+    }
 
     private static ResultWrite Completed(ClaimedOrder order, PosStoreRef store)
     {

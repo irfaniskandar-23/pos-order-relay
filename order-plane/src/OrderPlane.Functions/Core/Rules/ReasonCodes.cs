@@ -20,4 +20,9 @@ public static class ReasonCodes
     public const string MappingFailed = "MAPPING_FAILED";
 
     public const string PosKeyMissing = "POS_KEY_MISSING";
+
+    /// <summary>
+    /// A completed run that found the order already in the POS, after a 409 (data model: ProcessingResults).
+    /// </summary>
+    public const string AlreadyInPos = "ALREADY_IN_POS";
 }

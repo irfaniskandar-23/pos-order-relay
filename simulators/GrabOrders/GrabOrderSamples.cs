@@ -51,6 +51,14 @@ public static class GrabOrderSamples
         return Order(orderId, StoreId, true, [Tea(teaQuantity)]);
     }
 
+    /// <summary>
+    /// An edit for a given store, so each test can use its own store.
+    /// </summary>
+    public static string Edit(string orderId, string storeId, params IReadOnlyList<SampleItem> items)
+    {
+        return Order(orderId, storeId, true, items);
+    }
+
     private static string Order(string orderId, string storeId, bool isEdit, IReadOnlyList<SampleItem> items)
     {
         int subtotal = items.Sum(LineTotal);

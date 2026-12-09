@@ -36,17 +36,39 @@ internal sealed class FakeProcessingRepository : IProcessingRepository
 
 internal sealed class FakePos : IPos
 {
-    public PosAnswer Answer { get; set; } = PosAnswer.Answered(201, 123456, null, 40);
+    public PosAnswer CreateAnswer { get; set; } = PosAnswer.Answered(201, 123456, null, 40);
 
-    public int Calls { get; private set; }
+    public PosAnswer FindAnswer { get; set; } = PosAnswer.Answered(200, 123456, null, 20);
 
-    public string? LastIdempotencyKey { get; private set; }
+    public PosAnswer UpdateAnswer { get; set; } = PosAnswer.Answered(200, 123456, null, 50);
+
+    public List<string> Calls { get; } = [];
+
+    public string? CreateKey { get; private set; }
+
+    public string? UpdateKey { get; private set; }
+
+    public int? UpdatedPosOrderId { get; private set; }
 
     public Task<PosAnswer> CreateAsync(StandardOrder order, Guid posStoreId, string posKey, string idempotencyKey, CancellationToken cancellationToken)
     {
-        Calls++;
-        LastIdempotencyKey = idempotencyKey;
-        return Task.FromResult(Answer);
+        Calls.Add("create");
+        CreateKey = idempotencyKey;
+        return Task.FromResult(CreateAnswer);
+    }
+
+    public Task<PosAnswer> FindAsync(string externalOrderId, string posKey, CancellationToken cancellationToken)
+    {
+        Calls.Add("find");
+        return Task.FromResult(FindAnswer);
+    }
+
+    public Task<PosAnswer> UpdateAsync(StandardOrder order, Guid posStoreId, int posOrderId, string posKey, string idempotencyKey, CancellationToken cancellationToken)
+    {
+        Calls.Add("update");
+        UpdateKey = idempotencyKey;
+        UpdatedPosOrderId = posOrderId;
+        return Task.FromResult(UpdateAnswer);
     }
 }
 
