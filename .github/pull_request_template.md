@@ -1,33 +1,33 @@
-## Outcome and scope
-<!-- One or two sentences: what this PR changes, and what it leaves for later. Link the spec, plan or ADR instead of repeating them. -->
+## What this PR does
+<!-- 2 to 4 short bullets in plain words, one idea each. Link the plan or spec in the first bullet. End with what's left for later, if anything. -->
+-
 
-## Decisions for the owner
-<!-- Every call the author couldn't make: an open question, a review finding that needs a ruling, a trade-off. Most important first. Write "None" if there are none.
-     Only the owner fills in "Owner's decision". A blank cell means the decision is still open. -->
-| Decision needed | Options and recommendation | Owner's decision |
-|---|---|---|
-| | | |
+## Decisions
+<!-- The calls the owner made while this was planned and built, one bullet each:
+     "Decided: <what>, because <why>."
+     A call the owner hasn't made yet: "Open: <question>? Recommended: <option>." Only the owner turns Open into Decided.
+     Write "None" if there were no calls. -->
+-
 
-## Start here
-<!-- Up to three places to begin, each with the question to answer there. This is a way in, not the whole review: the full diff still gets read.
-     1. `path/to/File.cs` (`Method` or a line range): does ...?
-     Generated files: name them, and point at any handwritten lines inside them (for example, a migration's SQL next to its generated designer and snapshot). -->
+## Where to look
+<!-- Up to 3 places to read first. Each one: a link to the file (with a line range where it helps), then one short question.
+     For a generated file, say it's generated and link the handwritten part instead. Then read the rest of the diff. -->
+1.
 
-## Evidence and gaps
-<!-- Proven: the tests or scenarios that prove the outcome, and what they showed. For example, S3: `DuplicateWebhookTests`, scenario suite 50/50 locally.
-     Not verified yet: anything not run, including checks that can only happen after deploy. Write "None" if nothing is left. -->
-- **Proven:**
-- **Not verified yet:**
+## How it's proven
+<!-- 1 to 3 bullets: the test, scenario or check that proves each point above.
+     Add "Not yet: ..." for anything unchecked, such as a check after deploy. -->
+-
 
 <details>
 <summary>AI review log</summary>
 
-<!-- Optional: the full review findings, if they're long. A finding that needs the owner's call also goes in "Decisions for the owner". -->
+<!-- Optional: the full review findings, when there are many. -->
 
 </details>
 
 ## Before merging
 <!-- Only the owner ticks these. -->
-- [ ] Every row in "Decisions for the owner" has my decision
-- [ ] I read the full diff, beginning with "Start here"
+- [ ] No decision is left "Open"
+- [ ] I read the full diff, starting with "Where to look"
 - [ ] Nothing here goes against an ADR, or the ADR is changed in this PR

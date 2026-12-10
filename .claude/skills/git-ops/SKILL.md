@@ -94,10 +94,12 @@ When `finishing-a-development-branch` runs, its PR option goes through this stag
    - Does anything need explaining that the description doesn't cover?
 3. **Size check.** If the diff has grown past one sitting, propose a split, or explain which parts must stay together and why (for example, a migration and the code that first uses it).
 4. **Validate:** build, run the tests that prove the outcome, and run the link check if docs changed. Note what ran, its result, and what remains unverified, including checks that can only happen after deploy.
-5. **Draft the body from [the template](../../../.github/pull_request_template.md):**
-   - Every call you couldn't make goes in "Decisions for the owner", with the options and your recommendation. Leave the "Owner's decision" cell empty.
+5. **Draft the body from [the template](../../../.github/pull_request_template.md).** Write for a reviewer who has none of the conversation's context:
+   - **Short bullets, one idea each.** No paragraphs. Link the plan, spec or ADR rather than explaining it.
+   - **Decisions:** record each call the owner made in the conversation as `Decided:`, with a short reason. Ask the owner about any remaining call before opening the PR. If one is still open, write it as `Open:` with your recommendation. Never mark an Open call as Decided yourself.
+   - **Where to look:** link each file to the branch, with a line range where it helps: `https://github.com/<owner>/<repo>/blob/<branch>/<path>#L<start>-L<end>`. Give each link one short question. For a generated file, link the handwritten part.
+   - **How it's proven:** one bullet per proof, plus `Not yet:` for anything unchecked.
    - Never tick "Before merging".
-   - In "Start here", name generated files and point at any handwritten lines inside them.
 6. **Show the owner, then wait.** Show the outcome, the diff stat, the commit list, the validation results, the draft body, and the count of unresolved decisions.
 7. **On approval to publish:**
    ```bash
