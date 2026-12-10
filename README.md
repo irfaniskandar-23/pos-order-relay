@@ -2,7 +2,7 @@
 
 Get delivery-platform orders into a restaurant POS reliably, and give support a clear view of every order. Built on Azure Functions, Azure Service Bus, Azure SQL and an ASP.NET Core + React ops portal.
 
-> **Status: M1 done, M2 next.** M0 set up the local run and CI/CD. M1 built the orders flow: the token endpoint, the webhook, the outbox, the processor, the Grab adapter and the mock POS, proven end to end by scenarios S1, S3 and S4 in CI. M2 adds recovery: retries, the circuit breaker, the sweep, alerts and the daily check ([release plan](docs/product/prd.md#10-release-plan)).
+> **Status: M2 done, M3 next.** M0 set up the local run and CI/CD. M1 built the orders flow: the token endpoint, the webhook, the outbox, the processor, the Grab adapter and the mock POS, proven end to end by scenarios S1, S3 and S4 in CI. M2 added recovery: retries, the circuit breaker, the sweep, alerts and the daily check, proven by S2, S5 and S7's check. M3 builds the ops portal ([release plan](docs/product/prd.md#10-release-plan)).
 
 ## The problem in one paragraph
 
