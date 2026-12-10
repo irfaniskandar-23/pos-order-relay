@@ -17,12 +17,12 @@ The demo is built around an outage, not the happy path. The POS goes down, yet n
 
 0. **Warm-up.** Call `/health/ready` until it returns 200. This wakes the free-tier SQL database, which can take up to about a minute.
 1. Send a lunch-rush burst of orders. Each one is acknowledged within 10 seconds ([S1](../product/prd.md#s1)).
-2. Switch the mock POS to `down`.
+2. Turn on the mock POS's `pos-outage` switch ([the switches](../superpowers/order-plane/specs/2026-12-10-m2-recovery-design.md#the-failure-mode-switches)).
 3. Orders wait as scheduled retries, the store's breaker opens, and the alert fires ([S2](../product/prd.md#s2)).
 4. Resend some orders: there's still only one POS order each ([S3](../product/prd.md#s3)). Send an edit, then resend an older edit: the POS keeps the newest version ([S4](../product/prd.md#s4)).
 5. Send an invalid order. It's rejected immediately, with a reason ([S5](../product/prd.md#s5)).
 6. Switch the POS back on. The health check finds it answering, and waiting orders drain by themselves, with no re-run needed.
-7. Make the POS fail one kind of order while answering everything else. Those orders end as `FAILED`.
+7. Send orders with the item code `ZZERR1`, which the POS always fails while answering everything else. Those orders end as `FAILED`.
 8. **On the ops page:** filter to Needs attention. The cards add up, the `FAILED` orders share one cause, and the invalid order says "fix first". Open one order and copy its evidence pack ([S6](../product/prd.md#s6), [S7](../product/prd.md#s7)).
 9. As admin, choose "Re-run all N matching" for the `FAILED` cause and confirm. After a refresh, every recoverable order is in the POS exactly once, with one audit entry each ([S8](../product/prd.md#s8)).
 10. A final tally prints how many orders were sent, how many are in the POS, how many are failed or waiting with a reason, and how many were lost: zero ([SM-2](../product/prd.md#9-success-metrics)).

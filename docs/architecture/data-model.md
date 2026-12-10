@@ -384,7 +384,7 @@ CREATE TABLE dbo.PosStoreBreakers (
 ```
 
 - **Renamed from `StoreBreakers`.** A breaker belongs to a POS store, and "store" on its own could mean a platform store.
-- **Created with its POS store**, in the same transaction as the `PosStores` row. The processor then only ever updates a breaker and never has to insert one, so two processors can't race to create it.
+- **Created by the processor on the store's first "POS down" result**, in the same transaction that counts it. A store with no row counts as closed, so stores set up before M2, or by hand, need nothing extra. The insert takes `UPDLOCK, HOLDLOCK` on the store's key, so two processors can't both create it, and `UQ_PosStoreBreakers_PosStoreId` backs that up.
 - **A separate table, not columns on `PosStores`.** The processor writes it often during an outage, while setup is written by an admin. Keeping them apart stops runtime state from blurring setup's `UpdatedAt`, and keeps the processor's updates off the setup rows.
 - **Two states, so `IsOpen bit`.** A half-open state was rejected in ADR-0003, because the health check is a single message, so "open, next health check at X" already covers it.
 - **Opening is a conditional update.** `ConsecutiveFailureCount` counts "POS down" results in a row (5xx, timeout, refused connection), and any success resets it. The `UPDATE` that takes the count to the threshold also sets `IsOpen`, `OpenedAt` and `NextHealthCheckAt`, `WHERE IsOpen = 0`. Only the run whose update changed the row writes the `HEALTH_CHECK` outbox message, so an outage produces exactly one health check.
@@ -612,6 +612,7 @@ CREATE TABLE dbo.OutboxMessages (
   - The processor can receive the message before that update runs. Its claim accepts `RECEIVED` for this reason, so an order can go straight from `RECEIVED` to `COMPLETED`.
   - The portal's timeline still shows "Queued", because the timeline is built from events, not statuses.
   - If the update never runs, the sweep sends a second copy, and the lease and duplicate rules make it harmless.
+  - `QUEUED` doesn't promise that no row is left unsent. An edit can save its row while an earlier send is still marking the order `QUEUED`, and the edit's own send can fail. The sweep sends that row, and if it never goes out, the order shows as Stuck after the margin ([M2](../superpowers/order-plane/specs/2026-12-10-m2-recovery-design.md#the-outbox-sweep)).
 - **`SendFailureCount` and `LastSendError` explain an order stuck in `RECEIVED`**, for example "send failed 3 times: *The messaging entity could not be found*". This is the raw error that [PRD OPS-5 and OPS-6](../product/prd.md#72-ops-portal-page) show. Only the latest error is kept, because the logs hold the rest.
 
 #### `dbo.ProcessingResults`
@@ -749,6 +750,8 @@ The portal reads only these objects, never the tables ([ADR-0014 §3](../adr/ops
 **Why `ops.OrderList` is a function, not a view.** Stuck depends on two margins, which are configuration like every other number ([ADR-0003 §11](../adr/order-plane/0003-order-plane.md#11-data-model)). A view can't take them as parameters. An inline table-valued function is a view with parameters: the portal and the daily check pass the same configured values, and tests pass tiny ones. `SELECT` on the `ops` schema covers it.
 
 `@Now` is a parameter too, so one page's table and cards are counted at the same moment ("as of 13:05"). The caller's clock is accurate enough for this, because the margins are minutes.
+
+**Until M3 builds the `ops` schema,** the daily check applies the same Stuck rule straight to `dbo.Orders`, in the order plane's own repository ([M2](../superpowers/order-plane/specs/2026-12-10-m2-recovery-design.md#the-daily-run)). It moves onto `ops.OrderList` when that function exists.
 
 ```sql
 CREATE FUNCTION ops.OrderList (@Now datetimeoffset(3), @QueuedStuckSeconds int, @RetryStuckSeconds int)

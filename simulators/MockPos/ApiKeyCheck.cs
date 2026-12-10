@@ -3,7 +3,7 @@ using PosApi;
 namespace MockPos;
 
 /// <summary>
-/// Refuses an order call without a known POS key, before its body is read (ADR-0022 §3).
+/// Refuses an order call with an unknown POS key, or a switch on for its customer (ADR-0022 §3, M2 design).
 /// </summary>
 public static class ApiKeyCheck
 {
@@ -26,6 +26,21 @@ public static class ApiKeyCheck
         {
             context.Response.StatusCode = StatusCodes.Status401Unauthorized;
             await context.Response.WriteAsJsonAsync(new PosErrorDto("The POS key is missing or unknown."));
+            return;
+        }
+
+        FailureSwitches switches = context.RequestServices.GetRequiredService<FailureSwitches>();
+        if (switches.IsOn(FailureSwitches.PosOutage, customerId.Value))
+        {
+            context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+            await context.Response.WriteAsJsonAsync(new PosErrorDto("The POS is down."));
+            return;
+        }
+
+        if (switches.IsOn(FailureSwitches.ExpiredKey, customerId.Value))
+        {
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            await context.Response.WriteAsJsonAsync(new PosErrorDto("The POS key has expired."));
             return;
         }
 

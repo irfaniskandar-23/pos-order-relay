@@ -1,4 +1,5 @@
 using OrderPlane.Functions.Core.Processing;
+using OrderPlane.Functions.Core.Recovery;
 
 namespace OrderPlane.Functions.Core.Ports;
 
@@ -15,4 +16,9 @@ public interface IProcessingRepository
     /// Returns <c>false</c>, writing nothing, when the lease is no longer this run's.
     /// </summary>
     Task<bool> WriteResultAsync(ResultWrite write, DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Empty when the order has no saved POS store, so there is nothing to check.
+    /// </summary>
+    Task<HealthCheckTarget?> FindHealthCheckTargetAsync(string platform, string platformOrderId, CancellationToken cancellationToken);
 }

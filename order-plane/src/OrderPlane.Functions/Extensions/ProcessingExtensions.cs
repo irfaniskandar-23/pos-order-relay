@@ -10,6 +10,7 @@ using OrderPlane.Functions.Adapters.Sql;
 using OrderPlane.Functions.Config;
 using OrderPlane.Functions.Core.Ports;
 using OrderPlane.Functions.Core.Processing;
+using OrderPlane.Functions.Core.Recovery;
 
 namespace Microsoft.Extensions.Hosting;
 
@@ -23,7 +24,7 @@ public static class ProcessingExtensions
     private const string LocalPosBaseAddress = "https+http://mock-pos";
 
     /// <summary>
-    /// The processor: its service, the SQL, the POS keys and the POS client (ADR-0003 §6).
+    /// The processor: its services, the SQL, the POS keys and the POS client (ADR-0003 §6, §9).
     /// </summary>
     public static IHostApplicationBuilder AddProcessing(this IHostApplicationBuilder builder)
     {
@@ -36,7 +37,10 @@ public static class ProcessingExtensions
 
         builder.Services.AddSingleton<IPosKeys, ConfiguredPosKeys>();
         builder.Services.AddScoped<IProcessingRepository, ProcessingRepository>();
+        builder.Services.AddScoped<IBreakerRepository, BreakerRepository>();
+        builder.Services.AddScoped<IRecoveryRepository, RecoveryRepository>();
         builder.Services.AddScoped<ProcessingService>();
+        builder.Services.AddScoped<HealthCheckService>();
 
         Uri posBaseAddress = ReadPosBaseAddress(builder.Configuration);
         builder.Services.AddHttpClient<IPos, HttpPos>((services, client) => ConfigurePosClient(services, client, posBaseAddress))

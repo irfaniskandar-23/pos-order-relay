@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using OrderPlane.Functions.Core.Ports;
 using OrderPlane.Functions.Core.Processing;
+using OrderPlane.Functions.Core.Recovery;
 
 namespace OrderPlane.UnitTests.Processing;
 
@@ -17,6 +18,8 @@ internal sealed class FakeProcessingRepository : IProcessingRepository
 
     public List<ResultWrite> Writes { get; } = [];
 
+    public HealthCheckTarget? HealthCheckTarget { get; set; }
+
     public Task<Claim> ClaimAsync(ProcessingRequest request, DateTimeOffset now, DateTimeOffset leaseUntil, CancellationToken cancellationToken)
     {
         return Task.FromResult(NextClaim);
@@ -31,6 +34,11 @@ internal sealed class FakeProcessingRepository : IProcessingRepository
     {
         Writes.Add(write);
         return Task.FromResult(WriteSucceeds);
+    }
+
+    public Task<HealthCheckTarget?> FindHealthCheckTargetAsync(string platform, string platformOrderId, CancellationToken cancellationToken)
+    {
+        return Task.FromResult(HealthCheckTarget);
     }
 }
 
@@ -114,5 +122,107 @@ internal sealed class CountingLogger<T> : ILogger<T>
         {
             Warnings++;
         }
+    }
+}
+
+/// <summary>
+/// One store's breaker, recording each call so tests read what the run did to it.
+/// </summary>
+internal sealed class FakeBreakerRepository : IBreakerRepository
+{
+    public BreakerState? State { get; set; } = new(false, null, null);
+
+    public bool OpensOnDown { get; set; }
+
+    public bool Moves { get; set; } = true;
+
+    public List<string> Calls { get; } = [];
+
+    public DateTimeOffset? RecordedHealthCheckAt { get; private set; }
+
+    public Task<BreakerState?> FindAsync(Guid posStoreId, CancellationToken cancellationToken)
+    {
+        return Task.FromResult(State);
+    }
+
+    public Task<bool> RecordDownAsync(Guid posStoreId, short threshold, DateTimeOffset now, DateTimeOffset nextHealthCheckAt, CancellationToken cancellationToken)
+    {
+        Calls.Add("down");
+        RecordedHealthCheckAt = nextHealthCheckAt;
+        return Task.FromResult(OpensOnDown);
+    }
+
+    public Task RecordUpAsync(Guid posStoreId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        Calls.Add("up");
+        return Task.CompletedTask;
+    }
+
+    public Task<bool> CloseAsync(Guid posStoreId, DateTimeOffset seenNextHealthCheckAt, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        Calls.Add("close");
+        return Task.FromResult(Moves);
+    }
+
+    public Task<bool> RescheduleHealthCheckAsync(Guid posStoreId, DateTimeOffset seenNextHealthCheckAt, DateTimeOffset next, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        Calls.Add("reschedule");
+        RecordedHealthCheckAt = next;
+        return Task.FromResult(Moves);
+    }
+}
+
+/// <summary>
+/// Releases the orders it's given, recording which store asked.
+/// </summary>
+internal sealed class FakeRecoveryRepository : IRecoveryRepository
+{
+    public List<ReleasedOrder> Parked { get; } = [];
+
+    public List<Guid> ReleasedFor { get; } = [];
+
+    public Task<IReadOnlyList<ReleasedOrder>> ReleaseParkedAsync(Guid posStoreId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        ReleasedFor.Add(posStoreId);
+        IReadOnlyList<ReleasedOrder> released = [.. Parked];
+        return Task.FromResult(released);
+    }
+
+    public int StuckCount { get; set; }
+
+    public List<StoreFailureRate> Rates { get; } = [];
+
+    public (DateTimeOffset From, DateTimeOffset To)? RateWindow { get; private set; }
+
+    public Task<IReadOnlyList<ReleasedOrder>> ReleaseOnePerStoreAsync(DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<ReleasedOrder> released = [.. Parked];
+        return Task.FromResult(released);
+    }
+
+    public Task<int> CountStuckAsync(DateTimeOffset now, TimeSpan queuedMargin, TimeSpan retryMargin, CancellationToken cancellationToken)
+    {
+        return Task.FromResult(StuckCount);
+    }
+
+    public Task<IReadOnlyList<StoreFailureRate>> FailureRatesAsync(DateTimeOffset from, DateTimeOffset to, DateTimeOffset now, TimeSpan queuedMargin, TimeSpan retryMargin, CancellationToken cancellationToken)
+    {
+        RateWindow = (from, to);
+        IReadOnlyList<StoreFailureRate> rates = [.. Rates];
+        return Task.FromResult(rates);
+    }
+}
+
+/// <summary>
+/// Keeps every alert raised.
+/// </summary>
+internal sealed class FakeAlerts : IAlerts
+{
+    public List<DailyCheckFindings> Raised { get; } = [];
+
+    public Task RaiseDailyCheckAsync(DailyCheckFindings findings, CancellationToken cancellationToken)
+    {
+        Raised.Add(findings);
+        return Task.CompletedTask;
     }
 }

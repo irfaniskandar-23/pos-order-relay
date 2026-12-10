@@ -14,6 +14,7 @@ builder.AddRelayDatabase();
 builder.AddOrderQueue();
 builder.AddIngest();
 builder.AddProcessing();
+builder.AddRecovery();
 
 IHost host = builder.Build();
 await host.MigrateRelayDatabaseInDevelopmentAsync();

@@ -11,6 +11,8 @@ IResourceBuilder<AzureServiceBusResource> serviceBus = builder.AddAzureServiceBu
     .RunAsEmulator(emulator => emulator.WithSqlServer(sqlServer));
 serviceBus.AddServiceBusQueue("orders")
     .WithProperties(UseOrdersQueueSettings);
+serviceBus.AddServiceBusQueue("daily-check-alerts")
+    .WithProperties(UseAlertQueueSettings);
 
 IResourceBuilder<DotnetProjectResource> mockPos = builder.AddDotnetProject("mock-pos", "../../simulators/MockPos/MockPos.csproj")
     .WithHttpHealthCheck("/health")
@@ -39,4 +41,13 @@ static void UseOrdersQueueSettings(AzureServiceBusQueueResource queue)
 {
     queue.LockDuration = TimeSpan.FromMinutes(1);
     queue.MaxDeliveryCount = 10;
+}
+
+/// <summary>
+/// In Azure an alert message lives 12 hours (Bicep); the emulator allows at most 1 hour.
+/// <see href="https://learn.microsoft.com/azure/service-bus-messaging/overview-emulator#usage-quotas"/>
+/// </summary>
+static void UseAlertQueueSettings(AzureServiceBusQueueResource queue)
+{
+    queue.DefaultMessageTimeToLive = TimeSpan.FromHours(1);
 }

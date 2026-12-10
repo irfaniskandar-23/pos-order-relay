@@ -1,7 +1,7 @@
 # ADR-0008: Run live on Azure free tiers
 
 - **Status:** Accepted
-- **Date:** 2026-10-30. Revised 2026-11-30: the sweep triggers and the ops portal's hosting are folded in. Revised 2026-12-03: Key Vault's cost rules moved here from ADR-0010. Revised 2026-12-05: the mock POS and the ops portal get their own F1 plan (former Q4). Revised 2026-12-08: the mock POS has no database. Revised 2026-12-10: no always-ready instance, without measuring (Consequences).
+- **Date:** 2026-10-30. Revised 2026-11-30: the sweep triggers and the ops portal's hosting are folded in. Revised 2026-12-03: Key Vault's cost rules moved here from ADR-0010. Revised 2026-12-05: the mock POS and the ops portal get their own F1 plan (former Q4). Revised 2026-12-08: the mock POS has no database. Revised 2026-12-10: no always-ready instance, without measuring (Consequences). Revised again 2026-12-10: the alert row counts its time series (M2).
 - **Deciders:** Project owner
 
 ## Context
@@ -17,7 +17,7 @@ The system has to stay **live in Azure all the time**, so it can be shown at any
 | Queue | **Service Bus Basic**: no monthly fee, $0.05 per million operations. Service Bus has no free tier. | Cents |
 | Mock POS and ops portal | **This project's own App Service F1 plan**, in its resource group. F1's CPU and memory limits are per plan, so sharing another project's plan would share its limits. A subscription can have 10 free plans per region ([limits](https://learn.microsoft.com/azure/azure-resource-manager/management/azure-subscription-service-limits#azure-app-service-limits)). Functions can't run on F1. | $0 |
 | Storage (required by Functions; also holds the `sweep-requests` queue), Key Vault | Pay per use | Cents ([Key Vault below](#keeping-key-vault-at-cents)) |
-| Alerts | **Metric alerts only**, which have a free allowance. Log-search alerts cost $0.50 to $3 each per month. | $0 |
+| Alerts | **Metric alerts only**, which have a free allowance counted in monitored time series ([Learn](https://learn.microsoft.com/azure/azure-monitor/alerts/alerts-metric-multiple-time-series-single-rule#metric-alerts-pricing)). Each alert here watches one time series: four in all from M2 (the database's free amount, scheduled and dead-lettered orders, the daily check's queue). Log-search alerts cost $0.50 to $3 each per month. | $0 |
 | Spending guard | An Azure budget alert at **$1** | $0 |
 
 **Rules that follow from the free SQL tier**

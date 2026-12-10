@@ -22,6 +22,11 @@ public static class ReasonCodes
     public const string PosKeyMissing = "POS_KEY_MISSING";
 
     /// <summary>
+    /// The store's breaker is open, so the POS wasn't called (ADR-0003 §7).
+    /// </summary>
+    public const string PosUnavailable = "POS_UNAVAILABLE";
+
+    /// <summary>
     /// A completed run that found the order already in the POS, after a 409 (data model: ProcessingResults).
     /// </summary>
     public const string AlreadyInPos = "ALREADY_IN_POS";

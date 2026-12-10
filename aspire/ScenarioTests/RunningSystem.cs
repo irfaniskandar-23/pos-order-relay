@@ -18,6 +18,10 @@ public sealed class RunningSystem : IAsyncLifetime
 
     public string PosKey { get; private set; } = "";
 
+    public string SwitchKey { get; private set; } = "";
+
+    private readonly Dictionary<int, string> _posKeys = [];
+
     /// <summary>
     /// Allows 10 minutes, because a first run downloads about 3 GB of images.
     /// </summary>
@@ -30,6 +34,15 @@ public sealed class RunningSystem : IAsyncLifetime
         ClientId = appHost.Configuration["LocalOAuthClient:ClientId"]!;
         ClientSecret = appHost.Configuration["LocalOAuthClient:Secret"]!;
         PosKey = appHost.Configuration["LocalPosKey:Key"]!;
+        SwitchKey = appHost.Configuration["LocalSwitchKey:Key"]!;
+        _posKeys[TestStores.DemoCustomer] = PosKey;
+        foreach (IConfigurationSection customer in appHost.Configuration.GetSection("ScenarioPosKeys").GetChildren())
+        {
+            if (int.TryParse(customer.Key, out int customerId))
+            {
+                _posKeys[customerId] = customer.Value!;
+            }
+        }
 
         App = await appHost.BuildAsync(ct);
         await App.StartAsync(ct);
@@ -37,6 +50,11 @@ public sealed class RunningSystem : IAsyncLifetime
         {
             await App.ResourceNotifications.WaitForResourceHealthyAsync(name, ct);
         }
+    }
+
+    public string PosKeyOf(int customerId)
+    {
+        return _posKeys[customerId];
     }
 
     public async ValueTask DisposeAsync()

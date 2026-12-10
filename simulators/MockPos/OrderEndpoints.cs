@@ -8,6 +8,11 @@ namespace MockPos;
 /// </summary>
 public static class OrderEndpoints
 {
+    /// <summary>
+    /// An item code the menu doesn't know, so the demo can show a rejected order (M2 design).
+    /// </summary>
+    private const string UnknownItem = "ZZBAD1";
+
     public static WebApplication MapOrders(this WebApplication app)
     {
         app.MapPost("/orders", CreateAsync);
@@ -117,6 +122,11 @@ public static class OrderEndpoints
         if (order.Lines.Any(line => line is null))
         {
             return TypedResults.BadRequest(new PosErrorDto("The order has an empty line."));
+        }
+
+        if (order.Lines.Any(line => line.ItemCode == UnknownItem))
+        {
+            return TypedResults.UnprocessableEntity(new PosErrorDto($"Item {UnknownItem} isn't on the menu."));
         }
 
         return null;

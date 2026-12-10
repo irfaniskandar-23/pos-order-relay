@@ -3,6 +3,7 @@ using Microsoft.Extensions.Options;
 using OrderPlane.Functions.Config;
 using OrderPlane.Functions.Core.Outbox;
 using OrderPlane.Functions.Core.Processing;
+using OrderPlane.Functions.Core.Recovery;
 using OrderPlane.Functions.Core.Rules;
 using OrderPlane.UnitTests.Ingest;
 using Xunit;
@@ -23,6 +24,10 @@ public sealed class ProcessingServiceTests
     private static readonly PosStoreRef _store = new(Guid.Parse("d3b07384-d9a0-4f5c-8b3e-2f5c6d7e8f9a"), 1042);
 
     private readonly FakeProcessingRepository _repository = new();
+
+    private readonly FakeBreakerRepository _breakers = new();
+
+    private readonly FakeRecoveryRepository _recovery = new();
 
     private readonly FakePos _pos = new();
 
@@ -46,6 +51,8 @@ public sealed class ProcessingServiceTests
         _repository.Store = _store;
         _service = new ProcessingService(
             _repository,
+            _breakers,
+            _recovery,
             _unitOfWork,
             new FakePlatformAdapters(),
             _keys,
@@ -53,6 +60,7 @@ public sealed class ProcessingServiceTests
             _outbox,
             _sender,
             Options.Create(_options),
+            Options.Create(new SweepOptions()),
             new FixedTime(_now),
             _logger);
     }
@@ -134,8 +142,11 @@ public sealed class ProcessingServiceTests
         Assert.Empty(_pos.Calls);
     }
 
+    /// <summary>
+    /// Try 3 waits 4 minutes, give or take a fifth (M2 design).
+    /// </summary>
     [Fact]
-    public async Task A_pos_error_is_parked_for_the_first_retry_time()
+    public async Task A_pos_error_is_parked_with_backoff_and_jitter()
     {
         _pos.CreateAnswer = PosAnswer.Answered(500, null, """{"error":"busy"}""", 40);
 
@@ -143,32 +154,240 @@ public sealed class ProcessingServiceTests
 
         ResultWrite write = Assert.Single(_repository.Writes);
         Assert.Equal(OrderStatus.RetryScheduled, write.Status);
-        Assert.Equal(_now + _options.FirstRetryDelay, write.NextTryAt);
+        Assert.InRange(write.NextTryAt!.Value, _now.AddMinutes(3.2), _now.AddMinutes(4.8));
         Assert.Equal("""{"error":"busy"}""", write.ErrorDetail);
         Assert.Equal(500, write.StatusCode);
     }
 
+    /// <summary>
+    /// The retry is a scheduled outbox row in the result's transaction, then sent (ADR-0003 §5).
+    /// </summary>
     [Fact]
-    public async Task A_429_waits_for_retry_after()
+    public async Task A_parked_order_writes_and_sends_its_retry()
+    {
+        _pos.CreateAnswer = PosAnswer.Answered(500, null, "busy", 40);
+
+        await ProcessAsync();
+
+        ResultWrite write = Assert.Single(_repository.Writes);
+        OrderMessage retry = new(Grab, OrderId, null, ProcessingType.Retry);
+        Assert.Equal([(100245L, retry)], _outbox.Rows);
+        Assert.Equal([write.NextTryAt], _outbox.ScheduledTimes);
+        Assert.Equal(1, _unitOfWork.Runs);
+        Assert.Equal([$"{Grab}:{OrderId}"], _sender.SentFor);
+    }
+
+    [Fact]
+    public async Task The_last_failed_try_fails_the_order_without_a_retry()
+    {
+        _repository.NextClaim = Claimed(GrabOrderSamples.NewOrder(OrderId), null, 4);
+        _pos.CreateAnswer = PosAnswer.NoAnswer(true, 10000);
+
+        await ProcessAsync();
+
+        ResultWrite write = Assert.Single(_repository.Writes);
+        Assert.Equal(OrderStatus.Failed, write.Status);
+        Assert.Equal(ReasonCodes.Timeout, write.ReasonCode);
+        Assert.Equal((short)5, write.AttemptNumber);
+        Assert.Null(write.NextTryAt);
+        Assert.Empty(_outbox.Rows);
+    }
+
+    [Fact]
+    public async Task A_completed_order_writes_no_retry()
+    {
+        await ProcessAsync();
+
+        Assert.Empty(_outbox.Rows);
+    }
+
+    [Fact]
+    public async Task A_lost_lease_writes_no_retry()
+    {
+        _repository.WriteSucceeds = false;
+        _pos.CreateAnswer = PosAnswer.Answered(500, null, "busy", 40);
+
+        await ProcessAsync();
+
+        Assert.Empty(_outbox.Rows);
+    }
+
+    /// <summary>
+    /// An open breaker parks the order until just after the next health check, without a try (ADR-0003 §9).
+    /// </summary>
+    [Fact]
+    public async Task An_open_breaker_parks_the_order_without_calling_the_pos()
+    {
+        DateTimeOffset healthCheckAt = _now.AddMinutes(2);
+        _breakers.State = new BreakerState(true, _now.AddMinutes(-3), healthCheckAt);
+
+        await ProcessAsync();
+
+        ResultWrite write = Assert.Single(_repository.Writes);
+        Assert.Equal(OrderStatus.RetryScheduled, write.Status);
+        Assert.Equal(ReasonCodes.PosUnavailable, write.ReasonCode);
+        Assert.Equal(PosCall.NotCalled, write.Call);
+        Assert.Null(write.AttemptNumber);
+        Assert.InRange(write.NextTryAt!.Value, healthCheckAt, healthCheckAt.AddMinutes(1));
+        Assert.Empty(_pos.Calls);
+        Assert.Empty(_breakers.Calls);
+        OrderMessage retry = new(Grab, OrderId, null, ProcessingType.Retry);
+        Assert.Equal([(100245L, retry)], _outbox.Rows);
+    }
+
+    [Fact]
+    public async Task An_open_breaker_never_fails_the_order_on_its_last_try()
+    {
+        _repository.NextClaim = Claimed(GrabOrderSamples.NewOrder(OrderId), null, 4);
+        _breakers.State = new BreakerState(true, _now.AddMinutes(-3), _now.AddMinutes(2));
+
+        await ProcessAsync();
+
+        Assert.Equal(OrderStatus.RetryScheduled, Assert.Single(_repository.Writes).Status);
+    }
+
+    [Fact]
+    public async Task A_store_without_a_breaker_row_counts_as_closed()
+    {
+        _breakers.State = null;
+
+        await ProcessAsync();
+
+        Assert.Equal(OrderStatus.Completed, Assert.Single(_repository.Writes).Status);
+        Assert.Equal(["create"], _pos.Calls);
+    }
+
+    [Fact]
+    public async Task A_success_records_the_pos_as_up()
+    {
+        await ProcessAsync();
+
+        Assert.Equal(["up"], _breakers.Calls);
+    }
+
+    [Theory]
+    [InlineData(400)]
+    [InlineData(422)]
+    [InlineData(429)]
+    public async Task A_refusal_leaves_the_breaker_alone(int statusCode)
+    {
+        _pos.CreateAnswer = PosAnswer.Answered(statusCode, null, "{}", 40);
+
+        await ProcessAsync();
+
+        Assert.Empty(_breakers.Calls);
+    }
+
+    [Fact]
+    public async Task A_pos_error_counts_as_down_without_opening()
+    {
+        _pos.CreateAnswer = PosAnswer.Answered(503, null, "down", 40);
+
+        await ProcessAsync();
+
+        Assert.Equal(["down"], _breakers.Calls);
+        Assert.Single(_outbox.Rows);
+    }
+
+    /// <summary>
+    /// Only the run that opened the breaker writes the first health check, so there is exactly one (M2 design).
+    /// </summary>
+    [Fact]
+    public async Task The_run_that_opens_the_breaker_writes_the_first_health_check()
+    {
+        _pos.CreateAnswer = PosAnswer.NoAnswer(true, 10000);
+        _breakers.OpensOnDown = true;
+
+        await ProcessAsync();
+
+        OrderMessage retry = new(Grab, OrderId, null, ProcessingType.Retry);
+        OrderMessage healthCheck = new(Grab, OrderId, null, ProcessingType.HealthCheck);
+        Assert.Equal([(100245L, retry), (100245L, healthCheck)], _outbox.Rows);
+        Assert.Equal(_now.AddMinutes(1), _outbox.ScheduledTimes[1]);
+        Assert.Equal(_now.AddMinutes(1), _breakers.RecordedHealthCheckAt);
+        Assert.Equal(1, _logger.Warnings);
+    }
+
+    [Fact]
+    public async Task No_store_leaves_every_breaker_alone()
+    {
+        _repository.Store = null;
+
+        await ProcessAsync();
+
+        Assert.Empty(_breakers.Calls);
+    }
+
+    /// <summary>
+    /// The releases commit with the completion, and each released order's row goes out after it (M2 design).
+    /// </summary>
+    [Fact]
+    public async Task A_completion_releases_the_stores_parked_orders()
+    {
+        _recovery.Parked.Add(new ReleasedOrder(7, Grab, "A-1", "GF-1"));
+        _recovery.Parked.Add(new ReleasedOrder(8, Grab, "A-2", null));
+
+        await ProcessAsync();
+
+        Assert.Equal([_store.PosStoreId], _recovery.ReleasedFor);
+        OrderMessage first = new(Grab, "A-1", "GF-1", ProcessingType.SetupRelease);
+        OrderMessage second = new(Grab, "A-2", null, ProcessingType.SetupRelease);
+        Assert.Equal([(7L, first), (8L, second)], _outbox.Rows);
+        Assert.Equal([null, null], _outbox.ScheduledTimes);
+        Assert.Equal(1, _unitOfWork.Runs);
+        Assert.Equal([$"{Grab}:{OrderId}", $"{Grab}:A-1", $"{Grab}:A-2"], _sender.SentFor);
+    }
+
+    [Fact]
+    public async Task A_parked_result_releases_nothing()
+    {
+        _recovery.Parked.Add(new ReleasedOrder(7, Grab, "A-1", null));
+        _pos.CreateAnswer = PosAnswer.Answered(500, null, "busy", 40);
+
+        await ProcessAsync();
+
+        Assert.Empty(_recovery.ReleasedFor);
+    }
+
+    [Fact]
+    public async Task A_lost_lease_releases_nothing()
+    {
+        _repository.WriteSucceeds = false;
+
+        await ProcessAsync();
+
+        Assert.Empty(_recovery.ReleasedFor);
+    }
+
+    [Fact]
+    public async Task The_end_of_run_sweep_leaves_young_rows_to_their_writers()
+    {
+        await _service.SweepLeftoversAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal([_now.AddSeconds(-10)], _sender.SweptBefore);
+    }
+
+    [Fact]
+    public async Task A_429_waits_for_retry_after_plus_up_to_a_fifth()
     {
         _pos.CreateAnswer = PosAnswer.Answered(429, null, null, 40) with { RetryAfter = TimeSpan.FromSeconds(30) };
 
         await ProcessAsync();
 
         ResultWrite write = Assert.Single(_repository.Writes);
-        Assert.Equal(_now.AddSeconds(30), write.NextTryAt);
+        Assert.InRange(write.NextTryAt!.Value, _now.AddSeconds(30), _now.AddSeconds(36));
         Assert.Null(write.AttemptNumber);
     }
 
     [Fact]
-    public async Task A_429_with_a_date_waits_until_that_date()
+    public async Task A_429_with_a_date_waits_until_about_that_date()
     {
         DateTimeOffset later = _now.AddMinutes(2);
         _pos.CreateAnswer = PosAnswer.Answered(429, null, null, 40) with { RetryAt = later };
 
         await ProcessAsync();
 
-        Assert.Equal(later, Assert.Single(_repository.Writes).NextTryAt);
+        Assert.InRange(Assert.Single(_repository.Writes).NextTryAt!.Value, later, _now.AddMinutes(2.4));
     }
 
     [Fact]
@@ -397,7 +616,12 @@ public sealed class ProcessingServiceTests
 
     private static Claim Claimed(string rawPayload, int? posOrderId)
     {
-        ClaimedOrder order = new(100245, 1, rawPayload, GrabOrderSamples.StoreId, 2, 0, _now.AddSeconds(45), posOrderId);
+        return Claimed(rawPayload, posOrderId, 2);
+    }
+
+    private static Claim Claimed(string rawPayload, int? posOrderId, short attemptCount)
+    {
+        ClaimedOrder order = new(100245, 1, rawPayload, GrabOrderSamples.StoreId, attemptCount, 0, _now.AddSeconds(45), posOrderId);
         return new Claim(order, ClaimState.Claimed, null);
     }
 

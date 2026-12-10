@@ -17,11 +17,12 @@ public sealed class OutboxSenderTests
     private readonly FakeOutboxRepository _outbox = new();
     private readonly FakeUnitOfWork _unitOfWork = new();
     private readonly FakeOrderQueue _queue = new();
+    private readonly FakeSweepRequests _sweepRequests = new();
     private readonly OutboxSender _sender;
 
     public OutboxSenderTests()
     {
-        _sender = new OutboxSender(_outbox, _orders, _unitOfWork, _queue, NullLogger<OutboxSender>.Instance);
+        _sender = new OutboxSender(_outbox, _orders, _unitOfWork, _queue, _sweepRequests, NullLogger<OutboxSender>.Instance);
     }
 
     [Fact]
@@ -150,6 +151,79 @@ public sealed class OutboxSenderTests
         Assert.Empty(_outbox.Submitted);
     }
 
+    [Fact]
+    public async Task A_failed_send_posts_one_sweep_request()
+    {
+        _outbox.Unsent.AddRange([Pending(1000), Pending(1001)]);
+        _queue.FailWith = new InvalidOperationException("The messaging entity could not be found.");
+
+        await Send();
+
+        Assert.Equal(1, _sweepRequests.Requests);
+    }
+
+    [Fact]
+    public async Task A_full_send_posts_no_sweep_request()
+    {
+        _outbox.Unsent.Add(Pending(1000));
+
+        await Send();
+
+        Assert.Equal(0, _sweepRequests.Requests);
+    }
+
+    [Fact]
+    public async Task A_sweep_request_that_cant_be_posted_doesnt_throw()
+    {
+        _outbox.Unsent.Add(Pending(1000));
+        _queue.FailWith = new InvalidOperationException("The messaging entity could not be found.");
+        _sweepRequests.Fails = true;
+
+        bool allSent = await SendAnsweringAsync();
+
+        Assert.False(allSent);
+    }
+
+    [Fact]
+    public async Task The_sweep_sends_rows_written_before_the_cut_off()
+    {
+        DateTimeOffset cutOff = DateTimeOffset.UtcNow.AddSeconds(-10);
+        PendingMessage row = Pending(1000);
+        _outbox.Unsent.Add(row);
+
+        bool allSent = await _sender.SendAllUnsentAsync(cutOff, TestContext.Current.CancellationToken);
+
+        Assert.True(allSent);
+        Assert.Equal(cutOff, _outbox.SweptBefore);
+        Assert.Equal([row], _queue.Sent);
+        Assert.Equal([1000L], _outbox.Submitted);
+    }
+
+    /// <summary>
+    /// The sweep is the retry: posting a request from it would loop (ADR-0003 §5).
+    /// </summary>
+    [Fact]
+    public async Task A_failed_sweep_answers_false_and_posts_no_request()
+    {
+        _outbox.Unsent.Add(Pending(1000));
+        _queue.FailWith = new InvalidOperationException("The messaging entity could not be found.");
+
+        bool allSent = await _sender.SendAllUnsentAsync(DateTimeOffset.UtcNow, TestContext.Current.CancellationToken);
+
+        Assert.False(allSent);
+        Assert.Equal(0, _sweepRequests.Requests);
+    }
+
+    [Fact]
+    public async Task A_sweep_that_cant_read_the_outbox_answers_false()
+    {
+        _outbox.FailWhenReading = true;
+
+        bool allSent = await _sender.SendAllUnsentAsync(DateTimeOffset.UtcNow, TestContext.Current.CancellationToken);
+
+        Assert.False(allSent);
+    }
+
     private async Task<bool> SendAnsweringAsync()
     {
         return await _sender.SendUnsentAsync(Grab, OrderId, TestContext.Current.CancellationToken);
@@ -157,7 +231,7 @@ public sealed class OutboxSenderTests
 
     private static PendingMessage Pending(long id)
     {
-        return new PendingMessage(id, 7, """{"processingType":"NEW_ORDER"}""", DateTimeOffset.UtcNow);
+        return new PendingMessage(id, 7, """{"processingType":"NEW_ORDER"}""", DateTimeOffset.UtcNow, null);
     }
 
     private async Task Send()

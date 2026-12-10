@@ -10,5 +10,7 @@ public sealed record PendingMessage(
 
     string Body,
 
-    DateTimeOffset ScheduledAt
+    DateTimeOffset ScheduledAt,
+
+    string? TraceParent
 );
