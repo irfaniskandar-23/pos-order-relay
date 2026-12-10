@@ -1,0 +1,16 @@
+# One label per branch type in /git-ops (ADR-0025 §9).
+# The labels are created once by hand (ADR-0025 action item 8).
+feat:
+  - head-branch: ['^feat/']
+fix:
+  - head-branch: ['^fix/']
+docs:
+  - head-branch: ['^docs/']
+test:
+  - head-branch: ['^test/']
+chore:
+  - head-branch: ['^chore/']
+ci:
+  - head-branch: ['^ci/']
+refactor:
+  - head-branch: ['^refactor/']

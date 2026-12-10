@@ -38,7 +38,7 @@ gh pr list --head <branch> --state all --json number,state,baseRefName,url
    - For new work, use a short-lived task branch from a fresh `origin/main`.
    - For a follow-up to an open PR (review fixes, a missed test for the same outcome), use that PR's existing branch.
 3. **Name a new branch after the task, so any developer reading `git branch -a` knows what it holds without opening it.** Derive the name from the outcome sentence in step 1:
-   - **Shape:** `<type>/<what-changes>`. The type is the Conventional Commits type of the main change. Follow it with three to six lowercase, hyphenated plain words that name the change itself. Add the product (`order-plane`, `ops-portal`) only when the words would otherwise be ambiguous.
+   - **Shape:** `<type>/<what-changes>`. The type is the Conventional Commits type of the main change: `feat`, `fix`, `docs`, `test`, `chore`, `ci` or `refactor`. The pull request gets a label with the same name automatically ([ADR-0025 §9](../../../docs/adr/general/0025-ci-cd-and-deployment.md#9-each-pull-request-gets-its-reviewer-assignee-and-label-automatically)). Follow it with three to six lowercase, hyphenated plain words that name the change itself. Add the product (`order-plane`, `ops-portal`) only when the words would otherwise be ambiguous.
    - **Leave out project codes:** milestone or step numbers (`m1-12b`), scenario or question IDs (`v1-v4`), ticket numbers and personal names. A developer new to the repo can't decode them. The milestone belongs in the plan, the commit titles and the PR.
    - **Leave out vague words:** `update`, `changes`, `fixes`, `misc`, `wip`.
 
