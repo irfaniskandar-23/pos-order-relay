@@ -24,6 +24,11 @@ public sealed class RecoveryRepositoryTests(RelayDatabase database)
     /// </summary>
     private static readonly DateTimeOffset _checkTime = new(2000, 1, 1, 3, 0, 0, TimeSpan.Zero);
 
+    /// <summary>
+    /// Earlier than any other test's orders, so the database-wide Stuck count sees only this test's.
+    /// </summary>
+    private static readonly DateTimeOffset _stuckCheckTime = new(1990, 1, 1, 3, 0, 0, TimeSpan.Zero);
+
     private static readonly TimeSpan _margin = TimeSpan.FromMinutes(10);
 
     [Fact]
@@ -89,13 +94,13 @@ public sealed class RecoveryRepositoryTests(RelayDatabase database)
     {
         (string platformStoreId, _, _) = await AddStoreAsync();
         long late = await AddOrderAsync(platformStoreId);
-        await SetStateAsync(late, "QUEUED", null, _checkTime.AddMinutes(-11), null);
+        await SetStateAsync(late, "QUEUED", null, _stuckCheckTime.AddMinutes(-11), null);
         long running = await AddOrderAsync(platformStoreId);
-        await SetStateAsync(running, "QUEUED", null, _checkTime.AddMinutes(-5), null);
+        await SetStateAsync(running, "QUEUED", null, _stuckCheckTime.AddMinutes(-5), null);
         long lateRetry = await AddOrderAsync(platformStoreId);
-        await SetStateAsync(lateRetry, "RETRY_SCHEDULED", "POS_ERROR", _checkTime.AddHours(-1), _checkTime.AddMinutes(-11));
+        await SetStateAsync(lateRetry, "RETRY_SCHEDULED", "POS_ERROR", _stuckCheckTime.AddHours(-1), _stuckCheckTime.AddMinutes(-11));
         long dueRetry = await AddOrderAsync(platformStoreId);
-        await SetStateAsync(dueRetry, "RETRY_SCHEDULED", "POS_ERROR", _checkTime.AddHours(-1), _checkTime.AddMinutes(-5));
+        await SetStateAsync(dueRetry, "RETRY_SCHEDULED", "POS_ERROR", _stuckCheckTime.AddHours(-1), _stuckCheckTime.AddMinutes(-5));
 
         int stuck = await CountStuckAsync();
 
@@ -150,7 +155,7 @@ public sealed class RecoveryRepositoryTests(RelayDatabase database)
     private async Task<int> CountStuckAsync()
     {
         await using RelayDbContext context = database.CreateContext();
-        return await new RecoveryRepository(context).CountStuckAsync(_checkTime, _margin, _margin, Ct);
+        return await new RecoveryRepository(context).CountStuckAsync(_stuckCheckTime, _margin, _margin, Ct);
     }
 
     private async Task<IReadOnlyList<StoreFailureRate>> FailureRatesAsync(DateTimeOffset from, DateTimeOffset to)
