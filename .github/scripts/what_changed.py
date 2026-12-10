@@ -11,6 +11,10 @@ import sys
 # and the package versions. A change to any of them runs Bicep, then deploys every app.
 BICEP = re.compile(r"^(infra/|Directory\.Build\.props$|Directory\.Packages\.props$|global\.json$)")
 
+# CI files the scenario tests never use: a change to only these still builds, but skips them (ADR-0025 §1).
+# It lists what may skip, so a new file runs the scenario tests until it's added here.
+CI_ONLY = re.compile(r"^\.github/(scripts/|CODEOWNERS$|labeler\.yml$|workflows/(pull-request-details|merge-checklist)\.yml$)")
+
 # Each deployed app and its folder. A change in shared/ deploys all three.
 APPS = {
     "mock_pos": "simulators/MockPos/",
@@ -25,7 +29,8 @@ def what_changed(paths):
     code = [path for path in paths if path and not path.startswith("docs/") and not path.endswith(".md")]
     bicep = any(BICEP.match(path) for path in code)
     every_app = bicep or any(path.startswith("shared/") for path in code)
-    result = {"code": bool(code), "bicep": bicep}
+    scenario_tests = any(not CI_ONLY.match(path) for path in code)
+    result = {"code": bool(code), "scenario_tests": scenario_tests, "bicep": bicep}
     for app, folder in APPS.items():
         result[app] = every_app or any(path.startswith(folder) for path in code)
     return result
