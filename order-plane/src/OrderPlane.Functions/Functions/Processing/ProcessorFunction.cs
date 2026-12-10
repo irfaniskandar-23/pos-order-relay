@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using OrderPlane.Functions.Adapters.Sql;
 using OrderPlane.Functions.Core.Outbox;
 using OrderPlane.Functions.Core.Processing;
+using OrderPlane.Functions.Core.Recovery;
 using OrderPlane.Functions.Models.Queues;
 
 namespace OrderPlane.Functions.Functions.Processing;
@@ -12,7 +13,7 @@ namespace OrderPlane.Functions.Functions.Processing;
 /// <summary>
 /// Takes an order's message off the queue and settles it itself, last (ADR-0003 §6, ADR-0026).
 /// </summary>
-public sealed class ProcessorFunction(ProcessingService processingService, ILogger<ProcessorFunction> logger)
+public sealed class ProcessorFunction(ProcessingService processingService, HealthCheckService healthCheckService, ILogger<ProcessorFunction> logger)
 {
     /// <summary>
     /// No hyphen, so <c>AzureWebJobs.ProcessorFunction.Disabled</c> can switch it off in Azure.
@@ -38,11 +39,24 @@ public sealed class ProcessorFunction(ProcessingService processingService, ILogg
             return;
         }
 
-        Settlement settlement = await processingService.ProcessAsync(request, cancellationToken);
+        Settlement settlement = await SettleAsync(request, cancellationToken);
         if (settlement == Settlement.Complete)
         {
             await actions.CompleteMessageAsync(message, cancellationToken);
         }
+    }
+
+    /// <summary>
+    /// A health check tests a POS store, not its order, so it has its own service (M2 design).
+    /// </summary>
+    private async Task<Settlement> SettleAsync(ProcessingRequest request, CancellationToken cancellationToken)
+    {
+        if (request.ProcessingType == ProcessingType.HealthCheck)
+        {
+            return await healthCheckService.CheckAsync(request, cancellationToken);
+        }
+
+        return await processingService.ProcessAsync(request, cancellationToken);
     }
 
     /// <summary>

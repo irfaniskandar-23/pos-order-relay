@@ -4,6 +4,7 @@ using OrderPlane.Functions.Adapters.Sql.Tables;
 using OrderPlane.Functions.Core.Ingest;
 using OrderPlane.Functions.Core.Outbox;
 using OrderPlane.Functions.Core.Processing;
+using OrderPlane.Functions.Core.Recovery;
 using OrderPlane.Functions.Core.Rules;
 using Xunit;
 
@@ -265,6 +266,34 @@ public sealed class ProcessingRepositoryTests(RelayDatabase database)
         Assert.Equal(ReasonCodes.AlreadyInPos, row.ReasonCode);
     }
 
+    /// <summary>
+    /// The health check reads the store the last run saved, and the latest version to look up (M2 design).
+    /// </summary>
+    [Fact]
+    public async Task A_health_check_target_carries_the_saved_store_and_latest_version()
+    {
+        (string platformStoreId, PosStoreRef store) = await AddStoreAsync();
+        (long orderId, ProcessingRequest request) = await AddOrderAsync(platformStoreId);
+        Claim claim = await ClaimAsync(request, DateTimeOffset.UtcNow);
+        await WriteAsync(Completed(claim.Order!, store));
+        await AddEditAsync(orderId);
+
+        HealthCheckTarget? target = await FindHealthCheckTargetAsync(request);
+
+        Assert.Equal(new HealthCheckTarget(orderId, """{"orderID":"edited"}""", store.PosStoreId, store.PosCustomerId), target);
+    }
+
+    [Fact]
+    public async Task An_order_never_run_against_a_store_has_no_health_check_target()
+    {
+        (string platformStoreId, _) = await AddStoreAsync();
+        (_, ProcessingRequest request) = await AddOrderAsync(platformStoreId);
+
+        HealthCheckTarget? target = await FindHealthCheckTargetAsync(request);
+
+        Assert.Null(target);
+    }
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private async Task RestartWithEditAsync(string platformOrderId)
@@ -333,6 +362,12 @@ public sealed class ProcessingRepositoryTests(RelayDatabase database)
     {
         await using RelayDbContext context = database.CreateContext();
         return await new ProcessingRepository(context).ClaimAsync(request, now, now + _lease, Ct);
+    }
+
+    private async Task<HealthCheckTarget?> FindHealthCheckTargetAsync(ProcessingRequest request)
+    {
+        await using RelayDbContext context = database.CreateContext();
+        return await new ProcessingRepository(context).FindHealthCheckTargetAsync(request.Platform, request.PlatformOrderId, Ct);
     }
 
     private async Task<PosStoreRef?> FindStoreAsync(string platformStoreId)

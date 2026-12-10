@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore.Query;
 using OrderPlane.Functions.Adapters.Sql.Tables;
 using OrderPlane.Functions.Core.Ports;
 using OrderPlane.Functions.Core.Processing;
+using OrderPlane.Functions.Core.Recovery;
 using OrderPlane.Functions.Core.Rules;
 
 namespace OrderPlane.Functions.Adapters.Sql;
@@ -52,6 +53,28 @@ public sealed class ProcessingRepository(RelayDbContext context) : IProcessingRe
             .Where(store => store.Platform == platform && store.PlatformStoreId == platformStoreId)
             .Join(context.PosStores, platformStore => platformStore.PosStoreId, posStore => posStore.PosStoreId, (platformStore, posStore) => new PosStoreRef(posStore.PosStoreId, posStore.PosCustomerId))
             .SingleOrDefaultAsync(cancellationToken);
+    }
+
+    public async Task<HealthCheckTarget?> FindHealthCheckTargetAsync(string platform, string platformOrderId, CancellationToken cancellationToken)
+    {
+        SavedStore? saved = await context.Orders
+            .Where(order => order.Platform == platform && order.PlatformOrderId == platformOrderId)
+            .Where(order => order.PosStoreId != null && order.PosCustomerId != null)
+            .Select(order => new SavedStore(order.Id, order.PosStoreId!.Value, order.PosCustomerId!.Value))
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (saved is null)
+        {
+            return null;
+        }
+
+        string rawPayload = await context.OrderVersions
+            .Where(version => version.OrderId == saved.OrderId)
+            .OrderByDescending(version => version.Version)
+            .Select(version => version.RawPayload)
+            .FirstAsync(cancellationToken);
+
+        return new HealthCheckTarget(saved.OrderId, rawPayload, saved.PosStoreId, saved.PosCustomerId);
     }
 
     /// <summary>
@@ -195,6 +218,14 @@ public sealed class ProcessingRepository(RelayDbContext context) : IProcessingRe
 
         public int? PosOrderId { get; set; }
     }
+
+    private sealed record SavedStore(
+        long OrderId,
+
+        Guid PosStoreId,
+
+        int PosCustomerId
+    );
 
     private sealed record LatestVersion(
         short Version,

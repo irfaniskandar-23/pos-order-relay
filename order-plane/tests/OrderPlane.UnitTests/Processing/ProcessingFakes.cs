@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using OrderPlane.Functions.Core.Ports;
 using OrderPlane.Functions.Core.Processing;
+using OrderPlane.Functions.Core.Recovery;
 
 namespace OrderPlane.UnitTests.Processing;
 
@@ -17,6 +18,8 @@ internal sealed class FakeProcessingRepository : IProcessingRepository
 
     public List<ResultWrite> Writes { get; } = [];
 
+    public HealthCheckTarget? HealthCheckTarget { get; set; }
+
     public Task<Claim> ClaimAsync(ProcessingRequest request, DateTimeOffset now, DateTimeOffset leaseUntil, CancellationToken cancellationToken)
     {
         return Task.FromResult(NextClaim);
@@ -31,6 +34,11 @@ internal sealed class FakeProcessingRepository : IProcessingRepository
     {
         Writes.Add(write);
         return Task.FromResult(WriteSucceeds);
+    }
+
+    public Task<HealthCheckTarget?> FindHealthCheckTargetAsync(string platform, string platformOrderId, CancellationToken cancellationToken)
+    {
+        return Task.FromResult(HealthCheckTarget);
     }
 }
 
@@ -126,6 +134,8 @@ internal sealed class FakeBreakerRepository : IBreakerRepository
 
     public bool OpensOnDown { get; set; }
 
+    public bool Moves { get; set; } = true;
+
     public List<string> Calls { get; } = [];
 
     public DateTimeOffset? RecordedHealthCheckAt { get; private set; }
@@ -151,13 +161,13 @@ internal sealed class FakeBreakerRepository : IBreakerRepository
     public Task<bool> CloseAsync(Guid posStoreId, DateTimeOffset seenNextHealthCheckAt, DateTimeOffset now, CancellationToken cancellationToken)
     {
         Calls.Add("close");
-        return Task.FromResult(true);
+        return Task.FromResult(Moves);
     }
 
     public Task<bool> RescheduleHealthCheckAsync(Guid posStoreId, DateTimeOffset seenNextHealthCheckAt, DateTimeOffset next, DateTimeOffset now, CancellationToken cancellationToken)
     {
         Calls.Add("reschedule");
         RecordedHealthCheckAt = next;
-        return Task.FromResult(true);
+        return Task.FromResult(Moves);
     }
 }
