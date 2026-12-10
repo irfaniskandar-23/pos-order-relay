@@ -36,7 +36,11 @@ The design is decided before the code. Read the relevant documents before design
 
 ## Building
 
-1. **Small plans, small PRs.** A plan runs without stopping, so its size is how much code the human reads at once: one PR, read in one sitting.
+1. **Small plans, small PRs.** A plan runs without stopping, so its size is how much code the human reads at once: one PR, read in one sitting. [/git-ops](.claude/skills/git-ops/SKILL.md) is the procedure.
+   - **One reviewable outcome per PR, one coherent task per commit.** State the intended outcome and scope before editing.
+   - **A commit holds one task's code, tests and docs together.** Distinct tasks get separate commits, even when they serve the same PR outcome. File count alone doesn't decide where a commit ends.
+   - **Unrelated work becomes a follow-up before it's touched.** If it needs its own review decision, keep it out of the open PR and agree where it belongs. A later commit on the same branch is still part of the open PR.
+   - **Review the whole diff against the PR's base before asking for review.** If it has grown past one sitting, propose a split, or explain which parts must stay together.
 2. **The human merges.** Never merge a pull request yourself.
 3. **Every PR follows [the template](.github/pull_request_template.md).**
 4. **Readable over clever.** Comments explain why. No pattern the problem doesn't need.
