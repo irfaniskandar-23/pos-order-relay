@@ -1,7 +1,7 @@
 # ADR-0025: CI/CD and deployment: test in containers, deploy only what changed, straight to live
 
 - **Status:** Accepted
-- **Date:** 2026-12-04. Revised 2026-12-05: the build checks the Bicep, §5 corrects what the previewer needs, §6 lists everything the bootstrap script sets up, §4 adds the root build files and counts changes since the last deploy that succeeded, and §8 decides how each build is identified ([Q13](../../open-questions.md)). Revised 2026-12-06: the relay database's migrations joined the deploy order (§4). Revised 2026-12-09: the bootstrap script creates the SQL admin group (§6). Revised 2026-12-10: each pull request gets its reviewer, assignee and label automatically (§9).
+- **Date:** 2026-12-04. Revised 2026-12-05: the build checks the Bicep, §5 corrects what the previewer needs, §6 lists everything the bootstrap script sets up, §4 adds the root build files and counts changes since the last deploy that succeeded, and §8 decides how each build is identified ([Q13](../../open-questions.md)). Revised 2026-12-06: the relay database's migrations joined the deploy order (§4). Revised 2026-12-09: the bootstrap script creates the SQL admin group (§6). Revised 2026-12-10: each pull request gets its reviewer, assignee and label automatically (§9), and a second required check makes the merge checklist mandatory (§10).
 - **Deciders:** Project owner
 
 ## Context
@@ -44,6 +44,7 @@ Problem [B3](../../product/discovery.md#b3) describes today's delivery:
 The ruleset requires one check, `all-checks-passed`. That job waits for every other job and fails if any of them failed, while a job skipped on purpose counts as fine.
 - Adding a job never means editing the ruleset.
 - A docs-only pull request can still merge. If the ruleset listed the skipped jobs instead, GitHub would wait for them forever.
+- The ruleset also requires `merge-checklist`, which comes from a workflow of its own (§10).
 
 ### 3. One environment: the live demo
 
@@ -125,6 +126,14 @@ It's rerun after a rebuild, a new subscription or a renamed repository.
 - **It runs on `pull_request`, not `pull_request_target`.** GitHub blocks `pull_request_target` by default in public repositories from 2 December 2026, and it runs with write access ([labeler README](https://github.com/actions/labeler)). A pull request from a fork gets a read-only token and stays unlabelled, which a one-developer demo accepts.
 - **It's not part of `all-checks-passed` (§2).** A missing label or assignee never blocks a merge.
 
+### 10. A pull request can't merge until the owner has ticked its checklist
+
+- **A second required check, `merge-checklist`, reads the pull request's body.** It fails while any box under "Before merging" is unticked, or any line under "Decisions" still starts with `Open:` ([the template](../../../.github/pull_request_template.md)). Each problem is named in the check's log.
+- **Ticking a box edits the body, and that runs the check again.** The check lives in a workflow of its own, so a tick re-runs this check in seconds, never the build or the tests.
+- **It reads the body from the event file, never from the workflow's text.** Anyone can write a pull request's body, and pasting it into a script invites [script injection](https://docs.github.com/en/actions/security-for-github-actions/security-guides/security-hardening-for-github-actions#understanding-the-risk-of-script-injections).
+- **It can't tell who ticked.** Claude works through the owner's GitHub account, so the check stops a merge made without looking, but it isn't a signature. The rule that only the owner ticks lives in [/git-ops](../../../.claude/skills/git-ops/SKILL.md).
+- **A tick made before a later push still counts.** When new commits reach a pull request whose boxes are ticked, /git-ops tells the owner the ticks cover the older diff.
+
 ## Options considered
 
 ### Option A: Containers per pull request, live only, deploy what changed (chosen)
@@ -189,6 +198,7 @@ It's rerun after a rebuild, a new subscription or a renamed repository.
 | A post-deploy check that reaches the database | It would spend a database wake on every deploy |
 | Requiring the code owner's review in the ruleset | With one developer, nobody can approve the owner's pull requests |
 | Labelling with `pull_request_target` | Blocked by default in public repositories, and it runs with write access |
+| The checklist check as a job inside `all-checks-passed` | Each tick would re-run the build and tests, and a run started by a body edit could report `all-checks-passed` over an earlier failed build |
 
 ## Trade-off analysis
 
@@ -218,3 +228,4 @@ Option B buys an early look at Azure-only problems with a second environment and
 6. [x] Expose `/alive` in production from `shared/ServiceDefaults`. Aspire's template maps it in development only ([Extensions.cs](../../../shared/ServiceDefaults/Extensions.cs)). The order plane answers it with a function of its own ([Alive.cs](../../../order-plane/src/OrderPlane.Functions/Alive.cs)).
 7. [x] Measure the scenario tests on GitHub's runners: about 2½ minutes for the job ([measured](../../engineering/developer-experience.md#continuous-integration)).
 8. [x] Create the seven type labels once, before the labeller first runs: `feat`, `fix`, `docs`, `test`, `chore`, `ci`, `refactor`. The workflow can't create them, because it has no `issues: write` permission.
+9. [ ] Require `merge-checklist` in the ruleset **only after** its workflow is on `main`, as with `all-checks-passed` (item 4).
