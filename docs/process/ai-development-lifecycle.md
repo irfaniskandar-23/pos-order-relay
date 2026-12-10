@@ -12,7 +12,7 @@ AI proposes, and a human decides and reads every line. The reasons for choosing 
 
 ## Working rules
 
-The working rules live in the repository's [`CLAUDE.md`](../../CLAUDE.md#building), under "Building" and "Git", because Claude Code reads that file in every session. Every pull request starts from [the template](../../.github/pull_request_template.md), which GitHub fills in automatically.
+The working rules live in the repository's [`CLAUDE.md`](../../CLAUDE.md#building), under "Building", because Claude Code reads that file in every session. The git procedure behind them (branches, commits and pull requests) is the [/git-ops](../../.claude/skills/git-ops/SKILL.md) skill. Every pull request starts from [the template](../../.github/pull_request_template.md), which GitHub fills in automatically.
 
 ## Lessons learned
 
