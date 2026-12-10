@@ -25,6 +25,7 @@ jobs:
       pull-requests: read # to list the pull request's files
     outputs:
       code: ${{ steps.files.outputs.code }}
+      scenario_tests: ${{ steps.files.outputs.scenario_tests }}
       bicep: ${{ steps.files.outputs.bicep }}
     steps:
       - uses: actions/checkout@v7
@@ -67,9 +68,10 @@ jobs:
 
   # The end-to-end tests: Aspire starts the whole system in containers (ADR-0009).
   # They need Docker and take minutes, so they run here, not before every push.
+  # A change to only CI files they never use skips them (ADR-0025 §1).
   scenario-tests:
     needs: what-changed
-    if: needs.what-changed.outputs.code == 'true'
+    if: needs.what-changed.outputs.scenario_tests == 'true'
     runs-on: ubuntu-24.04
     # The test stops itself after 10 minutes. This also covers the build and about 3 GB of images.
     timeout-minutes: 20
