@@ -16,6 +16,8 @@
     -Action FinishRotation  Disables the client's PreviousSecretHash, so the old secret stops working.
     -Action PosKey          Creates PosKeys--{PosCustomerId}, a POS customer's key, if there is none (§3). The mock POS
                             accepts it, and the processor will send it. It's never shown.
+    -Action SwitchKey       Creates MockPos--SwitchKey, the key to the mock POS's failure switches, if there is none
+                            (M2). It's shown once, to whoever runs the demo.
 
     Rotating the signing key isn't scripted yet: see docs/open-questions.md.
 
@@ -23,11 +25,12 @@
     ./infra/secrets.ps1 -Action SigningKey
     ./infra/secrets.ps1 -Action NewClient -ClientId ([guid]::NewGuid().ToString('N')) -ForSimulator
     ./infra/secrets.ps1 -Action PosKey -PosCustomerId 1042
+    ./infra/secrets.ps1 -Action SwitchKey
 #>
 #Requires -Version 7.4
 param(
     [Parameter(Mandatory)]
-    [ValidateSet('SigningKey', 'NewClient', 'RotateSecret', 'FinishRotation', 'PosKey')]
+    [ValidateSet('SigningKey', 'NewClient', 'RotateSecret', 'FinishRotation', 'PosKey', 'SwitchKey')]
     [string] $Action,
 
     # Grab allows at most 32 characters. Key Vault names allow only letters, digits and dashes.
@@ -53,7 +56,7 @@ if ($Action -eq 'PosKey' -and -not $PosCustomerId) {
     throw '-Action PosKey needs -PosCustomerId.'
 }
 
-if ($Action -notin 'SigningKey', 'PosKey' -and -not $ClientId) {
+if ($Action -notin 'SigningKey', 'PosKey', 'SwitchKey' -and -not $ClientId) {
     throw "-Action $Action needs -ClientId."
 }
 
@@ -205,5 +208,18 @@ switch ($Action) {
         }
         Set-Secret $name (New-ClientSecret)
         Write-Host "$name created. Restart the mock POS so App Service reads it again: az webapp restart."
+    }
+
+    'SwitchKey' {
+        $name = 'MockPos--SwitchKey'
+        if (Get-Secret $name) {
+            Write-Host "$name already exists. Left as it is."
+            break
+        }
+        $switchKey = New-ClientSecret
+        Set-Secret $name $switchKey
+        Write-Host "$name created. Send it in the X-Switch-Key header; it isn't shown again:"
+        Write-Host $switchKey
+        Write-Host 'Restart the mock POS so App Service reads it: az webapp restart.'
     }
 }

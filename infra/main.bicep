@@ -19,6 +19,8 @@ var dotnetVersion = substring(buildProps, versionStart, indexOf(buildProps, '</D
 // Built-in roles (https://learn.microsoft.com/azure/role-based-access-control/built-in-roles).
 // Read, write and delete blobs.
 var storageBlobDataOwner = 'b7e6dc6d-f1e8-4753-8033-0f276bb0955b'
+// Read, write and delete queues and their messages.
+var storageQueueDataContributor = '974c5e8b-45b9-4653-ba55-5f855dd0fb88'
 // Read secrets, and nothing else.
 var keyVaultSecretsUser = '4633458b-17de-408a-b874-0445c86b69e6'
 // Send messages, and nothing else.
@@ -107,7 +109,7 @@ resource orderPlane 'Microsoft.Web/sites@2024-11-01' = {
       scaleAndConcurrency: {
         // A low cap on scale-out, so a flood of requests can't run up a bill (ADR-0008).
         maximumInstanceCount: 10
-        // Microsoft's default size. V4 (open questions) decides the final one from measured latency.
+        // Microsoft's default size, kept without measuring (ADR-0008, Consequences).
         instanceMemoryMB: 2048
       }
       runtime: {
@@ -179,6 +181,19 @@ resource orderPlaneReadsStorage 'Microsoft.Authorization/roleAssignments@2022-04
   }
 }
 
+// The sweep's request queue lives in the same account: the app posts requests, and the Functions host
+// reads them and moves a failing one to its poison queue (ADR-0003 §5)
+// (https://learn.microsoft.com/azure/storage/queues/authorize-access-azure-active-directory#assign-azure-roles-for-access-rights).
+resource orderPlaneUsesQueues 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(storage.id, orderPlaneIdentity.id, storageQueueDataContributor)
+  scope: storage
+  properties: {
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', storageQueueDataContributor)
+    principalId: orderPlaneIdentity.properties.principalId
+    principalType: 'ServicePrincipal'
+  }
+}
+
 // --- Key Vault: the OAuth clients, the signing key and the POS keys (ADR-0022) ---
 
 // Standard tier, the only one without a monthly fee (ADR-0008). Access is by Azure roles, never access policies.
@@ -234,6 +249,26 @@ resource serviceBus 'Microsoft.ServiceBus/namespaces@2024-01-01' = {
       lockDuration: 'PT1M'
       maxDeliveryCount: 10
     }
+  }
+
+  // The daily check's alert: a message here fires the metric alert below, and expiring after
+  // 12 hours clears it (ADR-0003 §10).
+  resource dailyCheckAlerts 'queues' = {
+    name: 'daily-check-alerts'
+    properties: {
+      defaultMessageTimeToLive: 'PT12H'
+    }
+  }
+}
+
+// The daily run only sends its alert; nobody reads the queue but the metric.
+resource orderPlaneSendsAlerts 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(serviceBus::dailyCheckAlerts.id, orderPlaneIdentity.id, serviceBusDataSender)
+  scope: serviceBus::dailyCheckAlerts
+  properties: {
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', serviceBusDataSender)
+    principalId: orderPlaneIdentity.properties.principalId
+    principalType: 'ServicePrincipal'
   }
 }
 
@@ -352,6 +387,79 @@ resource relayFreeAmountAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = {
   }
 }
 
+// The M2 alerts, one time series each, inside the free metric-alert allowance (ADR-0003 §10, ADR-0008)
+// (https://learn.microsoft.com/azure/azure-monitor/reference/supported-metrics/microsoft-servicebus-namespaces-metrics).
+var queueAlerts = [
+  {
+    name: 'orders-waiting'
+    description: 'Orders have waited on retries or a down POS for 5 minutes without a break.'
+    queue: serviceBus::orders.name
+    metric: 'ScheduledMessages'
+    aggregation: 'Minimum'
+    frequency: 'PT1M'
+  }
+  {
+    name: 'orders-dead-lettered'
+    description: 'An order message was dead-lettered: our own side is failing.'
+    queue: serviceBus::orders.name
+    metric: 'DeadletteredMessages'
+    aggregation: 'Maximum'
+    frequency: 'PT5M'
+  }
+  {
+    name: 'daily-check-found-something'
+    description: 'The daily check found Stuck orders or a store failing too often. The message on daily-check-alerts holds the counts.'
+    queue: serviceBus::dailyCheckAlerts.name
+    metric: 'ActiveMessages'
+    aggregation: 'Maximum'
+    frequency: 'PT5M'
+  }
+]
+
+resource queueAlertRules 'Microsoft.Insights/metricAlerts@2018-03-01' = [
+  for alert in queueAlerts: {
+    name: alert.name
+    location: 'global'
+    properties: {
+      description: alert.description
+      severity: 2
+      enabled: true
+      scopes: [
+        serviceBus.id
+      ]
+      evaluationFrequency: alert.frequency
+      windowSize: 'PT5M'
+      criteria: {
+        'odata.type': 'Microsoft.Azure.Monitor.SingleResourceMultipleMetricCriteria'
+        allOf: [
+          {
+            criterionType: 'StaticThresholdCriterion'
+            name: alert.metric
+            metricName: alert.metric
+            dimensions: [
+              {
+                name: 'EntityName'
+                operator: 'Include'
+                values: [
+                  alert.queue
+                ]
+              }
+            ]
+            operator: 'GreaterThan'
+            threshold: 0
+            timeAggregation: alert.aggregation
+          }
+        ]
+      }
+      actions: [
+        {
+          actionGroupId: alerts.id
+        }
+      ]
+    }
+  }
+]
+
 // --- Ops portal and mock POS: two web apps on one free F1 plan ---
 
 // This project's own F1 plan, so the apps don't share another project's CPU and memory limits.
@@ -417,6 +525,7 @@ resource mockPos 'Microsoft.Web/sites@2024-11-01' = {
 
   // The POS key the mock accepts, read from Key Vault by App Service: the code only reads configuration (ADR-0022 §3).
   // Customer 1042 is the data model's example; infra/secrets.ps1 -Action PosKey creates the key.
+  // The switch key guards the failure switches; infra/secrets.ps1 -Action SwitchKey creates it (M2).
   // After the role, so App Service can read the secret on its first try: a failed read is cached for 24 hours.
   resource settings 'config' = {
     name: 'appsettings'
@@ -425,6 +534,7 @@ resource mockPos 'Microsoft.Web/sites@2024-11-01' = {
     ]
     properties: {
       PosKeys__1042: '@Microsoft.KeyVault(VaultName=${vault.name};SecretName=PosKeys--1042)'
+      MockPos__SwitchKey: '@Microsoft.KeyVault(VaultName=${vault.name};SecretName=MockPos--SwitchKey)'
     }
   }
 
