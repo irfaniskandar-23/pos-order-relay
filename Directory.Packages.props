@@ -1,6 +1,9 @@
 <Project>
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <!-- Lets a listed version lift a package that only arrives through another one (security fixes). -->
+    <!-- https://learn.microsoft.com/nuget/consume-packages/central-package-management#transitive-pinning -->
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
   </PropertyGroup>
   <ItemGroup>
     <PackageVersion Include="Microsoft.Azure.Functions.Worker" Version="2.52.0" />
@@ -9,6 +12,8 @@
     <PackageVersion Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.25.0" />
     <PackageVersion Include="Azure.Extensions.AspNetCore.Configuration.Secrets" Version="1.5.2" />
     <PackageVersion Include="Azure.Identity" Version="1.21.0" />
+    <!-- Pulled in by SqlClient and IdentityModel; 10.0.16 fixes CVE-2026-128145 (GHSA-jhxf-6qff-p2jg). -->
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
   </ItemGroup>
   <ItemGroup Label="ServiceDefaults">
     <PackageVersion Include="Microsoft.Extensions.ServiceDiscovery" Version="11.0.1" />
