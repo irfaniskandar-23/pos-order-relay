@@ -159,10 +159,37 @@ public sealed class OrderFlow(RunningSystem system)
         return new OrderCounts(reader.GetInt32(0), reader.GetInt32(1), reader.GetInt32(2));
     }
 
+    /// <summary>
+    /// Waits for one status, past the parked ones on the way, with the patience the recovery needs.
+    /// </summary>
+    public async Task<OrderResult> WaitForStatusAsync(string orderId, string status, TimeSpan patience)
+    {
+        DateTimeOffset giveUpAt = DateTimeOffset.UtcNow + patience;
+        OrderResult? result = await ReadResultAsync(orderId);
+        while (result?.Status != status && DateTimeOffset.UtcNow < giveUpAt)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(500), Ct);
+            result = await ReadResultAsync(orderId);
+        }
+
+        Assert.True(result?.Status == status, $"Order {orderId} was {result?.Status} ({result?.ReasonCode}), not {status}, after {patience.TotalSeconds} s.");
+        return result!;
+    }
+
+    public async Task<OrderResult?> ReadAsync(string orderId)
+    {
+        return await ReadResultAsync(orderId);
+    }
+
     public async Task<PosOrderDto> FindInPosAsync(string orderId)
     {
+        return await FindInPosAsync(orderId, TestStores.DemoCustomer);
+    }
+
+    public async Task<PosOrderDto> FindInPosAsync(string orderId, int customerId)
+    {
         using HttpRequestMessage request = new(HttpMethod.Get, $"/orders/{orderId}");
-        request.Headers.Add(PosHeaders.ApiKey, system.PosKey);
+        request.Headers.Add(PosHeaders.ApiKey, system.PosKeyOf(customerId));
 
         using HttpClient http = system.App.CreateHttpClient("mock-pos");
         using HttpResponseMessage response = await http.SendAsync(request, Ct);

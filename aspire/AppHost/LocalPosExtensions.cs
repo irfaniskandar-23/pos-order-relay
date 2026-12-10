@@ -4,8 +4,12 @@ namespace Aspire.Hosting;
 
 public static class LocalPosExtensions
 {
+    private const string ScenarioKeysSection = "ScenarioPosKeys";
+
+    private const string CommentKey = "Comment";
+
     /// <summary>
-    /// Gives the mock POS the local POS key, and odds where only forced failures fail (M1.9 design).
+    /// Gives the mock POS the local POS keys, the switch key, and odds where only forced failures fail (M1.9, M2 designs).
     /// </summary>
     public static IResourceBuilder<T> WithLocalPos<T>(
         this IResourceBuilder<T> mockPos,
@@ -16,6 +20,8 @@ public static class LocalPosExtensions
         string key = configuration["LocalPosKey:Key"]!;
 
         mockPos.WithEnvironment($"PosKeys__{customerId}", key);
+        AddScenarioKeys(mockPos, configuration);
+        mockPos.WithEnvironment("MockPos__SwitchKey", configuration["LocalSwitchKey:Key"]!);
         mockPos.WithEnvironment("MockPos__Odds__Success", "100");
         mockPos.WithEnvironment("MockPos__Odds__Error", "0");
         mockPos.WithEnvironment("MockPos__Odds__Timeout", "0");
@@ -25,7 +31,7 @@ public static class LocalPosExtensions
     }
 
     /// <summary>
-    /// Gives the order plane the same POS key, and a POS timeout shorter than the mock's forced delay (M1.11a design).
+    /// Gives the order plane the same POS keys, and numbers short enough for a test to watch (M1.11a, M2 designs).
     /// </summary>
     public static IResourceBuilder<T> WithLocalPosKey<T>(
         this IResourceBuilder<T> orderPlane,
@@ -36,9 +42,30 @@ public static class LocalPosExtensions
         string key = configuration["LocalPosKey:Key"]!;
 
         orderPlane.WithEnvironment($"PosKeys__{customerId}", key);
+        AddScenarioKeys(orderPlane, configuration);
         orderPlane.WithEnvironment("Processor__PosCallTimeout", "00:00:03");
         orderPlane.WithEnvironment("Processor__Lease", "00:00:12");
+        orderPlane.WithEnvironment("Processor__AttemptLimit", "3");
+        orderPlane.WithEnvironment("Processor__FirstRetryDelay", "00:00:02");
+        orderPlane.WithEnvironment("Processor__MaxRetryDelay", "00:00:05");
+        orderPlane.WithEnvironment("Processor__HealthCheckInterval", "00:00:03");
+        orderPlane.WithEnvironment("Processor__MaxHealthCheckInterval", "00:00:10");
+        orderPlane.WithEnvironment("Sweep__MinimumAge", "00:00:02");
 
         return orderPlane;
+    }
+
+    private static void AddScenarioKeys<T>(IResourceBuilder<T> resource, IConfiguration configuration)
+        where T : IResourceWithEnvironment
+    {
+        foreach (IConfigurationSection customer in configuration.GetSection(ScenarioKeysSection).GetChildren())
+        {
+            if (customer.Key == CommentKey)
+            {
+                continue;
+            }
+
+            resource.WithEnvironment($"PosKeys__{customer.Key}", customer.Value!);
+        }
     }
 }
