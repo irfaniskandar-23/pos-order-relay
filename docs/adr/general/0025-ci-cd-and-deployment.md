@@ -1,7 +1,7 @@
 # ADR-0025: CI/CD and deployment: test in containers, deploy only what changed, straight to live
 
 - **Status:** Accepted
-- **Date:** 2026-12-04. Revised 2026-12-05: the build checks the Bicep, §5 corrects what the previewer needs, §6 lists everything the bootstrap script sets up, §4 adds the root build files and counts changes since the last deploy that succeeded, and §8 decides how each build is identified ([Q13](../../open-questions.md)). Revised 2026-12-06: the relay database's migrations joined the deploy order (§4). Revised 2026-12-09: the bootstrap script creates the SQL admin group (§6).
+- **Date:** 2026-12-04. Revised 2026-12-05: the build checks the Bicep, §5 corrects what the previewer needs, §6 lists everything the bootstrap script sets up, §4 adds the root build files and counts changes since the last deploy that succeeded, and §8 decides how each build is identified ([Q13](../../open-questions.md)). Revised 2026-12-06: the relay database's migrations joined the deploy order (§4). Revised 2026-12-09: the bootstrap script creates the SQL admin group (§6). Revised 2026-12-10: each pull request gets its reviewer, assignee and label automatically (§9).
 - **Deciders:** Project owner
 
 ## Context
@@ -117,6 +117,14 @@ It's rerun after a rebuild, a new subscription or a renamed repository.
 - **Every merge that changes an app is a release.** There's no separate release step. The deploy workflow's runs on GitHub record what went live, and when ([B3](../../product/discovery.md#b3)).
 - **No Git tags, GitHub Releases or release notes for now.** Semantic versions and release notes are P2 ([PRD §10](../../product/prd.md#future-considerations-p2)).
 
+### 9. Each pull request gets its reviewer, assignee and label automatically
+
+- **The owner is asked to review.** `.github/CODEOWNERS` names the owner for every file, so GitHub requests their review on each pull request someone else opens ([GitHub Docs](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners)). GitHub never asks a pull request's own author.
+- **The ruleset doesn't require that review.** Authors can't approve their own pull requests ([GitHub Docs](https://docs.github.com/en/pull-requests/how-tos/review-pull-requests/reviewing-proposed-changes-in-a-pull-request)), so with one developer, "Require review from Code Owners" would block every merge. Turn it on when a second developer joins.
+- **The author is assigned, and a label names the branch type.** A workflow of its own, `pull-request-details.yml`, runs when a pull request opens. It assigns the author with `gh`, and `actions/labeler` adds the label that matches the branch's type prefix, for example `feat/` → `feat` ([/git-ops](../../../.claude/skills/git-ops/SKILL.md)).
+- **It runs on `pull_request`, not `pull_request_target`.** GitHub blocks `pull_request_target` by default in public repositories from 2 December 2026, and it runs with write access ([labeler README](https://github.com/actions/labeler)). A pull request from a fork gets a read-only token and stays unlabelled, which a one-developer demo accepts.
+- **It's not part of `all-checks-passed` (§2).** A missing label or assignee never blocks a merge.
+
 ## Options considered
 
 ### Option A: Containers per pull request, live only, deploy what changed (chosen)
@@ -179,6 +187,8 @@ It's rerun after a rebuild, a new subscription or a renamed repository.
 | Deployment slots | Need paid App Service and Functions tiers |
 | "Require branches to be up to date before merging" | Each pull request re-tests whenever `main` moves. The run after the merge gives the same safety with less waiting. |
 | A post-deploy check that reaches the database | It would spend a database wake on every deploy |
+| Requiring the code owner's review in the ruleset | With one developer, nobody can approve the owner's pull requests |
+| Labelling with `pull_request_target` | Blocked by default in public repositories, and it runs with write access |
 
 ## Trade-off analysis
 
@@ -207,3 +217,4 @@ Option B buys an early look at Azure-only problems with a second environment and
 5. [x] Switch on CodeQL's default setup.
 6. [x] Expose `/alive` in production from `shared/ServiceDefaults`. Aspire's template maps it in development only ([Extensions.cs](../../../shared/ServiceDefaults/Extensions.cs)). The order plane answers it with a function of its own ([Alive.cs](../../../order-plane/src/OrderPlane.Functions/Alive.cs)).
 7. [x] Measure the scenario tests on GitHub's runners: about 2½ minutes for the job ([measured](../../engineering/developer-experience.md#continuous-integration)).
+8. [ ] Create the seven type labels once, before the labeller first runs: `feat`, `fix`, `docs`, `test`, `chore`, `ci`, `refactor`. The workflow can't create them, because it has no `issues: write` permission.
