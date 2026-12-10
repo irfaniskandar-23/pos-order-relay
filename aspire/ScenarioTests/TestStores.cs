@@ -24,9 +24,6 @@ internal static class TestStores
         INSERT dbo.PosStores (PosStoreId, PosCustomerId, Name)
         VALUES (@posStoreId, @customerId, N'Test store');
 
-        INSERT dbo.PosStoreBreakers (PosStoreId)
-        VALUES (@posStoreId);
-
         INSERT dbo.PlatformStores (Platform, PlatformStoreId, PosStoreId)
         VALUES ('grab', @storeId, @posStoreId);
         """;

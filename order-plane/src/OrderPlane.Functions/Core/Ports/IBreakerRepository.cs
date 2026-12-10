@@ -3,7 +3,7 @@ using OrderPlane.Functions.Core.Processing;
 namespace OrderPlane.Functions.Core.Ports;
 
 /// <summary>
-/// The POS stores' breakers, changed only by guarded updates; never inserted by the processor (data model).
+/// The POS stores' breakers, changed by guarded updates; a row is created on the store's first "POS down" (data model).
 /// </summary>
 public interface IBreakerRepository
 {
@@ -13,7 +13,7 @@ public interface IBreakerRepository
     Task<BreakerState?> FindAsync(Guid posStoreId, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Counts a "POS down" result; <c>true</c> only for the call that opened the breaker.
+    /// Counts a "POS down" result, creating the row if needed; <c>true</c> only for the call that opened the breaker.
     /// </summary>
     Task<bool> RecordDownAsync(Guid posStoreId, short threshold, DateTimeOffset now, DateTimeOffset nextHealthCheckAt, CancellationToken cancellationToken);
 

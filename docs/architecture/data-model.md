@@ -384,7 +384,7 @@ CREATE TABLE dbo.PosStoreBreakers (
 ```
 
 - **Renamed from `StoreBreakers`.** A breaker belongs to a POS store, and "store" on its own could mean a platform store.
-- **Created with its POS store**, in the same transaction as the `PosStores` row. The processor then only ever updates a breaker and never has to insert one, so two processors can't race to create it.
+- **Created by the processor on the store's first "POS down" result**, in the same transaction that counts it. A store with no row counts as closed, so stores set up before M2, or by hand, need nothing extra. The insert takes `UPDLOCK, HOLDLOCK` on the store's key, so two processors can't both create it, and `UQ_PosStoreBreakers_PosStoreId` backs that up.
 - **A separate table, not columns on `PosStores`.** The processor writes it often during an outage, while setup is written by an admin. Keeping them apart stops runtime state from blurring setup's `UpdatedAt`, and keeps the processor's updates off the setup rows.
 - **Two states, so `IsOpen bit`.** A half-open state was rejected in ADR-0003, because the health check is a single message, so "open, next health check at X" already covers it.
 - **Opening is a conditional update.** `ConsecutiveFailureCount` counts "POS down" results in a row (5xx, timeout, refused connection), and any success resets it. The `UPDATE` that takes the count to the threshold also sets `IsOpen`, `OpenedAt` and `NextHealthCheckAt`, `WHERE IsOpen = 0`. Only the run whose update changed the row writes the `HEALTH_CHECK` outbox message, so an outage produces exactly one health check.

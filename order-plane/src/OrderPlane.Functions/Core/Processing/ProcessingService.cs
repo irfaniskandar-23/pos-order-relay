@@ -260,11 +260,7 @@ public sealed class ProcessingService(
         }
 
         BreakerState? breaker = await breakers.FindAsync(store.PosStoreId, cancellationToken);
-        if (breaker is null)
-        {
-            logger.LogWarning("POS store {PosStoreId} has no breaker row, so its breaker can't open.", store.PosStoreId);
-        }
-        else if (breaker.IsOpen)
+        if (breaker is not null && breaker.IsOpen)
         {
             return WaitingForHealthCheck(order, store, breaker.NextHealthCheckAt!.Value);
         }

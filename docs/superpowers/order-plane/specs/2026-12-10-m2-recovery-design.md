@@ -67,7 +67,7 @@ How the failure-mode switches are protected ([Q5](../../../open-questions.md#to-
 
 ### The circuit breaker
 
-The breaker row is created with its POS store ([data model](../../../architecture/data-model.md#dboposstorebreakers)). There's no admin API yet, so the test and demo setup scripts add it. A store with no breaker row is treated as closed and never opens; the processor logs a warning *(builder's call: the processor never inserts a breaker row, as the data model requires)*.
+The processor creates a store's breaker row on its first "POS down" result ([data model](../../../architecture/data-model.md#dboposstorebreakers)). Until then the store counts as closed, so the live demo store set up in M1 needs no extra step *(decided by the owner in review: nothing to forget when a store is set up)*.
 
 1. **Check.** After the store is found and before mapping, the processor reads the store's breaker. If it's open, the order becomes `RETRY_SCHEDULED` (`POS_UNAVAILABLE`) at `NextHealthCheckAt` plus a random wait of up to one `HealthCheckInterval`. No attempt is used, the POS isn't called, and a `NOT_CALLED` result row is written.
 2. **Count.** After a POS call, the run's final answer decides the breaker's change ([ADR-0003 §7](../../../adr/order-plane/0003-order-plane.md#7-classifying-results-did-the-pos-answer)):

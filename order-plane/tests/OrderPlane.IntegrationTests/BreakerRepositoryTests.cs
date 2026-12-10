@@ -18,6 +18,31 @@ public sealed class BreakerRepositoryTests(RelayDatabase database)
     private static readonly DateTimeOffset _healthCheckAt = _now.AddMinutes(1);
 
     [Fact]
+    public async Task The_first_down_creates_the_row_with_a_count_of_one()
+    {
+        Guid posStoreId = await AddStoreAsync();
+
+        bool opened = await RecordDownAsync(posStoreId);
+
+        Assert.False(opened);
+        PosStoreBreaker breaker = await BreakerAsync(posStoreId);
+        Assert.False(breaker.IsOpen);
+        Assert.Equal((short)1, breaker.ConsecutiveFailureCount);
+        Assert.Equal(_now, breaker.CreatedAt);
+    }
+
+    [Fact]
+    public async Task First_downs_together_create_one_row_and_count_each()
+    {
+        Guid posStoreId = await AddStoreAsync();
+
+        await Task.WhenAll(RecordDownAsync(posStoreId), RecordDownAsync(posStoreId), RecordDownAsync(posStoreId));
+
+        PosStoreBreaker breaker = await BreakerAsync(posStoreId);
+        Assert.Equal((short)3, breaker.ConsecutiveFailureCount);
+    }
+
+    [Fact]
     public async Task Downs_below_the_threshold_only_count()
     {
         Guid posStoreId = await AddStoreAsync();
@@ -97,16 +122,16 @@ public sealed class BreakerRepositoryTests(RelayDatabase database)
     }
 
     [Fact]
-    public async Task A_store_without_a_breaker_row_has_none()
+    public async Task A_store_before_its_first_down_has_no_row_and_a_success_adds_none()
     {
+        Guid posStoreId = await AddStoreAsync();
         await using RelayDbContext context = database.CreateContext();
         BreakerRepository repository = new(context);
 
-        BreakerState? state = await repository.FindAsync(Guid.NewGuid(), Ct);
-        bool opened = await repository.RecordDownAsync(Guid.NewGuid(), 1, _now, _healthCheckAt, Ct);
+        await repository.RecordUpAsync(posStoreId, _now, Ct);
+        BreakerState? state = await repository.FindAsync(posStoreId, Ct);
 
         Assert.Null(state);
-        Assert.False(opened);
     }
 
     [Fact]
@@ -157,7 +182,7 @@ public sealed class BreakerRepositoryTests(RelayDatabase database)
     }
 
     /// <summary>
-    /// A POS store and its breaker, added together as the data model requires.
+    /// A POS store with no breaker row, like every store until its first "POS down".
     /// </summary>
     private async Task<Guid> AddStoreAsync()
     {
@@ -167,7 +192,6 @@ public sealed class BreakerRepositoryTests(RelayDatabase database)
         await using RelayDbContext context = database.CreateContext();
         context.PosCustomers.Add(new PosCustomer { PosCustomerId = posCustomerId, Name = "Test customer" });
         context.PosStores.Add(new PosStore { PosStoreId = posStoreId, PosCustomerId = posCustomerId, Name = "Test store" });
-        context.PosStoreBreakers.Add(new PosStoreBreaker { PosStoreId = posStoreId });
         await context.SaveChangesAsync(Ct);
 
         return posStoreId;

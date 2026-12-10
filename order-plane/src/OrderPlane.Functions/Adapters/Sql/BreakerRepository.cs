@@ -24,6 +24,8 @@ public sealed class BreakerRepository(RelayDbContext context) : IBreakerReposito
     /// </summary>
     public async Task<bool> RecordDownAsync(Guid posStoreId, short threshold, DateTimeOffset now, DateTimeOffset nextHealthCheckAt, CancellationToken cancellationToken)
     {
+        await CreateIfMissingAsync(posStoreId, now, cancellationToken);
+
         List<bool> opened = await context.Database
             .SqlQuery<bool>($"""
                 UPDATE dbo.PosStoreBreakers
@@ -65,6 +67,20 @@ public sealed class BreakerRepository(RelayDbContext context) : IBreakerReposito
             .ExecuteUpdateAsync(setters => Reschedule(setters, next, now), cancellationToken);
 
         return moved == 1;
+    }
+
+    /// <summary>
+    /// The key-range lock stops two processors both creating the row (data model: PosStoreBreakers).
+    /// </summary>
+    private async Task CreateIfMissingAsync(Guid posStoreId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        await context.Database.ExecuteSqlAsync($"""
+            INSERT INTO dbo.PosStoreBreakers (PosStoreId, IsOpen, ConsecutiveFailureCount, CreatedAt, UpdatedAt)
+            SELECT {posStoreId}, CAST(0 AS bit), CAST(0 AS smallint), {now}, {now}
+            WHERE NOT EXISTS (
+                SELECT 1 FROM dbo.PosStoreBreakers WITH (UPDLOCK, HOLDLOCK)
+                WHERE PosStoreId = {posStoreId})
+            """, cancellationToken);
     }
 
     private static void Close(UpdateSettersBuilder<PosStoreBreaker> setters, DateTimeOffset now)
