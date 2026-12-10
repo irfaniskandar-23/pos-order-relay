@@ -109,6 +109,8 @@ When `finishing-a-development-branch` runs, its PR option goes through this stag
    gh pr create --base <base> --title "<title>" --body-file <scratch>/body.md
    ```
    Use `gh pr edit <number> --body-file ...` to update an existing PR. Report the URL and leave the merge to the owner.
+8. **Expect `merge-checklist` to be red** until the owner ticks "Before merging" and settles every Open decision ([ADR-0025 §10](../../../docs/adr/general/0025-ci-cd-and-deployment.md#10-a-pull-request-cant-merge-until-the-owner-has-ticked-its-checklist)). Report it as waiting for the owner. It isn't a failure to fix.
+9. **After pushing to a PR whose boxes are already ticked**, tell the owner that the ticks cover the older diff, and name the new commits.
 
 ## When a step fails
 
@@ -133,5 +135,6 @@ Diagnose the failure, recommend a recovery, and preserve the work. Bring the dec
 | "A separate commit keeps it out of the PR" | A commit on this branch is part of the open PR. |
 | "All the tests go in one commit, all the docs in another" | Split by task, not by file type. |
 | "The findings are listed, so I can tick the box" | Decisions and ticks belong to the owner. Leave them empty. |
+| "`merge-checklist` is red, I'll tick the boxes to make it pass" | Red means the owner hasn't reviewed yet. Report it and wait. |
 | "The request failed, I'll just retry" | Check for an existing PR first. |
 | "A quick force-push fixes it" | Never. Merge, revert, or ask. |

@@ -27,7 +27,7 @@
 </details>
 
 ## Before merging
-<!-- Only the owner ticks these. -->
+<!-- Only the owner ticks these. The merge-checklist check blocks the merge until every box is ticked and no decision is "Open". -->
 - [ ] No decision is left "Open"
 - [ ] I read the full diff, starting with "Where to look"
 - [ ] Nothing here goes against an ADR, or the ADR is changed in this PR
