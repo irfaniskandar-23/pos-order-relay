@@ -11,6 +11,11 @@ public sealed class MockPosOptions
 
     public TimeSpan TimeoutDelay { get; set; }
 
+    /// <summary>
+    /// Guards the failure switches; empty means the switches don't exist (M2 design).
+    /// </summary>
+    public string? SwitchKey { get; set; }
+
     public static bool HasOdds(MockPosOptions options)
     {
         return options.Odds.TotalWeight() > 0;
