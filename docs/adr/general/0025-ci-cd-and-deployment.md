@@ -228,4 +228,4 @@ Option B buys an early look at Azure-only problems with a second environment and
 6. [x] Expose `/alive` in production from `shared/ServiceDefaults`. Aspire's template maps it in development only ([Extensions.cs](../../../shared/ServiceDefaults/Extensions.cs)). The order plane answers it with a function of its own ([Alive.cs](../../../order-plane/src/OrderPlane.Functions/Alive.cs)).
 7. [x] Measure the scenario tests on GitHub's runners: about 2½ minutes for the job ([measured](../../engineering/developer-experience.md#continuous-integration)).
 8. [x] Create the seven type labels once, before the labeller first runs: `feat`, `fix`, `docs`, `test`, `chore`, `ci`, `refactor`. The workflow can't create them, because it has no `issues: write` permission.
-9. [ ] Require `merge-checklist` in the ruleset **only after** its workflow is on `main`, as with `all-checks-passed` (item 4).
+9. [x] Require `merge-checklist` in the ruleset **only after** its workflow is on `main`, as with `all-checks-passed` (item 4).
