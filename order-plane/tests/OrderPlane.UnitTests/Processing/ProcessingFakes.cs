@@ -187,4 +187,42 @@ internal sealed class FakeRecoveryRepository : IRecoveryRepository
         IReadOnlyList<ReleasedOrder> released = [.. Parked];
         return Task.FromResult(released);
     }
+
+    public int StuckCount { get; set; }
+
+    public List<StoreFailureRate> Rates { get; } = [];
+
+    public (DateTimeOffset From, DateTimeOffset To)? RateWindow { get; private set; }
+
+    public Task<IReadOnlyList<ReleasedOrder>> ReleaseOnePerStoreAsync(DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<ReleasedOrder> released = [.. Parked];
+        return Task.FromResult(released);
+    }
+
+    public Task<int> CountStuckAsync(DateTimeOffset now, TimeSpan queuedMargin, TimeSpan retryMargin, CancellationToken cancellationToken)
+    {
+        return Task.FromResult(StuckCount);
+    }
+
+    public Task<IReadOnlyList<StoreFailureRate>> FailureRatesAsync(DateTimeOffset from, DateTimeOffset to, DateTimeOffset now, TimeSpan queuedMargin, TimeSpan retryMargin, CancellationToken cancellationToken)
+    {
+        RateWindow = (from, to);
+        IReadOnlyList<StoreFailureRate> rates = [.. Rates];
+        return Task.FromResult(rates);
+    }
+}
+
+/// <summary>
+/// Keeps every alert raised.
+/// </summary>
+internal sealed class FakeAlerts : IAlerts
+{
+    public List<DailyCheckFindings> Raised { get; } = [];
+
+    public Task RaiseDailyCheckAsync(DailyCheckFindings findings, CancellationToken cancellationToken)
+    {
+        Raised.Add(findings);
+        return Task.CompletedTask;
+    }
 }

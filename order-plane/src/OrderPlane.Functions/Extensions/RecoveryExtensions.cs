@@ -16,7 +16,7 @@ public static class RecoveryExtensions
     private const string IdentityClientIdSetting = "Identity:ClientId";
 
     /// <summary>
-    /// The outbox sweep and its request queue on the Functions host's storage (ADR-0003 §5).
+    /// The outbox sweep, its request queue, and the daily run with its alert (ADR-0003 §5, §9, §10).
     /// </summary>
     public static IHostApplicationBuilder AddRecovery(this IHostApplicationBuilder builder)
     {
@@ -26,6 +26,10 @@ public static class RecoveryExtensions
         builder.Services.AddSingleton(sweepQueue);
         builder.Services.AddSingleton<ISweepRequests, StorageSweepRequests>();
         builder.Services.AddScoped<SweepService>();
+
+        builder.Services.AddValidatedOptions<DailyOptions>(DailyOptions.SectionName);
+        builder.Services.AddSingleton<IAlerts, ServiceBusAlerts>();
+        builder.Services.AddScoped<DailyService>();
 
         return builder;
     }

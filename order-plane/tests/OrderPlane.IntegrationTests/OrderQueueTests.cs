@@ -1,6 +1,7 @@
 using Azure.Messaging.ServiceBus;
 using OrderPlane.Functions.Adapters.Queues;
 using OrderPlane.Functions.Core.Outbox;
+using OrderPlane.Functions.Core.Recovery;
 using Xunit;
 
 namespace OrderPlane.IntegrationTests;
@@ -39,6 +40,27 @@ public sealed class OrderQueueTests(OrderQueueEmulator emulator) : IClassFixture
         ServiceBusReceivedMessage peeked = await PeekAsync(client, outboxId);
         Assert.Equal(ServiceBusMessageState.Scheduled, peeked.State);
         Assert.Equal(later.ToUnixTimeSeconds(), peeked.ScheduledEnqueueTime.ToUnixTimeSeconds());
+    }
+
+    /// <summary>
+    /// Its arrival is what the metric alert sees; its body holds the counts for whoever looks (M2 design).
+    /// </summary>
+    [Fact]
+    public async Task The_daily_check_alert_lands_on_its_queue_with_the_counts()
+    {
+        await using ServiceBusClient client = new(emulator.ConnectionString);
+        await using ServiceBusAlerts alerts = new(client);
+        StoreFailureRate store = new("grab", "1-CYNGRUNGSBCCC", 10, 3);
+
+        await alerts.RaiseDailyCheckAsync(new DailyCheckFindings(new DateOnly(2026, 12, 10), 2, [store]), Ct);
+
+        await using ServiceBusReceiver receiver = client.CreateReceiver(ServiceBusAlerts.QueueName);
+        ServiceBusReceivedMessage? message = await receiver.ReceiveMessageAsync(TimeSpan.FromSeconds(10), Ct);
+        Assert.NotNull(message);
+        await receiver.CompleteMessageAsync(message, Ct);
+        Assert.Equal(
+            """{"day":"2026-12-10","stuckCount":2,"storesAboveThreshold":[{"platform":"grab","platformStoreId":"1-CYNGRUNGSBCCC","received":10,"failed":3}]}""",
+            message.Body.ToString());
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
