@@ -1,7 +1,7 @@
 # ADR-0008: Run live on Azure free tiers
 
 - **Status:** Accepted
-- **Date:** 2026-10-30. Revised 2026-11-30: the sweep triggers and the ops portal's hosting are folded in. Revised 2026-12-03: Key Vault's cost rules moved here from ADR-0010. Revised 2026-12-05: the mock POS and the ops portal get their own F1 plan (former Q4). Revised 2026-12-08: the mock POS has no database.
+- **Date:** 2026-10-30. Revised 2026-11-30: the sweep triggers and the ops portal's hosting are folded in. Revised 2026-12-03: Key Vault's cost rules moved here from ADR-0010. Revised 2026-12-05: the mock POS and the ops portal get their own F1 plan (former Q4). Revised 2026-12-08: the mock POS has no database. Revised 2026-12-10: no always-ready instance, without measuring (Consequences).
 - **Deciders:** Project owner
 
 ## Context
@@ -103,7 +103,7 @@ Option A costs design effort instead of money. The constraint it adds (no pollin
 ## Consequences
 
 - **Harder:** the first request after a quiet period is slow:
-  - **Functions** scale to zero, so the first request has a cold start. An always-ready instance (about $6.60 a month at 512 MB) is added **only if measured** webhook latency demands it ([V4](../../open-questions.md)).
+  - **Functions** scale to zero, so the first request has a cold start. An always-ready instance (about $6.60 a month at 512 MB) isn't used, and the order plane keeps Microsoft's default size of 2,048 MB. The owner decided on 2026-12-10 not to measure: in a demo, a cold start only slows the first order after a quiet period.
   - **The F1 mock POS** also sleeps when idle. The first POS call after a quiet period is slow, and the processor's retry handles it, which shows the retry path working in the live system. A sleeping mock POS also forgets its orders, which a stand-in accepts ([M1.9 design](../../superpowers/order-plane/specs/2026-12-08-m1-9-mock-pos-design.md)).
 - **Harder:** running out of the wake budget would stop the system until the 1st. The free-amount alert is the guard.
 - **Revisit when:** reviewer traffic or real use approaches the wake budget. The first steps would then be the reviewer snapshot ([ADR-0014](../ops-portal/0014-ops-portal.md#options-considered)), or always-on SQL Basic.

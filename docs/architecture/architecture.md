@@ -272,7 +272,7 @@ Every arrow between our own resources uses **managed identity**. The mock POS's 
 | Trigger | Change |
 |---|---|
 | Real traffic, or reviewer traffic near the wake budget | Always-on SQL Basic (about $4.90 a month), then a polling outbox relay with a bounded delay |
-| Measured webhook latency breaks Grab's 10 seconds | An always-ready Functions instance ([V4](../open-questions.md)) |
+| Cold starts break Grab's 10 seconds in the live demo | An always-ready Functions instance, not used for now ([ADR-0008](../adr/general/0008-zero-cost-hosting.md#consequences)) |
 | A second delivery platform | A new adapter. Check `PlatformStores` and `PosStoreBreakers` for one store on two platforms. |
 | Cancellations, or accepting and rejecting orders | A cancellation becomes another stored version ([ADR-0003](../adr/order-plane/0003-order-plane.md#consequences)) |
 | Support staff join | Entra app roles instead of `AdminUserIds`, and company-only sign-in ([ADR-0023 §2](../adr/ops-portal/0023-ops-portal-security.md#2-roles-in-the-portal)) |
