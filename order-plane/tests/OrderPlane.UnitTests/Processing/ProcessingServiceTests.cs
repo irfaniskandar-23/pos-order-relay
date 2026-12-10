@@ -24,6 +24,8 @@ public sealed class ProcessingServiceTests
 
     private readonly FakeProcessingRepository _repository = new();
 
+    private readonly FakeBreakerRepository _breakers = new();
+
     private readonly FakePos _pos = new();
 
     private readonly FakePosKeys _keys = new();
@@ -46,6 +48,7 @@ public sealed class ProcessingServiceTests
         _repository.Store = _store;
         _service = new ProcessingService(
             _repository,
+            _breakers,
             _unitOfWork,
             new FakePlatformAdapters(),
             _keys,
@@ -202,6 +205,112 @@ public sealed class ProcessingServiceTests
         await ProcessAsync();
 
         Assert.Empty(_outbox.Rows);
+    }
+
+    /// <summary>
+    /// An open breaker parks the order until just after the next health check, without a try (ADR-0003 §9).
+    /// </summary>
+    [Fact]
+    public async Task An_open_breaker_parks_the_order_without_calling_the_pos()
+    {
+        DateTimeOffset healthCheckAt = _now.AddMinutes(2);
+        _breakers.State = new BreakerState(true, _now.AddMinutes(-3), healthCheckAt);
+
+        await ProcessAsync();
+
+        ResultWrite write = Assert.Single(_repository.Writes);
+        Assert.Equal(OrderStatus.RetryScheduled, write.Status);
+        Assert.Equal(ReasonCodes.PosUnavailable, write.ReasonCode);
+        Assert.Equal(PosCall.NotCalled, write.Call);
+        Assert.Null(write.AttemptNumber);
+        Assert.InRange(write.NextTryAt!.Value, healthCheckAt, healthCheckAt.AddMinutes(1));
+        Assert.Empty(_pos.Calls);
+        Assert.Empty(_breakers.Calls);
+        OrderMessage retry = new(Grab, OrderId, null, ProcessingType.Retry);
+        Assert.Equal([(100245L, retry)], _outbox.Rows);
+    }
+
+    [Fact]
+    public async Task An_open_breaker_never_fails_the_order_on_its_last_try()
+    {
+        _repository.NextClaim = Claimed(GrabOrderSamples.NewOrder(OrderId), null, 4);
+        _breakers.State = new BreakerState(true, _now.AddMinutes(-3), _now.AddMinutes(2));
+
+        await ProcessAsync();
+
+        Assert.Equal(OrderStatus.RetryScheduled, Assert.Single(_repository.Writes).Status);
+    }
+
+    [Fact]
+    public async Task A_store_without_a_breaker_row_counts_as_closed()
+    {
+        _breakers.State = null;
+
+        await ProcessAsync();
+
+        Assert.Equal(OrderStatus.Completed, Assert.Single(_repository.Writes).Status);
+        Assert.Equal(["create"], _pos.Calls);
+    }
+
+    [Fact]
+    public async Task A_success_records_the_pos_as_up()
+    {
+        await ProcessAsync();
+
+        Assert.Equal(["up"], _breakers.Calls);
+    }
+
+    [Theory]
+    [InlineData(400)]
+    [InlineData(422)]
+    [InlineData(429)]
+    public async Task A_refusal_leaves_the_breaker_alone(int statusCode)
+    {
+        _pos.CreateAnswer = PosAnswer.Answered(statusCode, null, "{}", 40);
+
+        await ProcessAsync();
+
+        Assert.Empty(_breakers.Calls);
+    }
+
+    [Fact]
+    public async Task A_pos_error_counts_as_down_without_opening()
+    {
+        _pos.CreateAnswer = PosAnswer.Answered(503, null, "down", 40);
+
+        await ProcessAsync();
+
+        Assert.Equal(["down"], _breakers.Calls);
+        Assert.Single(_outbox.Rows);
+    }
+
+    /// <summary>
+    /// Only the run that opened the breaker writes the first health check, so there is exactly one (M2 design).
+    /// </summary>
+    [Fact]
+    public async Task The_run_that_opens_the_breaker_writes_the_first_health_check()
+    {
+        _pos.CreateAnswer = PosAnswer.NoAnswer(true, 10000);
+        _breakers.OpensOnDown = true;
+
+        await ProcessAsync();
+
+        OrderMessage retry = new(Grab, OrderId, null, ProcessingType.Retry);
+        OrderMessage healthCheck = new(Grab, OrderId, null, ProcessingType.HealthCheck);
+        Assert.Equal([(100245L, retry), (100245L, healthCheck)], _outbox.Rows);
+        Assert.Equal(_now.AddMinutes(1), _outbox.ScheduledTimes[1]);
+        Assert.Equal(_now.AddMinutes(1), _breakers.RecordedHealthCheckAt);
+        Assert.Equal(1, _logger.Warnings);
+    }
+
+    [Fact]
+    public async Task No_store_leaves_every_breaker_alone()
+    {
+        _repository.Store = null;
+
+        await ProcessAsync();
+
+        Assert.Empty(_breakers.Calls);
     }
 
     [Fact]

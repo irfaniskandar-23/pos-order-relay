@@ -36,6 +36,7 @@ public static class ProcessingExtensions
 
         builder.Services.AddSingleton<IPosKeys, ConfiguredPosKeys>();
         builder.Services.AddScoped<IProcessingRepository, ProcessingRepository>();
+        builder.Services.AddScoped<IBreakerRepository, BreakerRepository>();
         builder.Services.AddScoped<ProcessingService>();
 
         Uri posBaseAddress = ReadPosBaseAddress(builder.Configuration);

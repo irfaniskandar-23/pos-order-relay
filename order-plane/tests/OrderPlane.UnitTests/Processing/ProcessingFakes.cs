@@ -116,3 +116,48 @@ internal sealed class CountingLogger<T> : ILogger<T>
         }
     }
 }
+
+/// <summary>
+/// One store's breaker, recording each call so tests read what the run did to it.
+/// </summary>
+internal sealed class FakeBreakerRepository : IBreakerRepository
+{
+    public BreakerState? State { get; set; } = new(false, null, null);
+
+    public bool OpensOnDown { get; set; }
+
+    public List<string> Calls { get; } = [];
+
+    public DateTimeOffset? RecordedHealthCheckAt { get; private set; }
+
+    public Task<BreakerState?> FindAsync(Guid posStoreId, CancellationToken cancellationToken)
+    {
+        return Task.FromResult(State);
+    }
+
+    public Task<bool> RecordDownAsync(Guid posStoreId, short threshold, DateTimeOffset now, DateTimeOffset nextHealthCheckAt, CancellationToken cancellationToken)
+    {
+        Calls.Add("down");
+        RecordedHealthCheckAt = nextHealthCheckAt;
+        return Task.FromResult(OpensOnDown);
+    }
+
+    public Task RecordUpAsync(Guid posStoreId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        Calls.Add("up");
+        return Task.CompletedTask;
+    }
+
+    public Task<bool> CloseAsync(Guid posStoreId, DateTimeOffset seenNextHealthCheckAt, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        Calls.Add("close");
+        return Task.FromResult(true);
+    }
+
+    public Task<bool> RescheduleHealthCheckAsync(Guid posStoreId, DateTimeOffset seenNextHealthCheckAt, DateTimeOffset next, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        Calls.Add("reschedule");
+        RecordedHealthCheckAt = next;
+        return Task.FromResult(true);
+    }
+}

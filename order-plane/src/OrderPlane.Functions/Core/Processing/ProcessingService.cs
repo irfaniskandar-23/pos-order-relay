@@ -13,6 +13,7 @@ namespace OrderPlane.Functions.Core.Processing;
 /// </summary>
 public sealed class ProcessingService(
     IProcessingRepository repository,
+    IBreakerRepository breakers,
     IUnitOfWork unitOfWork,
     IPlatformAdapters adapters,
     IPosKeys keys,
@@ -134,13 +135,51 @@ public sealed class ProcessingService(
     /// </summary>
     private async Task AddFollowUpsAsync(ProcessingRequest request, ResultWrite write, CancellationToken cancellationToken)
     {
-        if (write.Status != OrderStatus.RetryScheduled)
+        if (write.Status == OrderStatus.RetryScheduled)
+        {
+            OrderMessage retry = Message(request, ProcessingType.Retry);
+            await outbox.AddAsync(write.OrderId, retry, write.NextTryAt, cancellationToken);
+        }
+
+        if (write.Store is not null)
+        {
+            await RecordBreakerAsync(request, write, write.Store.PosStoreId, cancellationToken);
+        }
+    }
+
+    /// <summary>
+    /// Only the run whose update opened the breaker writes the health check, so an outage has one (data model).
+    /// </summary>
+    private async Task RecordBreakerAsync(ProcessingRequest request, ResultWrite write, Guid posStoreId, CancellationToken cancellationToken)
+    {
+        BreakerEffect effect = BreakerRules.EffectOf(write.Call, write.StatusCode);
+        DateTimeOffset now = time.GetUtcNow();
+        if (effect == BreakerEffect.Up)
+        {
+            await breakers.RecordUpAsync(posStoreId, now, cancellationToken);
+            return;
+        }
+
+        if (effect != BreakerEffect.Down)
         {
             return;
         }
 
-        OrderMessage retry = new(request.Platform, request.PlatformOrderId, request.PlatformShortOrderNumber, ProcessingType.Retry);
-        await outbox.AddAsync(write.OrderId, retry, write.NextTryAt, cancellationToken);
+        DateTimeOffset healthCheckAt = now + options.Value.HealthCheckInterval;
+        bool opened = await breakers.RecordDownAsync(posStoreId, options.Value.BreakerThreshold, now, healthCheckAt, cancellationToken);
+        if (!opened)
+        {
+            return;
+        }
+
+        logger.LogWarning("POS store {PosStoreId} stopped answering; its breaker is open until a health check at {HealthCheckAt}.", posStoreId, healthCheckAt);
+        OrderMessage healthCheck = Message(request, ProcessingType.HealthCheck);
+        await outbox.AddAsync(write.OrderId, healthCheck, healthCheckAt, cancellationToken);
+    }
+
+    private static OrderMessage Message(ProcessingRequest request, ProcessingType processingType)
+    {
+        return new OrderMessage(request.Platform, request.PlatformOrderId, request.PlatformShortOrderNumber, processingType);
     }
 
     private async Task<ResultWrite> RunAsync(ProcessingRequest request, ClaimedOrder order, CancellationToken cancellationToken)
@@ -151,6 +190,16 @@ public sealed class ProcessingService(
         if (store is null)
         {
             return notCalled;
+        }
+
+        BreakerState? breaker = await breakers.FindAsync(store.PosStoreId, cancellationToken);
+        if (breaker is null)
+        {
+            logger.LogWarning("POS store {PosStoreId} has no breaker row, so its breaker can't open.", store.PosStoreId);
+        }
+        else if (breaker.IsOpen)
+        {
+            return WaitingForHealthCheck(order, store, breaker.NextHealthCheckAt!.Value);
         }
 
         OrderMapping mapping = Map(request.Platform, order.RawPayload);
@@ -300,6 +349,16 @@ public sealed class ProcessingService(
             store,
             posOrderId,
             NextTryAt(decision, answer, attemptNumber));
+    }
+
+    /// <summary>
+    /// The POS isn't called and no attempt is used; waiting orders wake spread out after the health check (ADR-0003 §9).
+    /// </summary>
+    private ResultWrite WaitingForHealthCheck(ClaimedOrder order, PosStoreRef store, DateTimeOffset nextHealthCheckAt)
+    {
+        TimeSpan spread = options.Value.HealthCheckInterval * Random.Shared.NextDouble();
+        ResultWrite waiting = NotCalled(order, OrderStatus.RetryScheduled, ReasonCodes.PosUnavailable, null, store);
+        return waiting with { NextTryAt = nextHealthCheckAt + spread };
     }
 
     private ResultWrite NotCalled(ClaimedOrder order, OrderStatus status, string reasonCode, string? errorDetail, PosStoreRef? store)
