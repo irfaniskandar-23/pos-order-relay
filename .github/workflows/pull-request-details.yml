@@ -1,0 +1,23 @@
+# Gives each pull request its assignee and type label (ADR-0025 §9).
+# A workflow of its own, so it never joins all-checks-passed (ADR-0025 §2).
+name: pull-request-details
+
+on:
+  pull_request:
+    types: [opened, reopened]
+
+permissions: {}
+
+jobs:
+  assign-author:
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Assign the pull request to its author
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: gh api --method POST "repos/$REPOSITORY/issues/$NUMBER/assignees" -f "assignees[]=$AUTHOR"
