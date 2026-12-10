@@ -11,7 +11,7 @@ What to do when an alert e-mail arrives. Every alert goes to the `pos-order-rela
 
 ## Orders are waiting on retries (`ScheduledMessages`)
 
-**What it means:** the `orders` queue has held scheduled messages for 5 minutes. Orders are waiting on retries, or a POS store's breaker is open.
+**What it means:** the `orders` queue has held more than 5 scheduled messages for 5 minutes. Orders are waiting on retries, or a POS store's breaker is open.
 
 1. In the relay database, look for an open breaker: `SELECT * FROM dbo.PosStoreBreakers WHERE IsOpen = 1`. From M3, the ops page shows "POS down" instead.
 2. **A breaker is open:** that store's POS isn't answering. Tell the merchant. Nothing else is needed: health checks close the breaker when the POS answers, and the waiting orders drain by themselves.
@@ -46,5 +46,5 @@ What to do when an alert e-mail arrives. Every alert goes to the `pos-order-rela
 
 The alerts only fire in Azure ([PRD §8](../product/prd.md#8-acceptance-scenarios)). To check them after a deploy that changes them:
 
-1. Turn on the mock POS's `pos-outage` switch, send a few orders, and wait about 5 minutes for the `ScheduledMessages` e-mail. Turn the switch off; the orders complete.
+1. Turn on the mock POS's `pos-outage` switch, send at least 6 orders, and wait about 5 minutes for the `ScheduledMessages` e-mail. Turn the switch off; the orders complete.
 2. The daily check's alert is checked by running `DailyFunction` by hand while an order is Stuck: `POST /admin/functions/DailyFunction` with the body `{}` and the app's master key in `x-functions-key` ([Learn](https://learn.microsoft.com/azure/azure-functions/functions-manually-run-non-http)).

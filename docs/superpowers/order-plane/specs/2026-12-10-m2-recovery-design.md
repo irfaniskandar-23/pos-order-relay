@@ -121,7 +121,7 @@ All alerts are metric alerts on the existing `pos-order-relay-alerts` action gro
 
 | Alert | Metric | Rule |
 |---|---|---|
-| Orders waiting on retries or a POS that's down | `ScheduledMessages` on `orders` | Minimum above 0 over 5 minutes, checked every minute *(builder's call: "stays high" from ADR-0003 §10 read as "never empty for 5 minutes")* |
+| Orders waiting on retries or a POS that's down | `ScheduledMessages` on `orders` | Minimum above 5 over 5 minutes, checked every minute *(decided by the owner in review: one or two flaky orders stay quiet, an outage still fires)* |
 | Our own side failing | `DeadletteredMessages` on `orders` | Maximum above 0 over 5 minutes |
 | The daily check found something | `ActiveMessages` on `daily-check-alerts` | Maximum above 0 over 5 minutes |
 

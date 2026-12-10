@@ -392,11 +392,12 @@ resource relayFreeAmountAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = {
 var queueAlerts = [
   {
     name: 'orders-waiting'
-    description: 'Orders have waited on retries or a down POS for 5 minutes without a break.'
+    description: 'More than 5 orders have waited on retries or a down POS for 5 minutes without a break.'
     queue: serviceBus::orders.name
     metric: 'ScheduledMessages'
     aggregation: 'Minimum'
     frequency: 'PT1M'
+    threshold: 5
   }
   {
     name: 'orders-dead-lettered'
@@ -405,6 +406,7 @@ var queueAlerts = [
     metric: 'DeadletteredMessages'
     aggregation: 'Maximum'
     frequency: 'PT5M'
+    threshold: 0
   }
   {
     name: 'daily-check-found-something'
@@ -413,6 +415,7 @@ var queueAlerts = [
     metric: 'ActiveMessages'
     aggregation: 'Maximum'
     frequency: 'PT5M'
+    threshold: 0
   }
 ]
 
@@ -446,7 +449,7 @@ resource queueAlertRules 'Microsoft.Insights/metricAlerts@2018-03-01' = [
               }
             ]
             operator: 'GreaterThan'
-            threshold: 0
+            threshold: alert.threshold
             timeAggregation: alert.aggregation
           }
         ]
