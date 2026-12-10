@@ -1,7 +1,7 @@
 # ADR-0001: Platform and runtime: Azure, Functions on the isolated worker model, Service Bus, Azure SQL
 
 - **Status:** Accepted
-- **Date:** 2026-10-30. Revised 2026-11-29: merged with the former ADR-0002 (runtime stack), and the .NET version decided. Revised 2026-12-05: an outdated reason removed from the .NET 11 row, and decision 3 says how the build enforces one .NET version, including in Azure.
+- **Date:** 2026-10-30. Revised 2026-11-29: merged with the former ADR-0002 (runtime stack), and the .NET version decided. Revised 2026-12-05: an outdated reason removed from the .NET 11 row, and decision 3 says how the build enforces one .NET version, including in Azure. Revised 2026-12-10: the cold-start trigger links ADR-0008, since V4 was dropped.
 - **Deciders:** Project owner
 
 The stack itself, with current versions and tiers, is listed once in the [tech stack](../../architecture/architecture.md#3-tech-stack). This ADR records why it looks that way.
@@ -104,7 +104,7 @@ Option A is the only one that gives broker semantics, a SQL Server source of tru
 - **Harder:**
   - Cold starts, because Functions scale to zero ([ADR-0008](0008-zero-cost-hosting.md)).
   - Development needs Functions Core Tools and Docker ([ADR-0009](0009-local-development.md)).
-- **Revisit when:** the next .NET LTS ships, or if Flex Consumption's cold starts break Grab's 10-second window in measurements ([V4](../../open-questions.md)).
+- **Revisit when:** the next .NET LTS ships, or if Flex Consumption's cold starts break Grab's 10-second window in the live demo ([ADR-0008](0008-zero-cost-hosting.md#consequences)).
 
 ## Action items
 

@@ -490,4 +490,4 @@ The same trade-off runs through the rest of this record. Correctness lives in **
    - setup release;
    - a create the POS saved without confirming (the mock POS's timeout), then an edit: the 409 path must leave the POS holding the edit (done, M1.12a).
 4. [x] Build the mock POS with 409 for duplicate external IDs, a lookup by external order ID, an update endpoint, and random outcomes where a timeout saves the order first (M1.9). It has no idempotency-key store: it plays a POS without key support ([ADR-0021](0021-order-plane-testing.md)). Its failure-mode switches come with M2.
-5. [ ] Verify Grab's webhook retry policy ([V1](../../open-questions.md)).
+5. [x] Verify Grab's webhook retry policy: 4 attempts, about 50 seconds in all ([GrabFood FAQ](https://developer.grab.com/docs/grabfood/api/v1-1-3/#section/Order/What-is-the-retry-mechanism-if-the-Submit-Order-and-Push-Order-State-webhook-API-request-fails); what it means for S1: [PRD §8](../../product/prd.md#8-acceptance-scenarios)).
