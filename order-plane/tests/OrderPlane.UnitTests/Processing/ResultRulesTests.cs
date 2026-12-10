@@ -51,4 +51,46 @@ public sealed class ResultRulesTests
 
         Assert.Equal(new Decision(OrderStatus.RetryScheduled, reasonCode, true), decision);
     }
+
+    [Theory]
+    [InlineData(ReasonCodes.PosError)]
+    [InlineData(ReasonCodes.Timeout)]
+    public void The_try_that_reaches_the_limit_fails_the_order(string reasonCode)
+    {
+        Decision parked = new(OrderStatus.RetryScheduled, reasonCode, true);
+
+        Decision decision = ResultRules.ApplyAttemptLimit(parked, 5, 5);
+
+        Assert.Equal(new Decision(OrderStatus.Failed, reasonCode, true), decision);
+    }
+
+    [Fact]
+    public void A_try_below_the_limit_stays_parked()
+    {
+        Decision parked = ResultRules.PosError();
+
+        Decision decision = ResultRules.ApplyAttemptLimit(parked, 4, 5);
+
+        Assert.Equal(parked, decision);
+    }
+
+    [Fact]
+    public void A_busy_pos_never_fails_the_order()
+    {
+        Decision busy = new(OrderStatus.RetryScheduled, ReasonCodes.RateLimited, false);
+
+        Decision decision = ResultRules.ApplyAttemptLimit(busy, 9, 5);
+
+        Assert.Equal(busy, decision);
+    }
+
+    [Fact]
+    public void A_rejection_on_the_last_try_stays_rejected()
+    {
+        Decision rejected = new(OrderStatus.Rejected, ReasonCodes.PosRejected, true);
+
+        Decision decision = ResultRules.ApplyAttemptLimit(rejected, 5, 5);
+
+        Assert.Equal(rejected, decision);
+    }
 }

@@ -73,12 +73,14 @@ public sealed class ProcessingService(
         }
 
         ResultWrite write = await RunAsync(request, claim.Order!, cancellationToken);
-        bool written = await WriteAsync(write, cancellationToken);
+        bool written = await WriteAsync(request, write, cancellationToken);
         if (!written)
         {
             logger.LogWarning("Order {Platform}:{PlatformOrderId} lost its lease before the result was written; nothing was saved.", request.Platform, request.PlatformOrderId);
+            return Settlement.Complete;
         }
 
+        await sender.SendUnsentAsync(request.Platform, request.PlatformOrderId, cancellationToken);
         return Settlement.Complete;
     }
 
@@ -108,19 +110,37 @@ public sealed class ProcessingService(
     }
 
     /// <summary>
-    /// The result and the order's status commit together, or not at all (ADR-0003 §6, step 7).
+    /// The result, the order's status and the outbox rows it needs commit together, or not at all (ADR-0003 §6, step 7).
     /// </summary>
-    private async Task<bool> WriteAsync(ResultWrite write, CancellationToken cancellationToken)
+    private async Task<bool> WriteAsync(ProcessingRequest request, ResultWrite write, CancellationToken cancellationToken)
     {
         bool written = false;
 
         async Task WriteOnceAsync(CancellationToken attemptToken)
         {
             written = await repository.WriteResultAsync(write, time.GetUtcNow(), attemptToken);
+            if (written)
+            {
+                await AddFollowUpsAsync(request, write, attemptToken);
+            }
         }
 
         await unitOfWork.RunInTransactionAsync(WriteOnceAsync, cancellationToken);
         return written;
+    }
+
+    /// <summary>
+    /// A parked order's retry is a scheduled outbox row, written with its status (ADR-0003 §5, §7).
+    /// </summary>
+    private async Task AddFollowUpsAsync(ProcessingRequest request, ResultWrite write, CancellationToken cancellationToken)
+    {
+        if (write.Status != OrderStatus.RetryScheduled)
+        {
+            return;
+        }
+
+        OrderMessage retry = new(request.Platform, request.PlatformOrderId, request.PlatformShortOrderNumber, ProcessingType.Retry);
+        await outbox.AddAsync(write.OrderId, retry, write.NextTryAt, cancellationToken);
     }
 
     private async Task<ResultWrite> RunAsync(ProcessingRequest request, ClaimedOrder order, CancellationToken cancellationToken)
@@ -245,12 +265,15 @@ public sealed class ProcessingService(
         return Recorded(order, store, idempotencyKey, answer, decision);
     }
 
-    private ResultWrite Recorded(ClaimedOrder order, PosStoreRef store, string idempotencyKey, PosAnswer answer, Decision decision)
+    private ResultWrite Recorded(ClaimedOrder order, PosStoreRef store, string idempotencyKey, PosAnswer answer, Decision answered)
     {
         short? attemptNumber = null;
-        if (decision.UsesAttempt)
+        Decision decision = answered;
+        if (answered.UsesAttempt)
         {
-            attemptNumber = (short)(order.AttemptCount + 1);
+            short tryNumber = (short)(order.AttemptCount + 1);
+            attemptNumber = tryNumber;
+            decision = ResultRules.ApplyAttemptLimit(answered, tryNumber, options.Value.AttemptLimit);
         }
 
         int? posOrderId = null;
@@ -276,7 +299,7 @@ public sealed class ProcessingService(
             CurrentTraceId(),
             store,
             posOrderId,
-            NextTryAt(decision, answer));
+            NextTryAt(decision, answer, attemptNumber));
     }
 
     private ResultWrite NotCalled(ClaimedOrder order, OrderStatus status, string reasonCode, string? errorDetail, PosStoreRef? store)
@@ -300,9 +323,9 @@ public sealed class ProcessingService(
     }
 
     /// <summary>
-    /// Parked orders wait for M2's retry; a busy POS says itself when to come back (ADR-0003 §7).
+    /// Backoff with jitter; a busy POS says itself when to come back (ADR-0003 §7, M2 design).
     /// </summary>
-    private DateTimeOffset? NextTryAt(Decision decision, PosAnswer answer)
+    private DateTimeOffset? NextTryAt(Decision decision, PosAnswer answer, short? attemptNumber)
     {
         if (decision.Status != OrderStatus.RetryScheduled)
         {
@@ -310,17 +333,36 @@ public sealed class ProcessingService(
         }
 
         DateTimeOffset now = time.GetUtcNow();
-        if (decision.ReasonCode == ReasonCodes.RateLimited && answer.RetryAt is not null)
+        TimeSpan? retryAfter = RetryAfter(decision, answer, now);
+        if (retryAfter is not null)
         {
-            return answer.RetryAt;
+            double extra = RetrySchedule.ExtraFrom(Random.Shared.NextDouble());
+            return now + RetrySchedule.RateLimitedWait(retryAfter.Value, extra);
         }
 
-        if (decision.ReasonCode == ReasonCodes.RateLimited && answer.RetryAfter is not null)
+        short tryNumber = 1;
+        if (attemptNumber is not null)
         {
-            return now + answer.RetryAfter.Value;
+            tryNumber = attemptNumber.Value;
         }
 
-        return now + options.Value.FirstRetryDelay;
+        double jitter = RetrySchedule.JitterFrom(Random.Shared.NextDouble());
+        return now + RetrySchedule.Delay(tryNumber, options.Value.FirstRetryDelay, options.Value.MaxRetryDelay, jitter);
+    }
+
+    private static TimeSpan? RetryAfter(Decision decision, PosAnswer answer, DateTimeOffset now)
+    {
+        if (decision.ReasonCode != ReasonCodes.RateLimited)
+        {
+            return null;
+        }
+
+        if (answer.RetryAt is not null)
+        {
+            return answer.RetryAt.Value - now;
+        }
+
+        return answer.RetryAfter;
     }
 
     private static string? Cut(string? text)

@@ -75,4 +75,22 @@ public static class ResultRules
     {
         return new Decision(OrderStatus.RetryScheduled, ReasonCodes.PosError, UsesAttempt: true);
     }
+
+    /// <summary>
+    /// A failed try that brings the attempts to the limit ends the order as <c>FAILED</c> (ADR-0003 §7).
+    /// </summary>
+    public static Decision ApplyAttemptLimit(Decision decision, short attemptNumber, short limit)
+    {
+        if (decision.Status != OrderStatus.RetryScheduled || !decision.UsesAttempt)
+        {
+            return decision;
+        }
+
+        if (attemptNumber < limit)
+        {
+            return decision;
+        }
+
+        return decision with { Status = OrderStatus.Failed };
+    }
 }

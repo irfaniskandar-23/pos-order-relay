@@ -134,8 +134,11 @@ public sealed class ProcessingServiceTests
         Assert.Empty(_pos.Calls);
     }
 
+    /// <summary>
+    /// Try 3 waits 4 minutes, give or take a fifth (M2 design).
+    /// </summary>
     [Fact]
-    public async Task A_pos_error_is_parked_for_the_first_retry_time()
+    public async Task A_pos_error_is_parked_with_backoff_and_jitter()
     {
         _pos.CreateAnswer = PosAnswer.Answered(500, null, """{"error":"busy"}""", 40);
 
@@ -143,32 +146,85 @@ public sealed class ProcessingServiceTests
 
         ResultWrite write = Assert.Single(_repository.Writes);
         Assert.Equal(OrderStatus.RetryScheduled, write.Status);
-        Assert.Equal(_now + _options.FirstRetryDelay, write.NextTryAt);
+        Assert.InRange(write.NextTryAt!.Value, _now.AddMinutes(3.2), _now.AddMinutes(4.8));
         Assert.Equal("""{"error":"busy"}""", write.ErrorDetail);
         Assert.Equal(500, write.StatusCode);
     }
 
+    /// <summary>
+    /// The retry is a scheduled outbox row in the result's transaction, then sent (ADR-0003 §5).
+    /// </summary>
     [Fact]
-    public async Task A_429_waits_for_retry_after()
+    public async Task A_parked_order_writes_and_sends_its_retry()
+    {
+        _pos.CreateAnswer = PosAnswer.Answered(500, null, "busy", 40);
+
+        await ProcessAsync();
+
+        ResultWrite write = Assert.Single(_repository.Writes);
+        OrderMessage retry = new(Grab, OrderId, null, ProcessingType.Retry);
+        Assert.Equal([(100245L, retry)], _outbox.Rows);
+        Assert.Equal([write.NextTryAt], _outbox.ScheduledTimes);
+        Assert.Equal(1, _unitOfWork.Runs);
+        Assert.Equal([$"{Grab}:{OrderId}"], _sender.SentFor);
+    }
+
+    [Fact]
+    public async Task The_last_failed_try_fails_the_order_without_a_retry()
+    {
+        _repository.NextClaim = Claimed(GrabOrderSamples.NewOrder(OrderId), null, 4);
+        _pos.CreateAnswer = PosAnswer.NoAnswer(true, 10000);
+
+        await ProcessAsync();
+
+        ResultWrite write = Assert.Single(_repository.Writes);
+        Assert.Equal(OrderStatus.Failed, write.Status);
+        Assert.Equal(ReasonCodes.Timeout, write.ReasonCode);
+        Assert.Equal((short)5, write.AttemptNumber);
+        Assert.Null(write.NextTryAt);
+        Assert.Empty(_outbox.Rows);
+    }
+
+    [Fact]
+    public async Task A_completed_order_writes_no_retry()
+    {
+        await ProcessAsync();
+
+        Assert.Empty(_outbox.Rows);
+    }
+
+    [Fact]
+    public async Task A_lost_lease_writes_no_retry()
+    {
+        _repository.WriteSucceeds = false;
+        _pos.CreateAnswer = PosAnswer.Answered(500, null, "busy", 40);
+
+        await ProcessAsync();
+
+        Assert.Empty(_outbox.Rows);
+    }
+
+    [Fact]
+    public async Task A_429_waits_for_retry_after_plus_up_to_a_fifth()
     {
         _pos.CreateAnswer = PosAnswer.Answered(429, null, null, 40) with { RetryAfter = TimeSpan.FromSeconds(30) };
 
         await ProcessAsync();
 
         ResultWrite write = Assert.Single(_repository.Writes);
-        Assert.Equal(_now.AddSeconds(30), write.NextTryAt);
+        Assert.InRange(write.NextTryAt!.Value, _now.AddSeconds(30), _now.AddSeconds(36));
         Assert.Null(write.AttemptNumber);
     }
 
     [Fact]
-    public async Task A_429_with_a_date_waits_until_that_date()
+    public async Task A_429_with_a_date_waits_until_about_that_date()
     {
         DateTimeOffset later = _now.AddMinutes(2);
         _pos.CreateAnswer = PosAnswer.Answered(429, null, null, 40) with { RetryAt = later };
 
         await ProcessAsync();
 
-        Assert.Equal(later, Assert.Single(_repository.Writes).NextTryAt);
+        Assert.InRange(Assert.Single(_repository.Writes).NextTryAt!.Value, later, _now.AddMinutes(2.4));
     }
 
     [Fact]
@@ -397,7 +453,12 @@ public sealed class ProcessingServiceTests
 
     private static Claim Claimed(string rawPayload, int? posOrderId)
     {
-        ClaimedOrder order = new(100245, 1, rawPayload, GrabOrderSamples.StoreId, 2, 0, _now.AddSeconds(45), posOrderId);
+        return Claimed(rawPayload, posOrderId, 2);
+    }
+
+    private static Claim Claimed(string rawPayload, int? posOrderId, short attemptCount)
+    {
+        ClaimedOrder order = new(100245, 1, rawPayload, GrabOrderSamples.StoreId, attemptCount, 0, _now.AddSeconds(45), posOrderId);
         return new Claim(order, ClaimState.Claimed, null);
     }
 
