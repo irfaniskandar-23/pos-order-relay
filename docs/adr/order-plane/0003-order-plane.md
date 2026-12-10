@@ -1,7 +1,7 @@
 # ADR-0003: Order plane: transactional outbox, latest version wins, automatic recovery
 
 - **Status:** Accepted
-- **Date:** 2026-11-30. Revised 2026-12-08: the mock POS action item and its test case follow the mock POS as built ([ADR-0021](0021-order-plane-testing.md)); a POS 400 is `REJECTED` like 422 (§7).
+- **Date:** 2026-11-30. Revised 2026-12-08: the mock POS action item and its test case follow the mock POS as built ([ADR-0021](0021-order-plane-testing.md)); a POS 400 is `REJECTED` like 422 (§7). Revised 2026-12-10: the sweep leaves just-written rows to their writer (§5); the daily check alerts through a queue, and the function-failure alert waits for Application Insights (§10) ([M2](../../superpowers/order-plane/specs/2026-12-10-m2-recovery-design.md)).
 - **Deciders:** Project owner
 - **Merges:** the former ADR-0003 (message queue, 2026-10-30), ADR-0011 (latest version wins, 2026-11-19), ADR-0019 (statuses, retries and recovery, 2026-11-28) and ADR-0020 (duplicates and concurrency, 2026-11-28). Their rejected alternatives are kept below.
 
@@ -132,6 +132,8 @@ Almost every row is submitted within milliseconds.
 - **Once a day, on a timer**, as the backstop if a sweep request is lost.
 
 **No timer polls SQL.** A polling relay would keep the free database awake.
+
+**The sweep leaves a just-written row to its writer.** It sends only rows older than a few seconds (configuration), so it doesn't race the writer's own send. A double send would be harmless, but it would put two messages on the queue for nothing.
 
 **When the sweep itself fails** because Service Bus is still down, it throws. The Functions runtime then retries the same request (host.json `visibilityTimeout` of about 1 minute, `maxDequeueCount` of 5), and after that moves it to `sweep-requests-poison`. Every failure fires the function-failure alert (§10). Rows that are still unsubmitted wait for the next processor run or the daily sweep, and show as Stuck in the portal meanwhile.
 
@@ -303,9 +305,12 @@ All alerts are free metric alerts.
 |---|---|
 | `ScheduledMessages` stays high for more than 5 minutes | Orders are waiting on retries or on a POS that's down. Active messages stay low during an outage, because the waiting orders are scheduled. |
 | `DeadletteredMessages` is above 0 | Our side is failing |
-| Function failures | Includes failed sweeps and a failed daily check, so orders stuck in `RECEIVED` raise an alert within minutes |
+| `ActiveMessages` on the `daily-check-alerts` queue is above 0 | The daily check found Stuck orders or a high failure rate |
+| Function failures | Includes failed sweeps and a failed daily check, so orders stuck in `RECEIVED` raise an alert within minutes. **Waits for Application Insights** ([Q17](../../open-questions.md#to-decide)): Flex Consumption has no platform metric for failed executions ([Learn](https://learn.microsoft.com/azure/azure-functions/monitor-functions#analyze-monitoring-data)). Until then, a stuck order is caught by the daily check. |
 
 There's no real-time alert for each `FAILED` or `REQUIRE_SETUP` order. The portal lists them, and the daily check alerts on Stuck orders and on high failure rates ([PRD ORD-6](../../product/prd.md#71-order-plane)).
+
+**How the daily check alerts at $0.** It sends one message with its counts to the `daily-check-alerts` Service Bus queue, and a metric alert fires on that queue's active messages. The message expires after 12 hours, which clears the alert. A custom metric would need Application Insights, and a direct e-mail would need a paid e-mail service ([M2](../../superpowers/order-plane/specs/2026-12-10-m2-recovery-design.md#approaches)).
 
 ### 11. Data model
 

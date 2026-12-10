@@ -1,7 +1,7 @@
 # ADR-0021: Order plane: local tooling and testing
 
 - **Status:** Accepted
-- **Date:** 2026-12-02. Revised 2026-12-03: became the order plane's testing ADR, taking in the testing parts of [ADR-0009](../general/0009-local-development.md) and the Grab simulator. Revised 2026-12-06: the parked test ideas were accepted as the data model tests, and services gained unit tests with fakes ([ADR-0026](0026-order-plane-code-structure.md)). Revised 2026-12-08: the mock POS keeps its orders in memory and answers at random.
+- **Date:** 2026-12-02. Revised 2026-12-03: became the order plane's testing ADR, taking in the testing parts of [ADR-0009](../general/0009-local-development.md) and the Grab simulator. Revised 2026-12-06: the parked test ideas were accepted as the data model tests, and services gained unit tests with fakes ([ADR-0026](0026-order-plane-code-structure.md)). Revised 2026-12-08: the mock POS keeps its orders in memory and answers at random. Revised 2026-12-10: the switch key, and Azurite in the integration tests (M2).
 - **Deciders:** Project owner
 
 ## Context
@@ -15,7 +15,7 @@ Some behaviour only shows up with a real broker: locks, retries, dead-lettering 
 ### Test levels
 
 1. **Unit tests** cover the rules (failure classification, status changes), the platform adapters' mapping and the access checks, with no queue. They also cover each service's branches, with fakes in place of every piece that touches the outside world ([ADR-0026 §4](0026-order-plane-code-structure.md#4-tests)).
-2. **Integration tests use Testcontainers** to start the Service Bus emulator and SQL Server in Docker for each run, both locally and in CI.
+2. **Integration tests use Testcontainers** to start the Service Bus emulator, SQL Server and the Queue Storage emulator (Azurite, for sweep requests) in Docker for each run, both locally and in CI.
 3. **Scenario tests** run the acceptance scenarios against the whole system started by Aspire, with the Grab simulator sending the orders.
 
 The commands, and the emulators' limits, are in [developer-experience.md](../../engineering/developer-experience.md#test-layers).
@@ -32,7 +32,8 @@ The commands, and the emulators' limits, are in [developer-experience.md](../../
   - **Random:** a new create or an update succeeds, fails with 500, or times out, by weighted odds. A timeout saves the order first, as a real POS can. Item codes force the outcome, so a test never passes by luck.
   - **Honest:** a create of an order it already has is always 409, the order plane's main guard against a second POS order ([ADR-0003 §6](0003-order-plane.md#6-processing-an-order)).
   - It ignores `Idempotency-Key`, so it plays a POS without key support: the hardest one the order plane must handle.
-  - Its failure-mode switches let the tests and the demo cause each failure on purpose ([PRD DEMO-2](../../product/prd.md#76-demo-data-and-failure-modes)).
+  - Its failure-mode switches let the tests and the demo cause each failure on purpose ([PRD DEMO-2](../../product/prd.md#76-demo-data-and-failure-modes), [M2](../../superpowers/order-plane/specs/2026-12-10-m2-recovery-design.md#the-failure-mode-switches)). They can be scoped to one POS customer, so a scenario test's switch never breaks another test.
+  - **The switches are protected by a switch key**, separate from the POS keys, sent in an `X-Switch-Key` header. Live, it's a Key Vault secret that App Service reads, like the POS keys. With no key set, the switches don't exist. A POS key can't flip a switch, and Entra sign-in would be more than a stand-in needs.
   - **Rejected: its own database.** A second app's worth of tables for a stand-in. In memory, F1's sleep makes it forget its orders, which a mock accepts.
 
 ### Data model tests
@@ -108,6 +109,6 @@ Option A costs a Docker dependency and some start-up time per integration run. I
 1. [ ] Create a Testcontainers fixture shared by the integration tests.
 2. [ ] Build the Grab simulator and `simulators/GrabOrders`, the order builder it shares with the tests.
 3. [x] Measure the scenario tests' duration and reliability on GitHub-hosted runners: about 2½ minutes for the job, green twice ([measured](../../engineering/developer-experience.md#continuous-integration)).
-4. [ ] Decide how the mock POS's failure-mode switches are protected ([Q5](../../open-questions.md)).
+4. [x] Decide how the mock POS's failure-mode switches are protected: a switch key (M2).
 5. [x] Accept, change or drop each parked idea before M1: all accepted, as the [data model tests](#data-model-tests).
 6. [ ] Write the data model tests with the first migration ([ADR-0026](0026-order-plane-code-structure.md#action-items)).
