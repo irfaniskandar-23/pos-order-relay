@@ -171,3 +171,20 @@ internal sealed class FakeBreakerRepository : IBreakerRepository
         return Task.FromResult(Moves);
     }
 }
+
+/// <summary>
+/// Releases the orders it's given, recording which store asked.
+/// </summary>
+internal sealed class FakeRecoveryRepository : IRecoveryRepository
+{
+    public List<ReleasedOrder> Parked { get; } = [];
+
+    public List<Guid> ReleasedFor { get; } = [];
+
+    public Task<IReadOnlyList<ReleasedOrder>> ReleaseParkedAsync(Guid posStoreId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        ReleasedFor.Add(posStoreId);
+        IReadOnlyList<ReleasedOrder> released = [.. Parked];
+        return Task.FromResult(released);
+    }
+}

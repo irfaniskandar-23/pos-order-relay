@@ -3,6 +3,7 @@ using Microsoft.Extensions.Options;
 using OrderPlane.Functions.Config;
 using OrderPlane.Functions.Core.Outbox;
 using OrderPlane.Functions.Core.Processing;
+using OrderPlane.Functions.Core.Recovery;
 using OrderPlane.Functions.Core.Rules;
 using OrderPlane.UnitTests.Ingest;
 using Xunit;
@@ -25,6 +26,8 @@ public sealed class ProcessingServiceTests
     private readonly FakeProcessingRepository _repository = new();
 
     private readonly FakeBreakerRepository _breakers = new();
+
+    private readonly FakeRecoveryRepository _recovery = new();
 
     private readonly FakePos _pos = new();
 
@@ -49,6 +52,7 @@ public sealed class ProcessingServiceTests
         _service = new ProcessingService(
             _repository,
             _breakers,
+            _recovery,
             _unitOfWork,
             new FakePlatformAdapters(),
             _keys,
@@ -311,6 +315,47 @@ public sealed class ProcessingServiceTests
         await ProcessAsync();
 
         Assert.Empty(_breakers.Calls);
+    }
+
+    /// <summary>
+    /// The releases commit with the completion, and each released order's row goes out after it (M2 design).
+    /// </summary>
+    [Fact]
+    public async Task A_completion_releases_the_stores_parked_orders()
+    {
+        _recovery.Parked.Add(new ReleasedOrder(7, Grab, "A-1", "GF-1"));
+        _recovery.Parked.Add(new ReleasedOrder(8, Grab, "A-2", null));
+
+        await ProcessAsync();
+
+        Assert.Equal([_store.PosStoreId], _recovery.ReleasedFor);
+        OrderMessage first = new(Grab, "A-1", "GF-1", ProcessingType.SetupRelease);
+        OrderMessage second = new(Grab, "A-2", null, ProcessingType.SetupRelease);
+        Assert.Equal([(7L, first), (8L, second)], _outbox.Rows);
+        Assert.Equal([null, null], _outbox.ScheduledTimes);
+        Assert.Equal(1, _unitOfWork.Runs);
+        Assert.Equal([$"{Grab}:{OrderId}", $"{Grab}:A-1", $"{Grab}:A-2"], _sender.SentFor);
+    }
+
+    [Fact]
+    public async Task A_parked_result_releases_nothing()
+    {
+        _recovery.Parked.Add(new ReleasedOrder(7, Grab, "A-1", null));
+        _pos.CreateAnswer = PosAnswer.Answered(500, null, "busy", 40);
+
+        await ProcessAsync();
+
+        Assert.Empty(_recovery.ReleasedFor);
+    }
+
+    [Fact]
+    public async Task A_lost_lease_releases_nothing()
+    {
+        _repository.WriteSucceeds = false;
+
+        await ProcessAsync();
+
+        Assert.Empty(_recovery.ReleasedFor);
     }
 
     [Fact]

@@ -38,6 +38,7 @@ public static class ProcessingExtensions
         builder.Services.AddSingleton<IPosKeys, ConfiguredPosKeys>();
         builder.Services.AddScoped<IProcessingRepository, ProcessingRepository>();
         builder.Services.AddScoped<IBreakerRepository, BreakerRepository>();
+        builder.Services.AddScoped<IRecoveryRepository, RecoveryRepository>();
         builder.Services.AddScoped<ProcessingService>();
         builder.Services.AddScoped<HealthCheckService>();
 

@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using OrderPlane.Functions.Config;
 using OrderPlane.Functions.Core.Outbox;
 using OrderPlane.Functions.Core.Ports;
+using OrderPlane.Functions.Core.Recovery;
 using OrderPlane.Functions.Core.Rules;
 
 namespace OrderPlane.Functions.Core.Processing;
@@ -14,6 +15,7 @@ namespace OrderPlane.Functions.Core.Processing;
 public sealed class ProcessingService(
     IProcessingRepository repository,
     IBreakerRepository breakers,
+    IRecoveryRepository recovery,
     IUnitOfWork unitOfWork,
     IPlatformAdapters adapters,
     IPosKeys keys,
@@ -44,6 +46,15 @@ public sealed class ProcessingService(
     /// <summary>
     /// What every POS call in one run shares.
     /// </summary>
+    /// <summary>
+    /// Whether the result was written, and the parked orders its completion released.
+    /// </summary>
+    private sealed record WriteOutcome(
+        bool Written,
+
+        IReadOnlyList<ReleasedOrder> Released
+    );
+
     private sealed record PosOrderCall(
         ClaimedOrder Claimed,
 
@@ -74,15 +85,32 @@ public sealed class ProcessingService(
         }
 
         ResultWrite write = await RunAsync(request, claim.Order!, cancellationToken);
-        bool written = await WriteAsync(request, write, cancellationToken);
-        if (!written)
+        WriteOutcome outcome = await WriteAsync(request, write, cancellationToken);
+        if (!outcome.Written)
         {
             logger.LogWarning("Order {Platform}:{PlatformOrderId} lost its lease before the result was written; nothing was saved.", request.Platform, request.PlatformOrderId);
             return Settlement.Complete;
         }
 
         await sender.SendUnsentAsync(request.Platform, request.PlatformOrderId, cancellationToken);
+        await SendReleasedAsync(outcome.Released, cancellationToken);
         return Settlement.Complete;
+    }
+
+    /// <summary>
+    /// A row left unsent here is the sweep's to send; this run's own order is already settled (ADR-0003 §5).
+    /// </summary>
+    private async Task SendReleasedAsync(IReadOnlyList<ReleasedOrder> released, CancellationToken cancellationToken)
+    {
+        if (released.Count > 0)
+        {
+            logger.LogInformation("Released {Count} parked orders after a completion.", released.Count);
+        }
+
+        foreach (ReleasedOrder order in released)
+        {
+            await sender.SendUnsentAsync(order.Platform, order.PlatformOrderId, cancellationToken);
+        }
     }
 
     /// <summary>
@@ -113,27 +141,29 @@ public sealed class ProcessingService(
     /// <summary>
     /// The result, the order's status and the outbox rows it needs commit together, or not at all (ADR-0003 §6, step 7).
     /// </summary>
-    private async Task<bool> WriteAsync(ProcessingRequest request, ResultWrite write, CancellationToken cancellationToken)
+    private async Task<WriteOutcome> WriteAsync(ProcessingRequest request, ResultWrite write, CancellationToken cancellationToken)
     {
-        bool written = false;
+        WriteOutcome outcome = new(false, []);
 
         async Task WriteOnceAsync(CancellationToken attemptToken)
         {
-            written = await repository.WriteResultAsync(write, time.GetUtcNow(), attemptToken);
+            outcome = new WriteOutcome(false, []);
+            bool written = await repository.WriteResultAsync(write, time.GetUtcNow(), attemptToken);
             if (written)
             {
-                await AddFollowUpsAsync(request, write, attemptToken);
+                IReadOnlyList<ReleasedOrder> released = await AddFollowUpsAsync(request, write, attemptToken);
+                outcome = new WriteOutcome(true, released);
             }
         }
 
         await unitOfWork.RunInTransactionAsync(WriteOnceAsync, cancellationToken);
-        return written;
+        return outcome;
     }
 
     /// <summary>
     /// A parked order's retry is a scheduled outbox row, written with its status (ADR-0003 §5, §7).
     /// </summary>
-    private async Task AddFollowUpsAsync(ProcessingRequest request, ResultWrite write, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<ReleasedOrder>> AddFollowUpsAsync(ProcessingRequest request, ResultWrite write, CancellationToken cancellationToken)
     {
         if (write.Status == OrderStatus.RetryScheduled)
         {
@@ -141,10 +171,33 @@ public sealed class ProcessingService(
             await outbox.AddAsync(write.OrderId, retry, write.NextTryAt, cancellationToken);
         }
 
-        if (write.Store is not null)
+        if (write.Store is null)
         {
-            await RecordBreakerAsync(request, write, write.Store.PosStoreId, cancellationToken);
+            return [];
         }
+
+        await RecordBreakerAsync(request, write, write.Store.PosStoreId, cancellationToken);
+        if (write.Status != OrderStatus.Completed)
+        {
+            return [];
+        }
+
+        return await ReleaseParkedAsync(write.Store.PosStoreId, cancellationToken);
+    }
+
+    /// <summary>
+    /// A completion proves the store is set up, so its parked orders try again (ADR-0003 §9).
+    /// </summary>
+    private async Task<IReadOnlyList<ReleasedOrder>> ReleaseParkedAsync(Guid posStoreId, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<ReleasedOrder> released = await recovery.ReleaseParkedAsync(posStoreId, time.GetUtcNow(), cancellationToken);
+        foreach (ReleasedOrder order in released)
+        {
+            OrderMessage release = new(order.Platform, order.PlatformOrderId, order.PlatformShortOrderNumber, ProcessingType.SetupRelease);
+            await outbox.AddAsync(order.OrderId, release, null, cancellationToken);
+        }
+
+        return released;
     }
 
     /// <summary>
