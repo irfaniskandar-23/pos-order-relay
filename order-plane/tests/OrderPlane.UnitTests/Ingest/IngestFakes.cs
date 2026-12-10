@@ -147,6 +147,14 @@ internal sealed class FakeOutboxRepository : IOutboxRepository
         return Task.FromResult(unsent);
     }
 
+    public DateTimeOffset? SweptBefore { get; private set; }
+
+    public Task<IReadOnlyList<PendingMessage>> FindAllUnsentAsync(DateTimeOffset createdBefore, CancellationToken cancellationToken)
+    {
+        SweptBefore = createdBefore;
+        return FindUnsentAsync("", "", cancellationToken);
+    }
+
     public Task MarkSubmittedAsync(long outboxId, CancellationToken cancellationToken)
     {
         if (FailWhenMarking)
@@ -196,5 +204,34 @@ internal sealed class FakeOutboxSender : IOutboxSender
     {
         SentFor.Add($"{platform}:{platformOrderId}");
         return Task.FromResult(AllSent);
+    }
+
+    public List<DateTimeOffset> SweptBefore { get; } = [];
+
+    public Task<bool> SendAllUnsentAsync(DateTimeOffset createdBefore, CancellationToken cancellationToken)
+    {
+        SweptBefore.Add(createdBefore);
+        return Task.FromResult(AllSent);
+    }
+}
+
+/// <summary>
+/// Counts sweep requests, or fails to post them.
+/// </summary>
+internal sealed class FakeSweepRequests : ISweepRequests
+{
+    public int Requests { get; private set; }
+
+    public bool Fails { get; set; }
+
+    public Task RequestSweepAsync(CancellationToken cancellationToken)
+    {
+        if (Fails)
+        {
+            throw new InvalidOperationException("The storage account is unreachable.");
+        }
+
+        Requests++;
+        return Task.CompletedTask;
     }
 }

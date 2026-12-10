@@ -60,6 +60,7 @@ public sealed class ProcessingServiceTests
             _outbox,
             _sender,
             Options.Create(_options),
+            Options.Create(new SweepOptions()),
             new FixedTime(_now),
             _logger);
     }
@@ -356,6 +357,14 @@ public sealed class ProcessingServiceTests
         await ProcessAsync();
 
         Assert.Empty(_recovery.ReleasedFor);
+    }
+
+    [Fact]
+    public async Task The_end_of_run_sweep_leaves_young_rows_to_their_writers()
+    {
+        await _service.SweepLeftoversAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal([_now.AddSeconds(-10)], _sender.SweptBefore);
     }
 
     [Fact]

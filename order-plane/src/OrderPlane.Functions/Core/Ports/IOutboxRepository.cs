@@ -18,6 +18,11 @@ public interface IOutboxRepository
     Task<IReadOnlyList<PendingMessage>> FindUnsentAsync(string platform, string platformOrderId, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Every order's unsent rows written before the cut-off, oldest first: the sweep's work.
+    /// </summary>
+    Task<IReadOnlyList<PendingMessage>> FindAllUnsentAsync(DateTimeOffset createdBefore, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Marks the row accepted by the queue, unless it already is.
     /// </summary>
     Task MarkSubmittedAsync(long outboxId, CancellationToken cancellationToken);

@@ -23,6 +23,7 @@ public sealed class ProcessingService(
     IOutboxRepository outbox,
     IOutboxSender sender,
     IOptions<ProcessorOptions> options,
+    IOptions<SweepOptions> sweepOptions,
     TimeProvider time,
     ILogger<ProcessingService> logger)
 {
@@ -110,6 +111,19 @@ public sealed class ProcessingService(
         foreach (ReleasedOrder order in released)
         {
             await sender.SendUnsentAsync(order.Platform, order.PlatformOrderId, cancellationToken);
+        }
+    }
+
+    /// <summary>
+    /// The end-of-run sweep: rows other writers left unsent. A failure is only logged; the message is settled (M2 design).
+    /// </summary>
+    public async Task SweepLeftoversAsync(CancellationToken cancellationToken)
+    {
+        DateTimeOffset createdBefore = time.GetUtcNow() - sweepOptions.Value.MinimumAge;
+        bool allSent = await sender.SendAllUnsentAsync(createdBefore, cancellationToken);
+        if (!allSent)
+        {
+            logger.LogWarning("The end-of-run sweep left outbox rows unsent; a later sweep sends them.");
         }
     }
 

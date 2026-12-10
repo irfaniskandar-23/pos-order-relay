@@ -40,10 +40,13 @@ public sealed class ProcessorFunction(ProcessingService processingService, Healt
         }
 
         Settlement settlement = await SettleAsync(request, cancellationToken);
-        if (settlement == Settlement.Complete)
+        if (settlement != Settlement.Complete)
         {
-            await actions.CompleteMessageAsync(message, cancellationToken);
+            return;
         }
+
+        await actions.CompleteMessageAsync(message, cancellationToken);
+        await processingService.SweepLeftoversAsync(cancellationToken);
     }
 
     /// <summary>

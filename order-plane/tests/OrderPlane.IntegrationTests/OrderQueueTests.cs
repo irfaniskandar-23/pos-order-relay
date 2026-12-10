@@ -19,7 +19,7 @@ public sealed class OrderQueueTests(OrderQueueEmulator emulator) : IClassFixture
         await using ServiceBusClient client = new(emulator.ConnectionString);
         await using ServiceBusOrderQueue queue = new(client, TimeProvider.System);
 
-        await queue.SendAsync(new PendingMessage(outboxId, 7, Body, DateTimeOffset.UtcNow), Ct);
+        await queue.SendAsync(new PendingMessage(outboxId, 7, Body, DateTimeOffset.UtcNow, null), Ct);
 
         ServiceBusReceivedMessage received = await ReceiveAsync(client, outboxId);
         Assert.Equal(Body, received.Body.ToString());
@@ -34,7 +34,7 @@ public sealed class OrderQueueTests(OrderQueueEmulator emulator) : IClassFixture
         await using ServiceBusClient client = new(emulator.ConnectionString);
         await using ServiceBusOrderQueue queue = new(client, TimeProvider.System);
 
-        await queue.SendAsync(new PendingMessage(outboxId, 7, Body, later), Ct);
+        await queue.SendAsync(new PendingMessage(outboxId, 7, Body, later, null), Ct);
 
         ServiceBusReceivedMessage peeked = await PeekAsync(client, outboxId);
         Assert.Equal(ServiceBusMessageState.Scheduled, peeked.State);

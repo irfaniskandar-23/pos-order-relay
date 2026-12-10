@@ -56,7 +56,19 @@ public sealed class OutboxRepository(RelayDbContext context) : IOutboxRepository
         return await context.OutboxMessages
             .Where(row => row.SubmittedAt == null && theOrder.Contains(row.OrderId))
             .OrderBy(row => row.Id)
-            .Select(row => new PendingMessage(row.Id, row.OrderId, row.Body, row.ScheduledAt))
+            .Select(row => new PendingMessage(row.Id, row.OrderId, row.Body, row.ScheduledAt, row.TraceParent))
+            .ToListAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Reads only the few unsent rows, through <c>IX_OutboxMessages_Unsent</c> (data model: indexes).
+    /// </summary>
+    public async Task<IReadOnlyList<PendingMessage>> FindAllUnsentAsync(DateTimeOffset createdBefore, CancellationToken cancellationToken)
+    {
+        return await context.OutboxMessages
+            .Where(row => row.SubmittedAt == null && row.CreatedAt < createdBefore)
+            .OrderBy(row => row.Id)
+            .Select(row => new PendingMessage(row.Id, row.OrderId, row.Body, row.ScheduledAt, row.TraceParent))
             .ToListAsync(cancellationToken);
     }
 

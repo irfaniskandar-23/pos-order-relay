@@ -15,6 +15,8 @@ public sealed class OutboxSendRepositoryTests(RelayDatabase database)
 {
     private const string Grab = "grab";
 
+    private const string TraceParent = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01";
+
     [Fact]
     public async Task Unsent_rows_come_oldest_first_and_skip_submitted_ones()
     {
@@ -132,6 +134,55 @@ public sealed class OutboxSendRepositoryTests(RelayDatabase database)
         Assert.Null(row.LastSendError);
     }
 
+    /// <summary>
+    /// The sweep reads every order's unsent rows; other tests' rows may be there too.
+    /// </summary>
+    [Fact]
+    public async Task The_sweep_finds_unsent_rows_of_every_order()
+    {
+        (long firstOrder, _) = await AddOrderAsync();
+        (long secondOrder, _) = await AddOrderAsync();
+        long first = await AddMessageAsync(firstOrder, ProcessingType.NewOrder);
+        long second = await AddMessageAsync(secondOrder, ProcessingType.NewOrder);
+        long submitted = await AddMessageAsync(firstOrder, ProcessingType.Edit);
+        await RunAsync(context => new OutboxRepository(context).MarkSubmittedAsync(submitted, Ct));
+
+        IReadOnlyList<PendingMessage> unsent = await FindAllUnsentAsync(DateTimeOffset.UtcNow.AddMinutes(1));
+
+        var ids = unsent
+            .Select(message => message.Id)
+            .ToList();
+        Assert.Contains(first, ids);
+        Assert.Contains(second, ids);
+        Assert.DoesNotContain(submitted, ids);
+        Assert.Equal(ids.Order(), ids);
+    }
+
+    [Fact]
+    public async Task The_sweep_leaves_a_row_written_after_the_cut_off()
+    {
+        (long orderId, _) = await AddOrderAsync();
+        long outboxId = await AddMessageAsync(orderId, ProcessingType.NewOrder);
+        DateTimeOffset createdAt = await CreatedAtAsync(outboxId);
+
+        IReadOnlyList<PendingMessage> unsent = await FindAllUnsentAsync(createdAt);
+
+        Assert.DoesNotContain(unsent, message => message.Id == outboxId);
+    }
+
+    [Fact]
+    public async Task An_unsent_row_carries_its_trace_parent()
+    {
+        (long orderId, _) = await AddOrderAsync();
+        long outboxId = await AddMessageAsync(orderId, ProcessingType.NewOrder);
+        await RunAsync(context => SetTraceParentAsync(context, outboxId));
+
+        IReadOnlyList<PendingMessage> unsent = await FindAllUnsentAsync(DateTimeOffset.UtcNow.AddMinutes(1));
+
+        PendingMessage row = Assert.Single(unsent, message => message.Id == outboxId);
+        Assert.Equal(TraceParent, row.TraceParent);
+    }
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private async Task<(long OrderId, string PlatformOrderId)> AddOrderAsync()
@@ -159,6 +210,28 @@ public sealed class OutboxSendRepositoryTests(RelayDatabase database)
     {
         await using RelayDbContext context = database.CreateContext();
         return await new OutboxRepository(context).FindUnsentAsync(Grab, platformOrderId, Ct);
+    }
+
+    private async Task<IReadOnlyList<PendingMessage>> FindAllUnsentAsync(DateTimeOffset createdBefore)
+    {
+        await using RelayDbContext context = database.CreateContext();
+        return await new OutboxRepository(context).FindAllUnsentAsync(createdBefore, Ct);
+    }
+
+    private async Task<DateTimeOffset> CreatedAtAsync(long outboxId)
+    {
+        await using RelayDbContext context = database.CreateContext();
+        return await context.OutboxMessages
+            .Where(row => row.Id == outboxId)
+            .Select(row => row.CreatedAt)
+            .SingleAsync(Ct);
+    }
+
+    private static async Task SetTraceParentAsync(RelayDbContext context, long outboxId)
+    {
+        await context.OutboxMessages
+            .Where(row => row.Id == outboxId)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.TraceParent, TraceParent), Ct);
     }
 
     private async Task RunAsync(Func<RelayDbContext, Task> step)
