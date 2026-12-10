@@ -51,8 +51,9 @@ gh pr list --head <branch> --state all --json number,state,baseRefName,url
    **If no name covers the work without "and" or a vague word, the branch holds more than one task.** Split it before starting. `chore/local-dev-leftovers` held a client ID change, a hashing cleanup and a parked question, and no single name fit them.
 4. **Never carry unrelated work in progress onto the branch.** If the checkout holds uncommitted work for something else, propose a separate worktree and ask first:
    ```bash
-   git worktree add ../<repo>-<topic> -b <branch> origin/main
+   git worktree add --no-track ../<repo>-<topic> -b <branch> origin/main
    ```
+   `--no-track` stops the new branch from tracking `main`. The first push, `git push -u`, sets its real upstream.
 5. **Check the size.** If the planned change won't fit in one sitting, propose the split now, before any code is written.
 
 ### Unrelated work found along the way
