@@ -26,7 +26,7 @@ M1 delivers an order when the POS answers on the first try. Anything else parks 
 | The function-failure alert | Waits for Application Insights, [Q17](../../../open-questions.md#to-decide) (M3). Flex Consumption has no platform metric for failed executions: only billing counts ([Learn](https://learn.microsoft.com/azure/azure-functions/monitor-functions#analyze-monitoring-data)). |
 | The `ops` schema (`ops.OrderList` and the other portal reads) | M3 ([ADR-0026 §3](../../../adr/order-plane/0026-order-plane-code-structure.md#3-schema-changes-ef-core-migrations-applied-by-the-deploy)). Until then the daily check applies the same Stuck rule straight to `dbo.Orders`. |
 | Final numbers ([Q7](../../../open-questions.md#to-decide)) | Stays open, non-blocking. The values below are provisional configuration. |
-| The `CanNotDelete` lock ([Q20](../../../open-questions.md#to-decide)) | Stays open, owner's call, non-blocking |
+| The `CanNotDelete` lock | Added by hand by the owner after M2 ([ADR-0003 §9](../../../adr/order-plane/0003-order-plane.md#9-automatic-recovery)) |
 
 ## Approaches
 
