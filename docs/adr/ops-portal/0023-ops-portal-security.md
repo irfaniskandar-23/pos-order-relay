@@ -1,7 +1,7 @@
 # ADR-0023: Ops portal security: sign-in, BFF, CSRF and roles
 
 - **Status:** Accepted
-- **Date:** 2026-12-03. Split from [ADR-0010](../general/0010-security-boundaries.md), where these decisions were made on 2026-11-28.
+- **Date:** 2026-12-03. Split from [ADR-0010](../general/0010-security-boundaries.md), where these decisions were made on 2026-11-28. Revised 2026-12-11: the ops API refuses requests without an identity, and the sign-in flow is named as Microsoft names it.
 - **Deciders:** Project owner
 
 ## Context
@@ -59,9 +59,10 @@ Steps 4 to 14 are **authentication**, done by App Service Authentication and Ent
   - **GitHub** (`/.auth/login/github`), through a GitHub OAuth App.
 - **Each provider gives App Service a client ID and client secret.**
   - The secrets are app settings that point at Key Vault through Key Vault references, so their values live only in Key Vault.
-  - With a client secret, App Service uses the authorization code flow and swaps the one-time code for tokens server to server. Without one, it falls back to the implicit flow, which Microsoft doesn't recommend.
+  - With a client secret, App Service uses the hybrid flow (`response_type=code id_token`) and swaps the one-time code for tokens server to server. Without one, it falls back to the implicit flow, which Microsoft doesn't recommend ([Learn: client type and OAuth flow](https://learn.microsoft.com/azure/app-service/overview-authentication-authorization#client-type-and-oauth-flow-behavior)).
 - **Identity reaches our code as headers** that App Service adds (`X-MS-CLIENT-PRINCIPAL` and related). App Service strips copies of those headers sent from outside. In local tests, the test sets them. How sign-in works when the portal runs on a laptop is still open ([Q9](../../open-questions.md)).
 - **Anonymous visitors see only a landing page.** No anonymous endpoint touches SQL ([ADR-0008](../general/0008-zero-cost-hosting.md)).
+- **The ops API is locked by default.** It answers `401` to any data request without the identity headers, so a deployed portal shows no orders until sign-in is switched on.
 
 **BFF**
 
