@@ -108,6 +108,8 @@ When `finishing-a-development-branch` runs, its PR option goes through this stag
    gh pr list --head <branch> --state all   # check again right before creating
    gh pr create --base <base> --title "<title>" --body-file <scratch>/body.md
    ```
+   **If any discussion is still waiting** (an `Open:` decision, or a question the owner parked for later), add `--draft`. Once every one is settled and the body says `Decided:`, run `gh pr ready <number>`. Never mark it ready while one is still open.
+
    Use `gh pr edit <number> --body-file ...` to update an existing PR. Report the URL and leave the merge to the owner.
 8. **Expect `merge-checklist` to be red** until the owner ticks "Before merging" and settles every Open decision ([ADR-0025 §10](../../../docs/adr/general/0025-ci-cd-and-deployment.md#10-a-pull-request-cant-merge-until-the-owner-has-ticked-its-checklist)). Report it as waiting for the owner. It isn't a failure to fix.
 9. **After pushing to a PR whose boxes are already ticked**, tell the owner that the ticks cover the older diff, and name the new commits.

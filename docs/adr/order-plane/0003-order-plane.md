@@ -1,7 +1,7 @@
 # ADR-0003: Order plane: transactional outbox, latest version wins, automatic recovery
 
 - **Status:** Accepted
-- **Date:** 2026-11-30. Revised 2026-12-08: the mock POS action item and its test case follow the mock POS as built ([ADR-0021](0021-order-plane-testing.md)); a POS 400 is `REJECTED` like 422 (§7). Revised 2026-12-10: the sweep leaves just-written rows to their writer (§5); the daily check alerts through a queue, and the function-failure alert waits for Application Insights (§10) ([M2](../../superpowers/order-plane/specs/2026-12-10-m2-recovery-design.md)).
+- **Date:** 2026-11-30. Revised 2026-12-08: the mock POS action item and its test case follow the mock POS as built ([ADR-0021](0021-order-plane-testing.md)); a POS 400 is `REJECTED` like 422 (§7). Revised 2026-12-10: the sweep leaves just-written rows to their writer (§5); the daily check alerts through a queue, and the function-failure alert waits for Application Insights (§10) ([M2](../../superpowers/order-plane/specs/2026-12-10-m2-recovery-design.md)). Revised 2026-12-11: the owner adds the namespace lock by hand (§9).
 - **Deciders:** Project owner
 - **Merges:** the former ADR-0003 (message queue, 2026-10-30), ADR-0011 (latest version wins, 2026-11-19), ADR-0019 (statuses, retries and recovery, 2026-11-28) and ADR-0020 (duplicates and concurrency, 2026-11-28). Their rejected alternatives are kept below.
 
@@ -288,7 +288,7 @@ The diamond is the processor's result write, not a status. An edit moves an orde
 **Our own failures**
 
 - Dead-lettered messages fire an alert. One admin command re-queues those orders through the outbox and removes their dead-letter messages.
-- A `CanNotDelete` lock on the Service Bus namespace guards against deleting the queue.
+- A `CanNotDelete` lock on the Service Bus namespace guards against deleting the queue. The owner added it by hand, because only Owner and User Access Administrator can create locks and the deployer is neither ([Learn](https://learn.microsoft.com/azure/azure-resource-manager/management/lock-resources#who-can-create-or-delete-locks)).
 - If the queue is lost anyway, SQL still has every order. The portal and the daily check show them as Stuck, and the same admin command sends them again.
 
 **Re-run**
