@@ -1,7 +1,7 @@
 # ADR-0027: Ops portal: code structure, data access, access checks and errors
 
 - **Status:** Accepted
-- **Date:** 2026-12-12. Revised 2026-12-12: how the API is tested (§7), and error bodies carry the trace ID (§4).
+- **Date:** 2026-12-12. Revised 2026-12-12: how the API is tested (§7), and error bodies carry the trace ID (§4); the pattern folders and laptop sign-in (§1, §3).
 - **Deciders:** Project owner
 
 ## Context
@@ -39,7 +39,7 @@ OpsPortal.Api/
 └── Models/        the DTOs sent to the React page, one folder per part of the page
 ```
 
-- **Folders are named after what they hold**, so `Repositories/` says the pattern. **A folder appears when it has a second file.** A settings class lives next to the code that reads it, and `Program.cs` registers everything itself until it grows.
+- **Folders are named after what they hold**, so `Repositories/` says the pattern. **The five pattern folders appear with their first file; any other folder appears when it has a second.** A settings class lives next to the code that reads it, and `Program.cs` registers everything itself until it grows.
 
 | Piece | Does | Never |
 |---|---|---|
@@ -74,7 +74,7 @@ OpsPortal.Api/
 - **Every `/api` route requires a signed-in person,** set once for all of `/api` rather than on each controller, so a forgotten attribute can't leave a route open. An anonymous request gets `401`, so the API stays locked until sign-in is switched on ([ADR-0023 §1](0023-ops-portal-security.md#1-people--ops-portal-sign-in-bff-and-csrf)).
 - **A route that needs a role says so**, such as `[Authorize(Roles = "Admin")]` for re-runs in M4. A signed-in person without the role gets `403`.
 - **`UseAuthentication` runs before `UseAuthorization`**, because authorization reads the person that authentication built.
-- **How a developer is signed in on a laptop is Q9.**
+- **On a laptop, a pretend person from `appsettings.Development.json` signs in** ([ADR-0023 §1](0023-ops-portal-security.md#1-people--ops-portal-sign-in-bff-and-csrf)).
 - The CSRF middleware ([ADR-0023 §1](0023-ops-portal-security.md#1-people--ops-portal-sign-in-bff-and-csrf), layer 3) comes with the first state-changing request, the re-run in M4.
 
 ### 4. Errors: Problem Details, never a stack trace
@@ -186,5 +186,5 @@ The portal reads one database and holds a small amount of logic that must be rig
 
 1. [x] Write `ops-portal/CLAUDE.md` with these rules, in the first code pull request of M3.
 2. [x] Build the error handling and the API test project, in the portal's skeleton pull request.
-3. [ ] Build the identity handler, in the pull request after it.
+3. [x] Build the identity handler, in the pull request after it.
 4. [ ] Create the `ops` objects and the portal's database user, in the same branch as the first read ([ADR-0026 §3](../order-plane/0026-order-plane-code-structure.md#3-schema-changes-ef-core-migrations-applied-by-the-deploy)).

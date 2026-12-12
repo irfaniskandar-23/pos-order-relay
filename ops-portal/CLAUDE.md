@@ -14,7 +14,7 @@ flowchart LR
 
 ## Rules
 
-1. **Folders are named after what they hold:** `Middleware/`, `Controllers/`, `Services/`, `Repositories/` and `Models/`. **A folder appears when it has a second file.**
+1. **Folders are named after what they hold:** `Middleware/`, `Controllers/`, `Services/`, `Repositories/` and `Models/`. They appear with their first file. **Any other folder appears when it has a second file.**
 2. **A controller holds no logic.** It reads the request, calls one service through its interface, and returns the result. Routes sit under `/api`.
 3. **One service per part of the page.** It asks the repository, masks what the role mustn't see, adds the catalog's words, and builds the reply. It gets the signed-in person as a plain value, never the headers.
 4. **Services and repositories have interfaces**, next to their class, so each layer is tested with a fake of the one below. The masker and the catalog lookup have none: they're pure, and tested as themselves.
