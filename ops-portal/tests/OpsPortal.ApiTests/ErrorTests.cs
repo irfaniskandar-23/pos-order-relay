@@ -27,8 +27,11 @@ public sealed class ErrorTests(PortalFactory portal) : IClassFixture<PortalFacto
     public async Task A_throwing_route_hides_the_exception()
     {
         HttpClient client = portal.CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/test/throw");
+        string admin = Identity.Header(Identity.AdminDirectoryId, Identity.AdminObjectId);
+        request.Headers.Add(Identity.HeaderName, admin);
 
-        HttpResponseMessage response = await client.GetAsync("/api/test/throw", TestContext.Current.CancellationToken);
+        HttpResponseMessage response = await client.SendAsync(request, TestContext.Current.CancellationToken);
         string body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
