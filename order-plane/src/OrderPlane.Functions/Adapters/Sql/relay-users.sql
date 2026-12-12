@@ -1,8 +1,8 @@
--- The order plane's database user and its grants, from the data model's relay script
--- (docs/architecture/data-model.md, Databases): the dbo lines only until M3.
+-- The order plane's and the ops portal's database users and their grants, from the data model's
+-- relay script (docs/architecture/data-model.md, Databases).
 -- Run by the deploy as the server's Entra admin, after the migration bundle (ADR-0026 §3).
 -- Safe to run again: every deploy runs it.
--- Variable: OrderPlaneClientId, the client ID of the order plane's user-assigned identity.
+-- Variables: OrderPlaneClientId and OpsPortalClientId, the client IDs of the two user-assigned identities.
 
 SET NOCOUNT ON;
 
@@ -28,3 +28,20 @@ END;
 GRANT SELECT, INSERT, UPDATE ON SCHEMA::dbo TO [func-order-plane];   -- no DELETE: nothing deletes order data
 DENY  UPDATE ON dbo.OrderVersions     TO [func-order-plane];         -- insert-only tables
 DENY  UPDATE ON dbo.ProcessingResults TO [func-order-plane];
+
+-- The ops portal: the same steps for its own identity. It reads the ops views only, never dbo.
+DECLARE @portalSid varbinary(16) = CAST(CAST('$(OpsPortalClientId)' AS uniqueidentifier) AS varbinary(16));
+
+IF EXISTS (SELECT 1 FROM sys.database_principals WHERE name = 'app-ops-portal' AND sid <> @portalSid)
+BEGIN
+    DROP USER [app-ops-portal];
+END;
+
+IF NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE name = 'app-ops-portal')
+BEGIN
+    DECLARE @createPortal nvarchar(200) =
+        N'CREATE USER [app-ops-portal] WITH SID = ' + CONVERT(nvarchar(34), @portalSid, 1) + N', TYPE = E;';
+    EXEC (@createPortal);
+END;
+
+GRANT SELECT ON SCHEMA::ops TO [app-ops-portal];   -- no access to dbo at all

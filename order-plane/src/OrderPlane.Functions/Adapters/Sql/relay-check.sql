@@ -1,5 +1,6 @@
 -- Proves the relay database matches the data model where the deploy can see it, and fails the deploy
--- if not: the eight tables exist, and the order plane's user can read but can't update an insert-only table.
+-- if not: the eight tables exist, the order plane's user can read but can't update an insert-only table,
+-- and the ops portal's user can read the ops views but not the tables.
 -- Run by the deploy as the server's Entra admin, after relay-users.sql (ADR-0026 §3).
 
 SET NOCOUNT ON;
@@ -54,4 +55,39 @@ BEGIN
     THROW 50003, @updateMessage, 1;
 END;
 
-PRINT N'Relay database checked: 8 tables, and func-order-plane is denied UPDATE on dbo.OrderVersions.';
+DECLARE @portalViewError int = 0;
+DECLARE @portalTableError int = 0;
+
+EXECUTE AS USER = 'app-ops-portal';
+BEGIN TRY
+    DECLARE @statusRows int = (SELECT COUNT(*) FROM ops.SystemStatus);
+END TRY
+BEGIN CATCH
+    SET @portalViewError = ERROR_NUMBER();
+END CATCH;
+BEGIN TRY
+    DECLARE @orderRows int = (SELECT COUNT(*) FROM (SELECT TOP (0) Id FROM dbo.Orders) AS anyRow);
+END TRY
+BEGIN CATCH
+    SET @portalTableError = ERROR_NUMBER();
+END CATCH;
+REVERT;
+
+IF @portalViewError <> 0
+BEGIN
+    DECLARE @portalViewMessage nvarchar(200) =
+        N'app-ops-portal should read ops.SystemStatus, but got error ' + CAST(@portalViewError AS nvarchar(10)) + N'.';
+    THROW 50004, @portalViewMessage, 1;
+END;
+
+-- 229: permission denied, because the portal has no grant on dbo.
+IF @portalTableError <> 229
+BEGIN
+    DECLARE @portalTableMessage nvarchar(200) =
+        N'app-ops-portal should get error 229 on dbo.Orders, but got '
+        + CAST(@portalTableError AS nvarchar(10)) + N' (0 means it could read the table).';
+    THROW 50005, @portalTableMessage, 1;
+END;
+
+PRINT N'Relay database checked: 8 tables, func-order-plane is denied UPDATE on dbo.OrderVersions, '
+    + N'and app-ops-portal reads ops but not dbo.';
