@@ -1,7 +1,7 @@
 # ADR-0010: Security boundaries: shared rules and managed identity
 
 - **Status:** Accepted
-- **Date:** 2026-10-30. Revised 2026-11-28, 2026-11-30, 2026-12-03 and 2026-12-04, when each app's own doors moved to [ADR-0022](../order-plane/0022-order-plane-security.md) and [ADR-0023](../ops-portal/0023-ops-portal-security.md). Revised 2026-12-08: the mock POS reads Key Vault with managed identity, and the order plane reads the orders queue (§1). Revised 2026-12-09: the SQL server's admin is a group holding the deployer and the owner (§1).
+- **Date:** 2026-10-30. Revised 2026-11-28, 2026-11-30, 2026-12-03 and 2026-12-04, when each app's own doors moved to [ADR-0022](../order-plane/0022-order-plane-security.md) and [ADR-0023](../ops-portal/0023-ops-portal-security.md). Revised 2026-12-08: the mock POS reads Key Vault with managed identity, and the order plane reads the orders queue (§1). Revised 2026-12-09: the SQL server's admin is a group holding the deployer and the owner (§1). Revised 2026-12-12: the portal signs in with Microsoft accounts only.
 - **Deciders:** Project owner
 
 ## Context
@@ -54,9 +54,8 @@ Three words get mixed up:
 | Issues Grab's tokens | **Our own code**: an HTTP function in the order plane's Azure Functions app | OAuth 2.0 client credentials, in Grab's JSON variant |
 | Signs Grab's tokens; stores client-secret hashes | **Azure Key Vault** (Standard): *Keys* for signing, *Secrets* for the hashes | JWT, RS256 |
 | Checks tokens on the webhook and admin endpoints | **Our code**, with **`Microsoft.IdentityModel.JsonWebTokens`** (plus **`Microsoft.IdentityModel.Protocols.OpenIdConnect`** to fetch Entra's public keys) | JWT |
-| The portal's sign-in gatekeeper | **Azure App Service Authentication** ("Easy Auth"). It holds no user accounts and hands sign-in to the providers below. It's off by default, and each provider is added explicitly. | Runs the flows below |
+| The portal's sign-in gatekeeper | **Azure App Service Authentication** ("Easy Auth"). It holds no user accounts and hands sign-in to the provider below. It's off by default, and the provider is added explicitly. | Runs the flows below |
 | Checks a Microsoft account's password | **Microsoft Entra ID**, through an *app registration* we create (`/.auth/login/aad`) | OpenID Connect |
-| Checks a GitHub account's password | **GitHub**, through a **GitHub OAuth App** we register (`/.auth/login/github`) | OAuth 2.0 |
 | Gives the ops app an identity with no secret | **Managed identities for Azure resources**, a feature of Entra ID | OAuth 2.0 client credentials |
 | Gives the owner's laptop an identity | **Azure CLI** (`az login`) | OAuth 2.0 |
 | Defines the `Orders.Admin` role | An **app registration in Entra ID** for the order plane's admin API | — |
@@ -86,12 +85,10 @@ flowchart LR
     end
 
     ENTRA["Microsoft Entra ID"]
-    GH["GitHub<br/>(GitHub OAuth App)"]
     KV["Azure Key Vault"]
 
     U -- "A: sign in, then session cookie" --> EA
     EA -- "who is this person?" --> ENTRA
-    EA -- "who is this person?" --> GH
     EA -- "identity headers" --> OA
     OA -- "B: token via managed identity" --> ENTRA
     OA -- "B: Entra token, role Orders.Admin" --> AD
@@ -178,7 +175,7 @@ Option A costs more concepts than a single mechanism, but every concept sits at 
 
 ## Consequences
 
-- **Easier:** No hop between our own services needs a password, connection string or key. The secrets we do store are all in Key Vault: the POS customers' keys, the simulator's client secret, and the portal's two sign-in client secrets.
+- **Easier:** No hop between our own services needs a password, connection string or key. The secrets we do store are all in Key Vault: the POS customers' keys, the simulator's client secret, and the portal's sign-in client secret.
 - **Harder:** four mechanisms to learn instead of one, though each sits at exactly one door.
 - **Revisit when:** support staff join ([ADR-0023 §2](../ops-portal/0023-ops-portal-security.md#2-roles-in-the-portal)), or a real Grab connection goes live ([ADR-0022 §6](../order-plane/0022-order-plane-security.md#6-recorded-not-built)).
 

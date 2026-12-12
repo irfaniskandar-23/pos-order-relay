@@ -7,7 +7,7 @@ The demo is built around an outage, not the happy path. The POS goes down, yet n
 | Who | Time they give | What they get |
 |---|---|---|
 | Someone skimming | 30 seconds | The README: a 60-second recording of the outage demo, the architecture diagrams and the CI badge |
-| A reviewer | 2–5 minutes | Signs in to the live ops page with GitHub or Microsoft and explores the seeded demo data, read-only |
+| A reviewer | 2–5 minutes | Signs in to the live ops page with a Microsoft account and explores the seeded demo data, read-only |
 | An engineer | 5 minutes | Clones the repo, runs `aspire run` and the demo script, and watches the ops page and the Aspire dashboard |
 | An interviewer | 20+ minutes | A live run against Azure, then the code behind each step, then the trail of documents |
 

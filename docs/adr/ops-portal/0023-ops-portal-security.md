@@ -1,7 +1,7 @@
 # ADR-0023: Ops portal security: sign-in, BFF, CSRF and roles
 
 - **Status:** Accepted
-- **Date:** 2026-12-03. Split from [ADR-0010](../general/0010-security-boundaries.md), where these decisions were made on 2026-11-28. Revised 2026-12-11: the ops API refuses requests without an identity, and the sign-in flow is named as Microsoft names it.
+- **Date:** 2026-12-03. Split from [ADR-0010](../general/0010-security-boundaries.md), where these decisions were made on 2026-11-28. Revised 2026-12-11: the ops API refuses requests without an identity, and the sign-in flow is named as Microsoft names it. Revised 2026-12-12: sign-in is Microsoft accounts only.
 - **Deciders:** Project owner
 
 ## Context
@@ -10,15 +10,13 @@ The ops portal has one door: people's browsers, for its pages and its API. How t
 
 **Constraints**
 
-- **The portal is public for now** ([PRD ACC-1 and ACC-2](../../product/prd.md#74-access-and-roles)). Anyone with a GitHub or Microsoft account can sign in as a read-only reviewer.
+- **The portal is public for now** ([PRD ACC-1 and ACC-2](../../product/prd.md#74-access-and-roles)). Anyone with a Microsoft account can sign in as a read-only reviewer.
 - **Nothing anonymous may touch SQL**, because the free database's wakes are shared with order ingestion ([ADR-0008](../general/0008-zero-cost-hosting.md)).
 - **The portal shows order text that came from outside**, so a script could end up injected into the page.
 
 ## Decision
 
 ### Flow A: you sign in to the portal with a Microsoft account
-
-GitHub works the same way, with `/.auth/login/github` and GitHub's sign-in page.
 
 ```mermaid
 sequenceDiagram
@@ -54,11 +52,9 @@ Steps 4 to 14 are **authentication**, done by App Service Authentication and Ent
 
 **Sign-in**
 
-- **App Service Authentication** handles sign-in for the ops app (Flow A). It's off by default, and two providers are added:
-  - **Microsoft Entra ID** (`/.auth/login/aad`), through an app registration whose supported account types are *any Microsoft Entra directory and personal Microsoft accounts*, because the portal is public for now.
-  - **GitHub** (`/.auth/login/github`), through a GitHub OAuth App.
-- **Each provider gives App Service a client ID and client secret.**
-  - The secrets are app settings that point at Key Vault through Key Vault references, so their values live only in Key Vault.
+- **App Service Authentication** handles sign-in for the ops app (Flow A). It's off by default, and one provider is added: **Microsoft Entra ID** (`/.auth/login/aad`), through an app registration whose supported account types are *any Microsoft Entra directory and personal Microsoft accounts*, because the portal is public for now.
+- **The provider gives App Service a client ID and client secret.**
+  - The secret is an app setting that points at Key Vault through a Key Vault reference, so its value lives only in Key Vault.
   - With a client secret, App Service uses the hybrid flow (`response_type=code id_token`) and swaps the one-time code for tokens server to server. Without one, it falls back to the implicit flow, which Microsoft doesn't recommend ([Learn: client type and OAuth flow](https://learn.microsoft.com/azure/app-service/overview-authentication-authorization#client-type-and-oauth-flow-behavior)).
 - **Identity reaches our code as headers** that App Service adds (`X-MS-CLIENT-PRINCIPAL` and related). App Service strips copies of those headers sent from outside. In local tests, the test sets them. How sign-in works when the portal runs on a laptop is still open ([Q9](../../open-questions.md)).
 - **Anonymous visitors see only a landing page.** No anonymous endpoint touches SQL ([ADR-0008](../general/0008-zero-cost-hosting.md)).
@@ -83,7 +79,7 @@ The confirmation card for a re-run doesn't protect against CSRF, because a forge
 - **Admin:** only the owner's account in Phase 1.
 - **Reviewer:** everyone else who signs in. Read-only, with personal data masked.
 - **Support:** stays in the role model, with nobody assigned in Phase 1.
-- **Users are identified by the ID their provider owns, never by e-mail or name.** For Microsoft that's the directory ID plus the object ID, and for GitHub the numeric user ID. The portal accepts any Microsoft directory, and anyone can create a directory and put any e-mail address on a user in it, so "admin = this e-mail" could be spoofed.
+- **Users are identified by the ID their provider owns, never by e-mail or name.** That's the directory ID plus the object ID. The portal accepts any Microsoft directory, and anyone can create a directory and put any e-mail address on a user in it, so "admin = this e-mail" could be spoofed.
 - **Roles are app settings, not a table.** A role check makes no database call, so it never wakes the database. The owner gets their ID by signing in once and opening `/.auth/me`.
 
   ```
@@ -94,7 +90,7 @@ The confirmation card for a re-run doesn't protect against CSRF, because a forge
 **Later: company accounts only.** This is a settings change and one deploy:
 
 1. In Entra, set the portal's supported account types to "this directory only".
-2. Point App Service's Microsoft provider at that directory, and turn the GitHub provider off.
+2. Point App Service's Microsoft provider at that directory.
 3. Set `AllowPublicReviewers` to `false`, so outsiders who are already signed in lose access straight away.
 4. Update the admin entry if the owner's ID is different in that directory.
 
@@ -124,6 +120,7 @@ The confirmation card for a re-run doesn't protect against CSRF, because a forge
 | Tokens held by the browser | A script on the page could steal them. The BFF keeps every token on the server. |
 | Identifying the admin by e-mail | Can be spoofed in an app open to any Microsoft directory |
 | A role table in the ops database | There's one admin, and a table would wake the database on every role check |
+| GitHub sign-in as a second provider | A second app to register, a second secret in Key Vault and a second ID format in the role settings. Personal Microsoft accounts are already accepted and free to create, so nobody is shut out. |
 | Company accounts only, from the start | Deferred. The portfolio demo needs self-serve read-only access, and the switch is a settings change (§2). |
 
 ## Trade-off analysis
@@ -147,4 +144,3 @@ Sign-in is the riskiest code to write and the easiest to configure, so App Servi
 
 - App Service authentication, providers, flows and CSRF mitigation: https://learn.microsoft.com/azure/app-service/overview-authentication-authorization
 - App Service sign-in with Microsoft Entra: https://learn.microsoft.com/azure/app-service/configure-authentication-provider-aad
-- App Service sign-in with GitHub: https://learn.microsoft.com/azure/app-service/configure-authentication-provider-github
