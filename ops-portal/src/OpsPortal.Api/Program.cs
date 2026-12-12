@@ -1,6 +1,10 @@
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using OpsPortal.Api.Middleware;
+using OpsPortal.Api.Repositories;
+using OpsPortal.Api.Services;
+
+const string RelayConnection = "relay";
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults();
@@ -9,6 +13,14 @@ builder.Services.AddProblemDetails();
 
 IConfigurationSection accessSection = builder.Configuration.GetSection(AccessSettings.SectionName);
 builder.Services.Configure<AccessSettings>(accessSection);
+
+IConfigurationSection portalSection = builder.Configuration.GetSection(PortalSettings.SectionName);
+builder.Services.Configure<PortalSettings>(portalSection);
+
+builder.AddSqlServerDbContext<RelayDbContext>(RelayConnection, settings => settings.DisableHealthChecks = true);
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<IRelayRepository, RelayRepository>();
+builder.Services.AddScoped<ISystemStatusService, SystemStatusService>();
 
 AuthenticationBuilder authentication = builder.Services.AddAuthentication(EasyAuthHandler.SchemeName);
 authentication.AddScheme<AuthenticationSchemeOptions, EasyAuthHandler>(EasyAuthHandler.SchemeName, null);
