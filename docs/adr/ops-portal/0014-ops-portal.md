@@ -1,7 +1,7 @@
 # ADR-0014: Ops portal: a separate app with one page, reading the relay database's views
 
 - **Status:** Accepted
-- **Date:** 2026-11-29. Revised 2026-11-30: template, flow diagrams and the audit-log shape added, and per-merchant counts became per-store counts. Revised 2026-12-03: sign-in moved to ADR-0023, and the safe-field lists to `shared/SafeFields`. Revised 2026-12-05: the F1 plan is this project's own ([ADR-0008](../general/0008-zero-cost-hosting.md#decision)). Revised 2026-12-08: two databases, not three, since the mock POS has none.
+- **Date:** 2026-11-29. Revised 2026-11-30: template, flow diagrams and the audit-log shape added, and per-merchant counts became per-store counts. Revised 2026-12-03: sign-in moved to ADR-0023, and the safe-field lists to `shared/SafeFields`. Revised 2026-12-05: the F1 plan is this project's own ([ADR-0008](../general/0008-zero-cost-hosting.md#decision)). Revised 2026-12-08: two databases, not three, since the mock POS has none. Revised 2026-12-12: "as of" became "Counted at".
 - **Deciders:** Project owner
 
 ## Context
@@ -37,7 +37,7 @@ flowchart LR
 - The page is one table of orders, with filters, summary cards and a side panel for one order ([PRD OPS-1 to OPS-5](../../product/prd.md#72-ops-portal-page)).
 - **One request returns the cards and the first page of rows**, so loading the page wakes the database at most once.
 - **Pagination happens on the server.** Every count, including "Re-run all N matching", is worked out on the server, never from the rows in the browser.
-- **Nothing refreshes by itself.** Every view shows "as of HH:MM" and a Refresh button. Filters live in the URL, so a view can be bookmarked and shared.
+- **Nothing refreshes by itself.** Every view shows "Counted at HH:MM" and a Refresh button. Filters live in the URL, so a view can be bookmarked and shared.
 
 ```mermaid
 sequenceDiagram
@@ -53,7 +53,7 @@ sequenceDiagram
     Note over V: If the database was asleep, this query wakes it (about a minute)
     V-->>API: Cards, rows, total count
     API->>API: Mask payload fields unless support or admin
-    API-->>U: JSON, "as of 13:05"
+    API-->>U: JSON, "Counted at 13:05"
 ```
 
 ### 3. Reads come straight from the relay database's `ops` views
