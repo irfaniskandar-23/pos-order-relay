@@ -1,7 +1,7 @@
 # ADR-0027: Ops portal: code structure, data access, access checks and errors
 
 - **Status:** Accepted
-- **Date:** 2026-12-12
+- **Date:** 2026-12-12. Revised 2026-12-12: how the API is tested (§7), and error bodies carry the trace ID (§4).
 - **Deciders:** Project owner
 
 ## Context
@@ -80,7 +80,7 @@ OpsPortal.Api/
 ### 4. Errors: Problem Details, never a stack trace
 
 - **`AddProblemDetails` and the built-in exception handler** turn any unhandled exception into a `500` in the standard Problem Details shape ([Learn](https://learn.microsoft.com/aspnet/core/fundamentals/error-handling-api)). The browser never gets a stack trace.
-- **The response carries no exception text outside Development.** The trace ID that ties a failure to its logs is already on every request ([ADR-0009](../general/0009-local-development.md)). Returning it to the caller is [Q19](../../open-questions.md).
+- **The response carries no exception text outside Development.** The trace ID that ties a failure to its logs is already on every request ([ADR-0009](../general/0009-local-development.md)). ASP.NET Core's Problem Details already returns it as `traceId` in every error body, so support staff can quote it. Returning it on successful responses too is [Q19](../../open-questions.md).
 
 ### 5. Wiring: dependency injection
 
@@ -90,12 +90,21 @@ OpsPortal.Api/
 | Whole app (singleton) | The masker and the catalog lookup | They hold no per-request state, and the safe lists and the catalog are loaded once |
 
 - **No piece creates the pieces it uses.** It asks for them in its constructor, and `Program.cs` is the only place that names the real classes.
-- **How each piece is tested is Q10.**
+- **How each piece is tested is in §7.**
 
 ### 6. The contract with the React page
 
 - **Every response body is a DTO in `Models/`**, named with `Dto` ([code style](../../../.claude/rules/code-style.md)).
 - **The fields of each DTO, and how the TypeScript types are kept in step with them, are decided in the contract step that follows this ADR.**
+
+### 7. Tests
+
+- **Unit tests** cover each service, with hand-written fakes of the repositories below it, and the masker and catalog lookup as themselves.
+- **API tests, in `OpsPortal.ApiTests`, start the real app in memory** with `WebApplicationFactory` and send it HTTP requests through the real pipeline: our identity handler, the `/api` lock, `[Authorize]` and Problem Details ([Learn](https://learn.microsoft.com/aspnet/core/test/integration-tests)). They need no database and no Docker, so they run with the build.
+- **The API tests run the app as Production.** `WebApplicationFactory` uses Development unless told otherwise, which would show exception details and use the laptop's sign-in stand-in instead of the identity headers.
+- **Our identity handler is never swapped out in a test.** Learn's pattern replaces the handler with a test one, which suits an app using a well-tested built-in handler. Ours is our own security code, so the tests send it real identity headers.
+- **Database tests, against SQL Server in Testcontainers, come with the `ops` objects**, like the order plane's data model tests ([ADR-0021](../order-plane/0021-order-plane-testing.md#data-model-tests)).
+- **The React page's component tests are [Q10](../../open-questions.md).**
 
 ## Options considered
 
@@ -175,6 +184,7 @@ The portal reads one database and holds a small amount of logic that must be rig
 
 ## Action items
 
-1. [ ] Write `ops-portal/CLAUDE.md` with these rules, in the first code pull request of M3.
-2. [ ] Build the folders, the identity handler and the error handling in that pull request.
-3. [ ] Create the `ops` objects and the portal's database user, in the same branch as the first read ([ADR-0026 §3](../order-plane/0026-order-plane-code-structure.md#3-schema-changes-ef-core-migrations-applied-by-the-deploy)).
+1. [x] Write `ops-portal/CLAUDE.md` with these rules, in the first code pull request of M3.
+2. [x] Build the error handling and the API test project, in the portal's skeleton pull request.
+3. [ ] Build the identity handler, in the pull request after it.
+4. [ ] Create the `ops` objects and the portal's database user, in the same branch as the first read ([ADR-0026 §3](../order-plane/0026-order-plane-code-structure.md#3-schema-changes-ef-core-migrations-applied-by-the-deploy)).

@@ -15,6 +15,7 @@
   </Folder>
   <Folder Name="/ops-portal/">
     <Project Path="ops-portal/src/OpsPortal.Api/OpsPortal.Api.csproj" />
+    <Project Path="ops-portal/tests/OpsPortal.ApiTests/OpsPortal.ApiTests.csproj" />
   </Folder>
   <Folder Name="/order-plane/">
     <Project Path="order-plane/src/OrderPlane.Functions/OrderPlane.Functions.csproj" />

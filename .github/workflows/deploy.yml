@@ -74,6 +74,7 @@ jobs:
       - run: python3 .github/scripts/check_references.py .
       - run: python3 -m unittest discover -s .github/scripts
       - run: dotnet test --project order-plane/tests/OrderPlane.UnitTests --configuration Release --no-build
+      - run: dotnet test --project ops-portal/tests/OpsPortal.ApiTests --configuration Release --no-build
       - uses: ./.github/actions/prepare-scenario-tests
       - run: dotnet test --project aspire/ScenarioTests --configuration Release --no-build
       # --no-build: the files deployed are the ones the tests ran.

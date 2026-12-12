@@ -37,7 +37,7 @@ An ADR records one significant technical decision: its context, the options cons
 | [0023](ops-portal/0023-ops-portal-security.md) | Security: sign-in, BFF, CSRF and roles |
 | [0027](ops-portal/0027-ops-portal-code-structure.md) | Code structure: controller → service → repository, with interfaces, in five folders; EF Core over the `ops` views; identity headers read by an authentication handler; Problem Details for errors |
 
-The ops portal's local sign-in and its testing aren't decided yet. They're [open questions](../open-questions.md) (Q9, Q10), needed before M3.
+The ops portal's local sign-in and its React component tests aren't decided yet. They're [open questions](../open-questions.md) (Q9, Q10).
 
 All ADRs are **Accepted**. Gaps in the numbering are intentional, and numbers are never reused. Merges and splits so far:
 - 0002 was merged into 0001 on 2026-11-29.

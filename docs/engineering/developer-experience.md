@@ -16,14 +16,15 @@ There's no shared "dev" queue. Laptops hold no credentials for the live queue or
 
 ## Test layers
 
-What each layer covers is decided per app: the order plane in [ADR-0021](../adr/order-plane/0021-order-plane-testing.md), and the ops portal before M3 ([Q10](../open-questions.md)).
+What each layer covers is decided per app: the order plane in [ADR-0021](../adr/order-plane/0021-order-plane-testing.md), and the ops portal in [ADR-0027 §7](../adr/ops-portal/0027-ops-portal-code-structure.md#7-tests).
 
 | Layer | What it checks | Needs a queue? | Tools |
 |---|---|---|---|
 | Unit | Payload mapping, failure classification, status transitions | No | xUnit |
+| API (ops portal) | The portal's API run in memory: errors, and from the next step sign-in and roles | No | xUnit + `WebApplicationFactory` |
 | Integration | Real broker behaviour: lock, retry, dead-letter after N deliveries, replay, a duplicate producing one order | Yes, a throwaway one | Testcontainers: Service Bus emulator + SQL Server |
 | Scenario (end to end) | S1–S10 against the running system ([acceptance scenarios](../product/prd.md#8-acceptance-scenarios)) | Yes | Aspire + Grab simulator |
-| Component | The ops page's React components | No | A JavaScript test runner, chosen before M3 ([Q10](../open-questions.md)) |
+| Component | The ops page's React components | No | A JavaScript test runner, chosen when the React app is created ([Q10](../open-questions.md)) |
 
 Most logic is plain code with no I/O, so most tests need no containers and run in milliseconds.
 
