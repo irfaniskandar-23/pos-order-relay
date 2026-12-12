@@ -133,6 +133,8 @@ jobs:
           --resource-group "$RESOURCE_GROUP"
           --template-file infra/main.bicep
           --parameters sqlAdminGroupId="${{ secrets.AZURE_SQL_ADMIN_GROUP_ID }}"
+          opsPortalSignInClientId="${{ vars.OPS_PORTAL_SIGN_IN_CLIENT_ID }}"
+          opsPortalAdminUserId="${{ vars.OPS_PORTAL_ADMIN_USER_ID }}"
           --output none
 
       # The names end with a code Bicep makes unique to the resource group (infra/main.bicep).

@@ -18,6 +18,9 @@
                             accepts it, and the processor will send it. It's never shown.
     -Action SwitchKey       Creates MockPos--SwitchKey, the key to the mock POS's failure switches, if there is none
                             (M2). It's shown once, to whoever runs the demo.
+    -Action SignIn          Creates the ops portal's sign-in app registration, for any Microsoft account, and keeps
+                            its client secret as OpsPortal--SignInSecret, if there is none (ADR-0023 §1). It shows
+                            the client ID, to save as the GitHub variable OPS_PORTAL_SIGN_IN_CLIENT_ID.
 
     Rotating the signing key isn't scripted yet: see docs/open-questions.md.
 
@@ -26,11 +29,12 @@
     ./infra/secrets.ps1 -Action NewClient -ClientId ([guid]::NewGuid().ToString('N')) -ForSimulator
     ./infra/secrets.ps1 -Action PosKey -PosCustomerId 1042
     ./infra/secrets.ps1 -Action SwitchKey
+    ./infra/secrets.ps1 -Action SignIn
 #>
 #Requires -Version 7.4
 param(
     [Parameter(Mandatory)]
-    [ValidateSet('SigningKey', 'NewClient', 'RotateSecret', 'FinishRotation', 'PosKey', 'SwitchKey')]
+    [ValidateSet('SigningKey', 'NewClient', 'RotateSecret', 'FinishRotation', 'PosKey', 'SwitchKey', 'SignIn')]
     [string] $Action,
 
     # Grab allows at most 32 characters. Key Vault names allow only letters, digits and dashes.
@@ -56,7 +60,7 @@ if ($Action -eq 'PosKey' -and -not $PosCustomerId) {
     throw '-Action PosKey needs -PosCustomerId.'
 }
 
-if ($Action -notin 'SigningKey', 'PosKey', 'SwitchKey' -and -not $ClientId) {
+if ($Action -notin 'SigningKey', 'PosKey', 'SwitchKey', 'SignIn' -and -not $ClientId) {
     throw "-Action $Action needs -ClientId."
 }
 
@@ -221,5 +225,33 @@ switch ($Action) {
         Write-Host "$name created. Send it in the X-Switch-Key header; it isn't shown again:"
         Write-Host $switchKey
         Write-Host 'Restart the mock POS so App Service reads it: az webapp restart.'
+    }
+
+    'SignIn' {
+        $name = 'OpsPortal--SignInSecret'
+        $displayName = 'ops-portal-sign-in'
+        $portalHost = az webapp list --resource-group $ResourceGroup `
+            --query "[?starts_with(name, 'ops-portal-')] | [0].defaultHostName" --output tsv
+        $appId = az ad app list --display-name $displayName --query '[0].appId' --output tsv
+        if (-not $appId) {
+            # Personal accounts need version 2 access tokens, which can be set only after the app exists.
+            $appId = az ad app create --display-name $displayName --sign-in-audience AzureADMyOrg `
+                --web-redirect-uris "https://$portalHost/.auth/login/aad/callback" --enable-id-token-issuance true `
+                --query appId --output tsv
+            az ad app update --id $appId --set api.requestedAccessTokenVersion=2 --output none
+            az ad app update --id $appId --sign-in-audience AzureADandPersonalMicrosoftAccount --output none
+            Write-Host "App registration $displayName created."
+        }
+        if (Get-Secret $name) {
+            Write-Host "$name already exists. Left as it is."
+        }
+        else {
+            $secret = az ad app credential reset --id $appId --display-name 'App Service sign-in' --years 1 `
+                --query password --output tsv
+            Set-Secret $name $secret
+            Write-Host "$name created. It expires in a year."
+        }
+        Write-Host "Client ID: $appId"
+        Write-Host 'Save it as the GitHub variable OPS_PORTAL_SIGN_IN_CLIENT_ID, then run the Deploy workflow.'
     }
 }

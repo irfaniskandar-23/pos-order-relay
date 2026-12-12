@@ -7,6 +7,12 @@ param location string = resourceGroup().location
 // The SQL admin group made by infra/bootstrap.ps1, passed in by the workflows (ADR-0010 §1).
 param sqlAdminGroupId string
 
+@description('The ops portal sign-in app registration\'s client ID, from infra/secrets.ps1 -Action SignIn. Empty: sign-in stays off.')
+param opsPortalSignInClientId string = ''
+
+@description('The owner\'s portal user ID, aad|<directory-id>|<object-id>, read from /api/me after signing in (ADR-0023 §2).')
+param opsPortalAdminUserId string = ''
+
 // Site and storage names are global in Azure, so each ends with a code unique to this resource group.
 var uniqueCode = uniqueString(resourceGroup().id)
 
@@ -496,6 +502,8 @@ resource opsPortal 'Microsoft.Web/sites@2024-11-01' = {
     }
   }
   properties: {
+    // Key Vault references use the system-assigned identity unless told otherwise; the portal has only this one.
+    keyVaultReferenceIdentity: opsPortalIdentity.id
     serverFarmId: webAppsPlan.id
     httpsOnly: true
     siteConfig: {
@@ -506,10 +514,58 @@ resource opsPortal 'Microsoft.Web/sites@2024-11-01' = {
   }
 
   // The relay database's ops views, read with the portal's identity (ADR-0014 §3). The longer timeout covers a wake (ADR-0008).
+  // The sign-in secret is read from Key Vault by App Service, after the role, because a failed read is cached for 24 hours.
   resource settings 'config' = {
     name: 'appsettings'
+    dependsOn: [
+      opsPortalReadsSecrets
+    ]
+    properties: union(
+      {
+        ConnectionStrings__relay: 'Server=tcp:${sqlServer.properties.fullyQualifiedDomainName},1433;Database=${relay.name};Authentication=Active Directory Managed Identity;User Id=${opsPortalIdentity.properties.clientId};Encrypt=True;Connect Timeout=60'
+      },
+      empty(opsPortalSignInClientId) ? {} : {
+        MICROSOFT_PROVIDER_AUTHENTICATION_SECRET: '@Microsoft.KeyVault(VaultName=${vault.name};SecretName=OpsPortal--SignInSecret)'
+      },
+      empty(opsPortalAdminUserId) ? {} : {
+        Access__AdminUserIds__0: opsPortalAdminUserId
+      }
+    )
+  }
+
+  // App Service sign-in with any Microsoft account (ADR-0023 §1). Anonymous requests reach the app, which answers 401 on /api.
+  // https://learn.microsoft.com/azure/app-service/configure-authentication-provider-aad
+  resource signIn 'config' = if (!empty(opsPortalSignInClientId)) {
+    name: 'authsettingsV2'
+    dependsOn: [
+      settings
+    ]
     properties: {
-      ConnectionStrings__relay: 'Server=tcp:${sqlServer.properties.fullyQualifiedDomainName},1433;Database=${relay.name};Authentication=Active Directory Managed Identity;User Id=${opsPortalIdentity.properties.clientId};Encrypt=True;Connect Timeout=60'
+      platform: {
+        enabled: true
+      }
+      globalValidation: {
+        requireAuthentication: false
+        unauthenticatedClientAction: 'AllowAnonymous'
+      }
+      httpSettings: {
+        requireHttps: true
+      }
+      login: {
+        tokenStore: {
+          enabled: false
+        }
+      }
+      identityProviders: {
+        azureActiveDirectory: {
+          enabled: true
+          registration: {
+            clientId: opsPortalSignInClientId
+            clientSecretSettingName: 'MICROSOFT_PROVIDER_AUTHENTICATION_SECRET'
+            openIdIssuer: '${environment().authentication.loginEndpoint}common/v2.0'
+          }
+        }
+      }
     }
   }
 
@@ -525,6 +581,17 @@ resource opsPortal 'Microsoft.Web/sites@2024-11-01' = {
     properties: {
       allow: false
     }
+  }
+}
+
+// The ops portal reads its sign-in secret from Key Vault, and can't change it.
+resource opsPortalReadsSecrets 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(vault.id, opsPortalIdentity.id, keyVaultSecretsUser)
+  scope: vault
+  properties: {
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', keyVaultSecretsUser)
+    principalId: opsPortalIdentity.properties.principalId
+    principalType: 'ServicePrincipal'
   }
 }
 
