@@ -56,13 +56,11 @@ Everything the merchant and store pickers need, loaded once. React searches it i
       "name": "Iskandar Chicken Wings",
       "stores": [ { "storeId": "b1d5c0de-0000-0000-0000-000000000001", "name": "Demo Store KL" } ]
     }
-  ],
-  "storesWaitingForSetup": [ { "platform": "grab", "platformStoreId": "ABC123" } ]
+  ]
 }
 ```
 
 - The picker shows a merchant as `1042 – Iskandar Chicken Wings`.
-- `storesWaitingForSetup` lists the platform stores with orders parked as `REQUIRE_SETUP`, of any age. It needs a new `ops.StoresWaitingForSetup` view over `IX_Orders_RequireSetup` ([data model](../../../architecture/data-model.md#portal-reads-the-ops-schema)).
 
 ### `GET /api/orders`
 
