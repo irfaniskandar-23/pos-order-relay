@@ -52,6 +52,18 @@ With Docker Desktop running, from the repository root:
 
 A run that is killed instead of stopped can leave its containers behind. Remove them in Docker Desktop's Containers tab.
 
+### Signing in to the ops portal on a laptop
+
+App Service's sign-in exists only in Azure, so on a laptop a pretend person signs in ([ADR-0023 §1](../adr/ops-portal/0023-ops-portal-security.md#1-people--ops-portal-sign-in-bff-and-csrf)). Set `DevSignIn:UserId` in `ops-portal/src/OpsPortal.Api/appsettings.Development.json`, save, and refresh. No restart is needed.
+
+| `DevSignIn:UserId` | You are |
+|---|---|
+| `dev-admin` (in `Access:AdminUserIds`) | Admin |
+| Any other value, such as `dev-reviewer` | Reviewer |
+| Empty | Signed out: `/api` answers `401` |
+
+`GET /api/me` shows who you are.
+
 ### The order plane on its own
 
 To step through the order plane in a debugger without Docker, run it alone. It reads its settings from `order-plane/src/OrderPlane.Functions/local.settings.json`, which git ignores, so create it once:

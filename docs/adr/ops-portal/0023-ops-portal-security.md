@@ -1,7 +1,7 @@
 # ADR-0023: Ops portal security: sign-in, BFF, CSRF and roles
 
 - **Status:** Accepted
-- **Date:** 2026-12-03. Split from [ADR-0010](../general/0010-security-boundaries.md), where these decisions were made on 2026-11-28. Revised 2026-12-11: the ops API refuses requests without an identity, and the sign-in flow is named as Microsoft names it. Revised 2026-12-12: sign-in is Microsoft accounts only.
+- **Date:** 2026-12-03. Split from [ADR-0010](../general/0010-security-boundaries.md), where these decisions were made on 2026-11-28. Revised 2026-12-11: the ops API refuses requests without an identity, and the sign-in flow is named as Microsoft names it. Revised 2026-12-12: sign-in is Microsoft accounts only; how sign-in works on a laptop, and when the identity headers are trusted (§1).
 - **Deciders:** Project owner
 
 ## Context
@@ -56,7 +56,9 @@ Steps 4 to 14 are **authentication**, done by App Service Authentication and Ent
 - **The provider gives App Service a client ID and client secret.**
   - The secret is an app setting that points at Key Vault through a Key Vault reference, so its value lives only in Key Vault.
   - With a client secret, App Service uses the hybrid flow (`response_type=code id_token`) and swaps the one-time code for tokens server to server. Without one, it falls back to the implicit flow, which Microsoft doesn't recommend ([Learn: client type and OAuth flow](https://learn.microsoft.com/azure/app-service/overview-authentication-authorization#client-type-and-oauth-flow-behavior)).
-- **Identity reaches our code as headers** that App Service adds (`X-MS-CLIENT-PRINCIPAL` and related). App Service strips copies of those headers sent from outside. In local tests, the test sets them. How sign-in works when the portal runs on a laptop is still open ([Q9](../../open-questions.md)).
+- **Identity reaches our code as headers** that App Service adds (`X-MS-CLIENT-PRINCIPAL` and related). App Service strips copies of those headers sent from outside. In local tests, the test sets them.
+- **The headers are trusted only while App Service's sign-in is on**, which App Service reports in the read-only `WEBSITE_AUTH_ENABLED` setting ([Learn](https://learn.microsoft.com/azure/app-service/reference-app-settings#authentication-and-authorization)). While it's off, nothing strips the headers, so anyone could send fake ones.
+- **On a laptop, a pretend person signs in.** When the portal runs as Development, the handler takes the user ID from `DevSignIn:UserId` in `appsettings.Development.json` and ignores the headers. That's the only place the code checks the environment, so roles, the lock and masking run the same code as in Azure. Azure runs as Production, which never loads that file.
 - **Anonymous visitors see only a landing page.** No anonymous endpoint touches SQL ([ADR-0008](../general/0008-zero-cost-hosting.md)).
 - **The ops API is locked by default.** It answers `401` to any data request without the identity headers, so a deployed portal shows no orders until sign-in is switched on.
 
@@ -80,7 +82,7 @@ The confirmation card for a re-run doesn't protect against CSRF, because a forge
 - **Reviewer:** everyone else who signs in. Read-only, with personal data masked.
 - **Support:** stays in the role model, with nobody assigned in Phase 1.
 - **Users are identified by the ID their provider owns, never by e-mail or name.** That's the directory ID plus the object ID. The portal accepts any Microsoft directory, and anyone can create a directory and put any e-mail address on a user in it, so "admin = this e-mail" could be spoofed.
-- **Roles are app settings, not a table.** A role check makes no database call, so it never wakes the database. The owner gets their ID by signing in once and opening `/.auth/me`.
+- **Roles are app settings, not a table.** A role check makes no database call, so it never wakes the database. The owner gets their ID by signing in once and opening `/api/me`.
 
   ```
   Access:AdminUserIds          ["aad|<directory-id>|<object-id>"]
@@ -111,7 +113,7 @@ The confirmation card for a re-run doesn't protect against CSRF, because a forge
 - A role check never wakes the database.
 
 **Cons:**
-- App Service Authentication runs only in Azure, so local runs and tests have to stand in for it ([Q9](../../open-questions.md)).
+- App Service Authentication runs only in Azure, so local runs and tests have to stand in for it (§1).
 
 ### Other alternatives
 
@@ -132,12 +134,12 @@ Sign-in is the riskiest code to write and the easiest to configure, so App Servi
 - **Easier:**
   - Our code never handles passwords or tokens.
   - Shutting reviewers out, or allowing company accounts only, is a settings change.
-- **Harder:** sign-in can't run on a laptop the way it does in Azure ([Q9](../../open-questions.md)).
+- **Harder:** sign-in can't run on a laptop the way it does in Azure, so a pretend person stands in (§1).
 - **Revisit when:** support staff join (Entra app roles replace `AdminUserIds`).
 
 ## Action items
 
-1. [ ] Decide how sign-in works when the portal runs on a laptop ([Q9](../../open-questions.md)).
+1. [x] Decide how sign-in works when the portal runs on a laptop (§1).
 2. [ ] Check App Service's `SameSite` setting when the ops app is built ([V6](../../open-questions.md)).
 
 ## Sources
