@@ -277,7 +277,7 @@ CREATE TABLE dbo.PosCustomers (
 ```
 
 - **`PosCustomerId` is the POS's customer number.** It names the customer's POS key in Key Vault, `PosKeys--1042` ([ADR-0022 §3](../adr/order-plane/0022-order-plane-security.md#3-processor--pos-the-poss-contract)). Customer numbers run from 1000 to 9999, which are easy to read in the demo. The mock POS keeps its orders in memory, so it has no database ([ADR-0021](../adr/order-plane/0021-order-plane-testing.md)).
-- **`Name` isn't unique.** The POS shows trading names, and those repeat ("Restoran Ali" in Bangsar and again in Penang). The real duplicate, the same customer added twice, is already blocked by the customer number. The portal shows both, as in `Restoran Ali (1042)`.
+- **`Name` isn't unique.** The POS shows trading names, and those repeat ("Restoran Ali" in Bangsar and again in Penang). The real duplicate, the same customer added twice, is already blocked by the customer number. The portal shows both, as in `1042 – Restoran Ali`.
 
 #### `dbo.PosStores`
 
@@ -745,11 +745,12 @@ The portal reads only these objects, never the tables ([ADR-0014 §3](../adr/ops
 | `ops.OrderTimeline` | View | Event in an order's life: a version received, a message sent, a result | The order panel's timeline ([PRD OPS-5](../product/prd.md#72-ops-portal-page)) |
 | `ops.OrderPayloads` | View | Stored payload | The panel's payload and the evidence pack. The portal masks them before they leave the server. |
 | `ops.Stores` | View | POS store, with its merchant | The merchant and store filter list |
+| `ops.StoresWaitingForSetup` | View | Platform store with orders parked as `REQUIRE_SETUP` | The store filter list under Not set up, through `IX_Orders_RequireSetup` |
 | `ops.SystemStatus` | View | One row | The system strip: last order received (`MAX(Orders.CreatedAt)`), last result (the newest row by `Id`, see [indexes](#indexes)), and the number of POS stores whose breaker is open |
 
 **Why `ops.OrderList` is a function, not a view.** Stuck depends on two margins, which are configuration like every other number ([ADR-0003 §11](../adr/order-plane/0003-order-plane.md#11-data-model)). A view can't take them as parameters. An inline table-valued function is a view with parameters: the portal and the daily check pass the same configured values, and tests pass tiny ones. `SELECT` on the `ops` schema covers it.
 
-`@Now` is a parameter too, so one page's table and cards are counted at the same moment ("as of 13:05"). The caller's clock is accurate enough for this, because the margins are minutes.
+`@Now` is a parameter too, so one page's table and cards are counted at the same moment ("Counted at 13:05"). The caller's clock is accurate enough for this, because the margins are minutes.
 
 **Until M3 builds the `ops` schema,** the daily check applies the same Stuck rule straight to `dbo.Orders`, in the order plane's own repository ([M2](../superpowers/order-plane/specs/2026-12-10-m2-recovery-design.md#the-daily-run)). It moves onto `ops.OrderList` when that function exists.
 

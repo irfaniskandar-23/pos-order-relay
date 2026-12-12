@@ -1,7 +1,7 @@
 # ADR-0027: Ops portal: code structure, data access, access checks and errors
 
 - **Status:** Accepted
-- **Date:** 2026-12-12. Revised 2026-12-12: how the API is tested (§7), and error bodies carry the trace ID (§4); the pattern folders and laptop sign-in (§1, §3).
+- **Date:** 2026-12-12. Revised 2026-12-12: how the API is tested (§7), and error bodies carry the trace ID (§4); the pattern folders and laptop sign-in (§1, §3); the DTO fields point to the API contract (§6).
 - **Deciders:** Project owner
 
 ## Context
@@ -95,7 +95,7 @@ OpsPortal.Api/
 ### 6. The contract with the React page
 
 - **Every response body is a DTO in `Models/`**, named with `Dto` ([code style](../../../.claude/rules/code-style.md)).
-- **The fields of each DTO, and how the TypeScript types are kept in step with them, are decided in the contract step that follows this ADR.**
+- **The fields of each DTO are set in the [API contract](../../superpowers/ops-portal/specs/2026-12-12-ops-portal-api-contract-design.md).** The TypeScript types are written when the React app is created.
 
 ### 7. Tests
 
