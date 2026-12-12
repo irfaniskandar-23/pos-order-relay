@@ -9,7 +9,7 @@ The JSON between the ops portal's API and its React page: the contract step that
 - **Times are UTC**, ISO 8601 with `+00:00`, as stored ([data model](../../../architecture/data-model.md)). The browser formats them in the `timeZone` the reply carries, never the laptop's.
 - **Codes, not labels.** JSON and URLs carry codes (`FAILED`, `needsAttention`). React owns the words on screen.
 - **IDs, not names, in URLs.** Names repeat and change. A reply sends the names back.
-- **No links in replies (HATEOAS).** The only client is this page, which knows its own routes. An order's `orderKey` is its address: `/api/orders/{orderKey}`.
+- **No links in replies (HATEOAS).** The only client is this page, which knows its own routes. An order is named by `platform` and `platformOrderId`, two fields, never one combined key ([data model](../../../architecture/data-model.md)). Its address is `/api/orders/{platform}/{platformOrderId}`.
 - **The TypeScript types** are written when the React app is created ([Q10](../../../open-questions.md)).
 
 ## Time zone and the business day
@@ -57,7 +57,7 @@ Everything the merchant and store pickers need, loaded once. React searches it i
       "stores": [ { "storeId": "b1d5c0de-0000-0000-0000-000000000001", "name": "Demo Store KL" } ]
     }
   ],
-  "storesWaitingForSetup": [ { "platformStore": "grab:ABC123" } ]
+  "storesWaitingForSetup": [ { "platform": "grab", "platformStoreId": "ABC123" } ]
 }
 ```
 
@@ -74,7 +74,7 @@ The cards and one page of the table, for the filters in the URL.
 | `date` | A Malaysian date, `2026-12-11`. Replaces `period`. | — | `CreatedAt` range |
 | `merchant` | `1042`, or `notSetUp` | All | `PosCustomerId = @m`, or `PosCustomerId IS NULL` |
 | `store` | A `storeId`, with a merchant | All | `PosStoreId = @s` |
-| `platformStore` | `grab:ABC123`, with `notSetUp` | All | `Platform = @p AND PlatformStoreId = @id` |
+| `platform` + `platformStoreId` | `grab` + `ABC123`, with `notSetUp` | All | `Platform = @p AND PlatformStoreId = @id` |
 | `status` | Repeatable. A card group or a raw status. Several mean any of them. | All | See below |
 | `cause` | Repeatable. A reason code, such as `POS_ERROR`. Several mean any of them. | All | `ReasonCode IN (…)` |
 | `orderId` | A platform order ID or a POS order number | — | See below |
@@ -107,7 +107,8 @@ Status values, each a set of orders:
     "to": "2026-12-12T16:00:00.000+00:00",
     "merchant": { "merchantId": 1042, "name": "Iskandar Chicken Wings" },
     "store": null,
-    "platformStore": null,
+    "platform": null,
+    "platformStoreId": null,
     "status": [ "FAILED" ],
     "cause": [],
     "orderId": null
@@ -124,10 +125,11 @@ Status values, each a set of orders:
   "orders": {
     "items": [
       {
-        "orderKey": "grab:287038745-CVRQCUC2H57",
+        "platform": "grab",
+        "platformOrderId": "287038745-CVRQCUC2H57",
         "shortNumber": "GF-571",
         "storeName": "Demo Store KL",
-        "platformStore": "grab:ABC123",
+        "platformStoreId": "ABC123",
         "receivedAt": "2026-12-12T04:58:10.120+00:00",
         "status": "FAILED",
         "isStuck": false,
