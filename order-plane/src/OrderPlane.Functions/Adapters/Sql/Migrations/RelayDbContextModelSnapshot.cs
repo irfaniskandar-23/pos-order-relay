@@ -175,6 +175,7 @@ namespace OrderPlane.Functions.Adapters.Sql.Migrations
 
                     b.Property<string>("RawPayload")
                         .IsRequired()
+                        .IsUnicode(true)
                         .HasColumnType("varchar(max)")
                         .UseCollation("Latin1_General_100_CI_AS_SC_UTF8");
 
