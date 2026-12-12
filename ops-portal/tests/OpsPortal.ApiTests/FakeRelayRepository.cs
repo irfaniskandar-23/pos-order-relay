@@ -9,8 +9,6 @@ internal sealed class FakeRelayRepository : IRelayRepository
 
     public IReadOnlyList<MerchantStore> Stores { get; init; } = [];
 
-    public IReadOnlyList<StoreWaitingForSetup> StoresWaitingForSetup { get; init; } = [];
-
     public Task<SystemStatus> GetSystemStatusAsync(CancellationToken cancellationToken)
     {
         return Task.FromResult(Status);
@@ -19,10 +17,5 @@ internal sealed class FakeRelayRepository : IRelayRepository
     public Task<IReadOnlyList<MerchantStore>> GetStoresAsync(CancellationToken cancellationToken)
     {
         return Task.FromResult(Stores);
-    }
-
-    public Task<IReadOnlyList<StoreWaitingForSetup>> GetStoresWaitingForSetupAsync(CancellationToken cancellationToken)
-    {
-        return Task.FromResult(StoresWaitingForSetup);
     }
 }

@@ -18,23 +18,11 @@ namespace OrderPlane.Functions.Adapters.Sql.Migrations
                 FROM    dbo.PosStores s
                 JOIN    dbo.PosCustomers c ON c.PosCustomerId = s.PosCustomerId;
                 """);
-
-            migrationBuilder.Sql("""
-                CREATE VIEW ops.StoresWaitingForSetup
-                WITH SCHEMABINDING
-                AS
-                SELECT  o.Platform, o.PlatformStoreId
-                FROM    dbo.Orders o
-                WHERE   o.Status = 'REQUIRE_SETUP' AND o.PosStoreId IS NULL
-                GROUP BY o.Platform, o.PlatformStoreId;
-                """);
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.Sql("DROP VIEW ops.StoresWaitingForSetup;");
-
             migrationBuilder.Sql("DROP VIEW ops.Stores;");
         }
     }

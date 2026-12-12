@@ -6,6 +6,4 @@ public interface IRelayRepository
     Task<SystemStatus> GetSystemStatusAsync(CancellationToken cancellationToken);
 
     Task<IReadOnlyList<MerchantStore>> GetStoresAsync(CancellationToken cancellationToken);
-
-    Task<IReadOnlyList<StoreWaitingForSetup>> GetStoresWaitingForSetupAsync(CancellationToken cancellationToken);
 }

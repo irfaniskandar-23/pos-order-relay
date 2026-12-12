@@ -9,7 +9,6 @@ public sealed class MerchantsService(IRelayRepository repository) : IMerchantsSe
     public async Task<MerchantsDto> GetAsync(CancellationToken cancellationToken)
     {
         IReadOnlyList<MerchantStore> stores = await repository.GetStoresAsync(cancellationToken);
-        IReadOnlyList<StoreWaitingForSetup> waiting = await repository.GetStoresWaitingForSetupAsync(cancellationToken);
 
         var merchants = stores
             .GroupBy(store => store.PosCustomerId)
@@ -17,13 +16,7 @@ public sealed class MerchantsService(IRelayRepository repository) : IMerchantsSe
             .OrderBy(merchant => merchant.MerchantId)
             .ToList();
 
-        var storesWaitingForSetup = waiting
-            .Select(ToStoreWaitingForSetup)
-            .OrderBy(store => store.Platform)
-            .ThenBy(store => store.PlatformStoreId)
-            .ToList();
-
-        return new MerchantsDto(merchants, storesWaitingForSetup);
+        return new MerchantsDto(merchants);
     }
 
     private static MerchantDto ToMerchant(IGrouping<int, MerchantStore> merchantStores)
@@ -41,10 +34,5 @@ public sealed class MerchantsService(IRelayRepository repository) : IMerchantsSe
     private static StoreDto ToStore(MerchantStore store)
     {
         return new StoreDto(store.PosStoreId, store.StoreName);
-    }
-
-    private static StoreWaitingForSetupDto ToStoreWaitingForSetup(StoreWaitingForSetup store)
-    {
-        return new StoreWaitingForSetupDto(store.Platform, store.PlatformStoreId);
     }
 }

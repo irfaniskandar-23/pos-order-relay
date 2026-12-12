@@ -27,10 +27,6 @@ public sealed class MerchantsTests(PortalFactory portal) : IClassFixture<PortalF
             new MerchantStore { PosCustomerId = 1042, MerchantName = "Iskandar Chicken Wings", PosStoreId = _penangStoreId, StoreName = "Penang" },
             new MerchantStore { PosCustomerId = 1042, MerchantName = "Iskandar Chicken Wings", PosStoreId = _klStoreId, StoreName = "Kuala Lumpur" },
         ],
-        StoresWaitingForSetup =
-        [
-            new StoreWaitingForSetup { Platform = "grab", PlatformStoreId = "ABC123" },
-        ],
     };
 
     [Fact]
@@ -52,8 +48,6 @@ public sealed class MerchantsTests(PortalFactory portal) : IClassFixture<PortalF
         Assert.Equal(_klStoreId.ToString(), first["stores"]?[0]?["storeId"]?.GetValue<string>());
         Assert.Equal("Penang", first["stores"]?[1]?["name"]?.GetValue<string>());
         Assert.Equal(2001, json["merchants"]?[1]?["merchantId"]?.GetValue<int>());
-        Assert.Equal("grab", json["storesWaitingForSetup"]?[0]?["platform"]?.GetValue<string>());
-        Assert.Equal("ABC123", json["storesWaitingForSetup"]?[0]?["platformStoreId"]?.GetValue<string>());
     }
 
     [Fact]

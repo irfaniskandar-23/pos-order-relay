@@ -15,10 +15,4 @@ public sealed class RelayRepository(RelayDbContext context) : IRelayRepository
         List<MerchantStore> stores = await context.Stores.ToListAsync(cancellationToken);
         return stores;
     }
-
-    public async Task<IReadOnlyList<StoreWaitingForSetup>> GetStoresWaitingForSetupAsync(CancellationToken cancellationToken)
-    {
-        List<StoreWaitingForSetup> stores = await context.StoresWaitingForSetup.ToListAsync(cancellationToken);
-        return stores;
-    }
 }

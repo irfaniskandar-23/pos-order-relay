@@ -14,8 +14,6 @@ public sealed class RelayDbContext(DbContextOptions<RelayDbContext> options) : D
 
     public DbSet<MerchantStore> Stores => Set<MerchantStore>();
 
-    public DbSet<StoreWaitingForSetup> StoresWaitingForSetup => Set<StoreWaitingForSetup>();
-
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         EntityTypeBuilder<SystemStatus> systemStatus = modelBuilder.Entity<SystemStatus>();
@@ -25,9 +23,5 @@ public sealed class RelayDbContext(DbContextOptions<RelayDbContext> options) : D
         EntityTypeBuilder<MerchantStore> stores = modelBuilder.Entity<MerchantStore>();
         stores.HasNoKey();
         stores.ToView("Stores", OpsSchema);
-
-        EntityTypeBuilder<StoreWaitingForSetup> storesWaitingForSetup = modelBuilder.Entity<StoreWaitingForSetup>();
-        storesWaitingForSetup.HasNoKey();
-        storesWaitingForSetup.ToView("StoresWaitingForSetup", OpsSchema);
     }
 }
