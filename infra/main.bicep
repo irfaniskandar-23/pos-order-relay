@@ -478,10 +478,23 @@ resource webAppsPlan 'Microsoft.Web/serverfarms@2024-11-01' = {
   }
 }
 
+// The ops portal's own identity, user-assigned for the same reason as the order plane's: the deploy
+// creates its database user by client ID (data model, Databases).
+resource opsPortalIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
+  name: 'ops-portal-identity'
+  location: location
+}
+
 resource opsPortal 'Microsoft.Web/sites@2024-11-01' = {
   name: 'ops-portal-${uniqueCode}'
   location: location
   kind: 'app,linux'
+  identity: {
+    type: 'UserAssigned'
+    userAssignedIdentities: {
+      '${opsPortalIdentity.id}': {}
+    }
+  }
   properties: {
     serverFarmId: webAppsPlan.id
     httpsOnly: true
@@ -489,6 +502,14 @@ resource opsPortal 'Microsoft.Web/sites@2024-11-01' = {
       linuxFxVersion: 'DOTNETCORE|${dotnetVersion}'
       minTlsVersion: '1.2'
       alwaysOn: false // F1 can't stay on: the app sleeps when idle (ADR-0008)
+    }
+  }
+
+  // The relay database's ops views, read with the portal's identity (ADR-0014 §3). The longer timeout covers a wake (ADR-0008).
+  resource settings 'config' = {
+    name: 'appsettings'
+    properties: {
+      ConnectionStrings__relay: 'Server=tcp:${sqlServer.properties.fullyQualifiedDomainName},1433;Database=${relay.name};Authentication=Active Directory Managed Identity;User Id=${opsPortalIdentity.properties.clientId};Encrypt=True;Connect Timeout=60'
     }
   }
 

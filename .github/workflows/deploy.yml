@@ -180,6 +180,8 @@ jobs:
           echo "SQL_SERVER=$name" >> "$GITHUB_ENV"; echo "SQL_HOST=$host" >> "$GITHUB_ENV"
           client_id=$(az identity show --resource-group "$RESOURCE_GROUP" --name order-plane-identity --query clientId --output tsv)
           echo "ORDER_PLANE_CLIENT_ID=$client_id" >> "$GITHUB_ENV"
+          client_id=$(az identity show --resource-group "$RESOURCE_GROUP" --name ops-portal-identity --query clientId --output tsv)
+          echo "OPS_PORTAL_CLIENT_ID=$client_id" >> "$GITHUB_ENV"
 
       # Microsoft's apt repository has no sqlcmd for Ubuntu 24.04, so Learn's direct download:
       # https://learn.microsoft.com/sql/tools/sqlcmd/sqlcmd-download-install#download-and-install-sqlcmd-go
@@ -213,14 +215,14 @@ jobs:
       # sqlcmd signs in with the Azure CLI only. Its default chain tries managed identity first,
       # and a runner's metadata endpoint can refuse with 401, which ends the chain before the CLI.
       # https://learn.microsoft.com/sql/connect/golang/entra-authentication#choose-a-fedauth-flow
-      - name: Create the order plane's database user
+      - name: Create the database users
         if: needs.what-changed.outputs.order_plane == 'true'
         run: >
           sqlcmd -S "$SQL_HOST" -d relay --authentication-method ActiveDirectoryAzCli -b
-          -v OrderPlaneClientId="$ORDER_PLANE_CLIENT_ID"
+          -v OrderPlaneClientId="$ORDER_PLANE_CLIENT_ID" OpsPortalClientId="$OPS_PORTAL_CLIENT_ID"
           -i order-plane/src/OrderPlane.Functions/Adapters/Sql/relay-users.sql
 
-      - name: Check the order plane's permissions
+      - name: Check the database users' permissions
         if: needs.what-changed.outputs.order_plane == 'true'
         run: >
           sqlcmd -S "$SQL_HOST" -d relay --authentication-method ActiveDirectoryAzCli -b

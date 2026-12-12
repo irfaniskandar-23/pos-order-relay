@@ -117,7 +117,7 @@ Both are free-tier databases on one logical server, and each one sleeps, wakes a
 -- relay
 CREATE SCHEMA ops AUTHORIZATION dbo;   -- same owner as the tables, so ops objects read them through ownership chaining
 CREATE USER [func-order-plane] WITH SID = <client ID>, TYPE = E;   -- the order plane's identity
-CREATE USER [app-ops-portal]   FROM EXTERNAL PROVIDER;
+CREATE USER [app-ops-portal]   WITH SID = <client ID>, TYPE = E;   -- the ops portal's identity
 GRANT SELECT, INSERT, UPDATE ON SCHEMA::dbo TO [func-order-plane];   -- no DELETE: nothing deletes order data
 DENY  UPDATE ON dbo.OrderVersions     TO [func-order-plane];         -- insert-only tables
 DENY  UPDATE ON dbo.ProcessingResults TO [func-order-plane];
@@ -125,7 +125,7 @@ GRANT SELECT ON SCHEMA::ops TO [func-order-plane];   -- the daily check reads op
 GRANT SELECT ON SCHEMA::ops TO [app-ops-portal];     -- no access to dbo at all
 
 -- ops
-CREATE USER [app-ops-portal] FROM EXTERNAL PROVIDER;
+CREATE USER [app-ops-portal] WITH SID = <client ID>, TYPE = E;
 GRANT SELECT, INSERT ON dbo.AuditEntries TO [app-ops-portal];   -- no UPDATE or DELETE: entries can't be changed
 ```
 
