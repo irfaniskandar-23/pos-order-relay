@@ -30,7 +30,9 @@ builder.AddAzureFunctionsProject("order-plane", "../../order-plane/src/OrderPlan
     .WithLocalPosKey(builder.Configuration);
 
 builder.AddDotnetProject("ops-portal", "../../ops-portal/src/OpsPortal.Api/OpsPortal.Api.csproj")
-    .WithHttpHealthCheck("/health");
+    .WithHttpHealthCheck("/health")
+    .WithReference(relay)
+    .WaitFor(relay);
 
 builder.Build().Run();
 
