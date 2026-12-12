@@ -234,13 +234,23 @@ switch ($Action) {
             --query "[?starts_with(name, 'ops-portal-')] | [0].defaultHostName" --output tsv
         $appId = az ad app list --display-name $displayName --query '[0].appId' --output tsv
         if (-not $appId) {
-            # Personal accounts need version 2 access tokens, which can be set only after the app exists.
             $appId = az ad app create --display-name $displayName --sign-in-audience AzureADMyOrg `
                 --web-redirect-uris "https://$portalHost/.auth/login/aad/callback" --enable-id-token-issuance true `
                 --query appId --output tsv
-            az ad app update --id $appId --set api.requestedAccessTokenVersion=2 --output none
-            az ad app update --id $appId --sign-in-audience AzureADandPersonalMicrosoftAccount --output none
             Write-Host "App registration $displayName created."
+        }
+
+        # Personal accounts need version 2 access tokens, set in the same Graph call. A new app has no api
+        # section, so az ad app update --set can't reach it. Run every time, so a rerun finishes the job.
+        $objectId = az ad app show --id $appId --query id --output tsv
+        $audienceFile = New-TemporaryFile
+        try {
+            Set-Content -Path $audienceFile -Value '{"api":{"requestedAccessTokenVersion":2},"signInAudience":"AzureADandPersonalMicrosoftAccount"}' -NoNewline
+            az rest --method PATCH --url "https://graph.microsoft.com/v1.0/applications/$objectId" `
+                --body "@$audienceFile" --output none
+        }
+        finally {
+            Remove-Item $audienceFile
         }
         if (Get-Secret $name) {
             Write-Host "$name already exists. Left as it is."
