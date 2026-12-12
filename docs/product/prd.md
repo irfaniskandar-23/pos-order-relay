@@ -137,7 +137,7 @@ In Phase 1 only the owner is admin, and nobody holds the support role yet, so re
 
 **Portfolio reviewer**
 
-- **US-12.** As a reviewer, I want to sign in with GitHub or Microsoft and explore a populated demo within 2 minutes, so that I can judge the work without setting anything up. *(ACC-1, DEMO-1)*
+- **US-12.** As a reviewer, I want to sign in with a Microsoft account and explore a populated demo within 2 minutes, so that I can judge the work without setting anything up. *(ACC-1, DEMO-1)*
 - **US-13.** As a reviewer, I want customer personal data masked, so that the demo shows the privacy policy working. *(OPS-8)*
 
 ## 7. Requirements
@@ -199,7 +199,7 @@ Last order received 13:02 · Last processed 13:02 · POS down: 1 store · as of 
 
 | ID | Pri | Requirement | Acceptance |
 |---|---|---|---|
-| ACC-1 | P0 | **Sign in with GitHub or Microsoft**, open to any account for now. The browser holds only a session cookie, never a token. Anonymous visitors see only a landing page. | Given an anonymous visitor, no API returns order data. |
+| ACC-1 | P0 | **Sign in with a Microsoft account**, open to any Microsoft account for now. The browser holds only a session cookie, never a token. Anonymous visitors see only a landing page. | Given an anonymous visitor, no API returns order data. |
 | ACC-2 | P0 | **Three roles.** **Reviewer** is the default for anyone who signs in: read-only, with personal data masked. **Support** also sees unmasked data, and nobody holds it in Phase 1. **Admin** can also re-run orders, and only the owner holds it in Phase 1. Roles are matched on the provider's user ID, never on e-mail. | Given a reviewer, every payload is masked and no re-run is possible. |
 | ACC-3 | P0 | **Only synthetic data.** All merchants and orders are seeded or simulated. No real customer data exists anywhere in the system. | — |
 
@@ -289,7 +289,7 @@ Each milestone ends with its scenarios passing in CI.
 
 **Dependencies:**
 - an Azure subscription with the free SQL offer;
-- Microsoft Entra app registrations and a GitHub OAuth App for sign-in;
+- a Microsoft Entra app registration for sign-in;
 - GrabFood API v1.1.3 documentation.
 
 There are no hard deadlines. Phase 1 scope is fixed: new ideas go to the list below.

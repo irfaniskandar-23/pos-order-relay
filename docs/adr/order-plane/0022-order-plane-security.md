@@ -1,7 +1,7 @@
 # ADR-0022: Order plane security: Grab's token, the store check, the POS key and admin access
 
 - **Status:** Accepted
-- **Date:** 2026-12-03. Split from [ADR-0010](../general/0010-security-boundaries.md), where these decisions were made between 2026-10-30 and 2026-11-30. Revised 2026-12-04, when the admin endpoints' checks moved here from ADR-0010. Revised 2026-12-06: how the token endpoint runs locally (§1), and the POS key confirmed (§3). Revised 2026-12-07: a client rotation ends by disabling the old hash, not deleting it (§1); the local OAuth clients without Aspire, the signing key became a Key Vault secret that `JsonWebTokenHandler` signs with, the `kid` became the key's thumbprint, and OpenIddict was weighed and rejected (§1); what the door refuses (§7). Revised 2026-12-08: how the mock POS gets the same keys (§3).
+- **Date:** 2026-12-03. Split from [ADR-0010](../general/0010-security-boundaries.md), where these decisions were made between 2026-10-30 and 2026-11-30. Revised 2026-12-04, when the admin endpoints' checks moved here from ADR-0010. Revised 2026-12-06: how the token endpoint runs locally (§1), and the POS key confirmed (§3). Revised 2026-12-07: a client rotation ends by disabling the old hash, not deleting it (§1); the local OAuth clients without Aspire, the signing key became a Key Vault secret that `JsonWebTokenHandler` signs with, the `kid` became the key's thumbprint, and OpenIddict was weighed and rejected (§1); what the door refuses (§7). Revised 2026-12-08: how the mock POS gets the same keys (§3). Revised 2026-12-12: why on-behalf-of tokens were rejected, now that the portal signs in with Microsoft only.
 - **Deciders:** Project owner
 
 ## Context
@@ -248,7 +248,7 @@ The whole-system options, Entra ID for every hop and static keys everywhere, are
 | App Service Authentication on the order plane | It could intercept Grab's webhook calls |
 | Per-secret Key Vault permissions for the simulator's secret | Protects nothing extra, because code inside the Function App can already write orders |
 | Sending the user (`requestedBy`) to the order plane | Auditing belongs to the ops portal. Keeping the order plane free of people keeps its API and data model smaller. |
-| On-behalf-of tokens, so the order plane sees the user | Doesn't work for GitHub sign-ins, and would repeat the portal's role rules in the order plane |
+| On-behalf-of tokens, so the order plane sees the user | Would repeat the portal's role rules in the order plane, which keeps no record of people (row above) |
 
 ## Trade-off analysis
 

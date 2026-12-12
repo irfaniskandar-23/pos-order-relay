@@ -35,7 +35,7 @@ flowchart TB
     end
 
     POS["POS<br/>(mock in Phase 1)"]
-    IDP["Microsoft Entra ID · GitHub<br/>(sign-in)"]
+    IDP["Microsoft Entra ID<br/>(sign-in)"]
     MAIL["Operator e-mail<br/>(alerts)"]
 
     GRAB -- "orders (webhook, OAuth token)" --> OP
@@ -73,7 +73,7 @@ The one list of what the system uses. Versions and tiers change here, in place. 
 | Ops portal | ASP.NET Core API (BFF) + React and TypeScript | .NET 10, this project's free App Service F1 plan | [ADR-0014](../adr/ops-portal/0014-ops-portal.md) |
 | Mock POS | ASP.NET Core minimal API | .NET 10, this project's free App Service F1 plan | [ADR-0001](../adr/general/0001-platform-and-runtime.md) |
 | Secrets and signing keys | Azure Key Vault | Standard, no automated rotation | [ADR-0010](../adr/general/0010-security-boundaries.md), [ADR-0008](../adr/general/0008-zero-cost-hosting.md#keeping-key-vault-at-cents) |
-| Identity | Managed identity, Microsoft Entra ID, App Service sign-in (GitHub and Microsoft) | Entra free tier | [ADR-0010](../adr/general/0010-security-boundaries.md), [ADR-0022](../adr/order-plane/0022-order-plane-security.md), [ADR-0023](../adr/ops-portal/0023-ops-portal-security.md) |
+| Identity | Managed identity, Microsoft Entra ID, App Service sign-in (Microsoft accounts) | Entra free tier | [ADR-0010](../adr/general/0010-security-boundaries.md), [ADR-0022](../adr/order-plane/0022-order-plane-security.md), [ADR-0023](../adr/ops-portal/0023-ops-portal-security.md) |
 | Telemetry | OpenTelemetry, exported to Application Insights (Azure) and the Aspire dashboard (local) | Free metric alerts; $1 budget alert | [ADR-0009](../adr/general/0009-local-development.md), [ADR-0008](../adr/general/0008-zero-cost-hosting.md) |
 | Local development and tests | Aspire (local only), Docker: SQL Server, Service Bus emulator, Azurite; Testcontainers; xUnit | — | [ADR-0009](../adr/general/0009-local-development.md), [ADR-0021](../adr/order-plane/0021-order-plane-testing.md) |
 | Infrastructure and delivery | Bicep; GitHub Actions signing in to Azure with OIDC | On every merge to `main`, test again, then deploy only what changed | [ADR-0001](../adr/general/0001-platform-and-runtime.md), [ADR-0025](../adr/general/0025-ci-cd-and-deployment.md) |
@@ -159,7 +159,7 @@ flowchart LR
     U["People in a browser<br/>reviewer · support · admin"]
 
     subgraph OPS ["Ops app: App Service F1"]
-        EA["App Service sign-in<br/>GitHub · Microsoft"]
+        EA["App Service sign-in<br/>Microsoft"]
         UI["React page<br/>filters · cards · table · order panel"]
         API["Ops API (BFF)<br/>roles · masker · bulk re-run · audit"]
     end
@@ -184,7 +184,7 @@ flowchart LR
 
 | Component | Responsibility | Detail |
 |---|---|---|
-| **App Service sign-in** | Signs people in with GitHub or Microsoft, and keeps an HttpOnly session cookie. The browser never holds a token. | [ADR-0023 §1](../adr/ops-portal/0023-ops-portal-security.md#1-people--ops-portal-sign-in-bff-and-csrf) |
+| **App Service sign-in** | Signs people in with a Microsoft account, and keeps an HttpOnly session cookie. The browser never holds a token. | [ADR-0023 §1](../adr/ops-portal/0023-ops-portal-security.md#1-people--ops-portal-sign-in-bff-and-csrf) |
 | **React page** | The one page: filters, summary cards, the order table and the order panel. Shows what the API returns and holds no business logic. | [PRD §7.2](../product/prd.md#72-ops-portal-page) |
 | **Ops API (BFF)** | Checks the role from app settings, queries the `ops` views, masks personal data, fixes bulk re-run sets, calls the admin endpoint, and writes the audit log | [ADR-0014](../adr/ops-portal/0014-ops-portal.md) |
 | **`ops` views** | Read-only views in the relay database, shaped for the page: the order list with Stuck worked out, one order's timeline, and counts per store and merchant | [ADR-0014 §3](../adr/ops-portal/0014-ops-portal.md#3-reads-come-straight-from-the-relay-databases-ops-views) |
