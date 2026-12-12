@@ -19,7 +19,7 @@ Without a local copy of the queue, developers test against shared cloud queues, 
 2. **Aspire runs the whole system locally** with one command and a dashboard. It's used **only locally, never to deploy**. Deployment uses Bicep ([ADR-0001](0001-platform-and-runtime.md)).
 3. **Telemetry is set up once, with OpenTelemetry.** It shows in the Aspire dashboard locally and in Application Insights in Azure. Application Insights isn't also registered directly, because that fails at startup under Aspire.
 
-Each app decides how it's tested on top of this: the order plane in [ADR-0021](../order-plane/0021-order-plane-testing.md), and the ops portal before M3 ([Q10](../../open-questions.md)). How to run it all, and the emulators' limits, are in [developer-experience.md](../../engineering/developer-experience.md).
+Each app decides how it's tested on top of this: the order plane in [ADR-0021](../order-plane/0021-order-plane-testing.md), and the ops portal in [ADR-0027 §7](../ops-portal/0027-ops-portal-code-structure.md#7-tests). How to run it all, and the emulators' limits, are in [developer-experience.md](../../engineering/developer-experience.md).
 
 ## Options considered
 

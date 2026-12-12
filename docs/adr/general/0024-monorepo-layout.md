@@ -1,7 +1,7 @@
 # ADR-0024: Monorepo layout: folders by product, shared contracts, and a reference check
 
 - **Status:** Accepted
-- **Date:** 2026-12-03. Revised 2026-12-04: §4 gains rules for tests, `aspire/` and the other simulators. Revised 2026-12-05: §4 gains the rule for `infra/`. Revised 2026-12-11: the ops portal's code structure is decided in ADR-0027.
+- **Date:** 2026-12-03. Revised 2026-12-04: §4 gains rules for tests, `aspire/` and the other simulators. Revised 2026-12-05: §4 gains the rule for `infra/`. Revised 2026-12-11: the ops portal's code structure is decided in ADR-0027. Revised 2026-12-12: the ops portal's test project is named.
 - **Deciders:** Project owner
 
 ## Context
@@ -37,7 +37,7 @@ pos-order-relay/
 ├── ops-portal/
 │   ├── src/OpsPortal.Api/             the BFF; also serves the page (deployed)
 │   ├── src/web/                       the React + TypeScript page
-│   └── tests/OpsPortal.Tests/         how it's tested is Q10
+│   └── tests/OpsPortal.ApiTests/      the API, run in memory (ADR-0027 §7)
 ├── simulators/
 │   ├── GrabSimulator/                 console tool, never deployed
 │   ├── GrabOrders/                    the one Grab order builder (library)
