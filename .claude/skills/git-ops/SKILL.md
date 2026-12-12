@@ -39,7 +39,7 @@ gh pr list --head <branch> --state all --json number,state,baseRefName,url
    - For a follow-up to an open PR (review fixes, a missed test for the same outcome), use that PR's existing branch.
 3. **Name a new branch after the task, so any developer reading `git branch -a` knows what it holds without opening it.** Derive the name from the outcome sentence in step 1:
    - **Shape:** `<type>/<what-changes>`. The type is the Conventional Commits type of the main change: `feat`, `fix`, `docs`, `test`, `chore`, `ci` or `refactor`. The pull request gets a label with the same name automatically ([ADR-0025 §9](../../../docs/adr/general/0025-ci-cd-and-deployment.md#9-each-pull-request-gets-its-reviewer-assignee-and-label-automatically)). Follow it with three to six lowercase, hyphenated plain words that name the change itself. Add the product (`order-plane`, `ops-portal`) only when the words would otherwise be ambiguous.
-   - **Leave out project codes:** milestone or step numbers (`m1-12b`), scenario or question IDs (`v1-v4`), ticket numbers and personal names. A developer new to the repo can't decode them. The milestone belongs in the plan, the commit titles and the PR.
+   - **Leave out project codes:** milestone or step numbers (`m1-12b`), scenario or question IDs (`v1-v4`), ticket numbers and personal names. A developer new to the repo can't decode them. The milestone belongs in the plan, the commit titles and the PR description.
    - **Leave out vague words:** `update`, `changes`, `fixes`, `misc`, `wip`.
 
    | Unclear | Clear |
@@ -94,14 +94,15 @@ When `finishing-a-development-branch` runs, its PR option goes through this stag
    - Does anything need explaining that the description doesn't cover?
 3. **Size check.** If the diff has grown past one sitting, propose a split, or explain which parts must stay together and why (for example, a migration and the code that first uses it).
 4. **Validate:** build, run the tests that prove the outcome, and run the link check if docs changed. Note what ran, its result, and what remains unverified, including checks that can only happen after deploy.
-5. **Draft the body from [the template](../../../.github/pull_request_template.md).** Write for a reviewer who has none of the conversation's context:
+5. **Title the PR after the change, in Conventional Commits form, with no milestone or step code:** `docs: decide the ops portal's code structure`, not `… (M3.1)`. The milestone goes in the body.
+6. **Draft the body from [the template](../../../.github/pull_request_template.md).** Write for a reviewer who has none of the conversation's context:
    - **Short bullets, one idea each.** No paragraphs. Link the plan, spec or ADR rather than explaining it.
    - **Decisions:** record each call the owner made in the conversation as `Decided:`, with a short reason. Ask the owner about any remaining call before opening the PR. If one is still open, write it as `Open:` with your recommendation. Never mark an Open call as Decided yourself.
    - **Where to look:** link each file to the branch, with a line range where it helps: `https://github.com/<owner>/<repo>/blob/<branch>/<path>#L<start>-L<end>`. Give each link one short question. For a generated file, link the handwritten part.
    - **How it's proven:** one bullet per proof, plus `Not yet:` for anything unchecked.
    - Never tick "Before merging".
-6. **Show the owner, then wait.** Show the outcome, the diff stat, the commit list, the validation results, the draft body, and the count of unresolved decisions.
-7. **On approval to publish:**
+7. **Show the owner, then wait.** Show the outcome, the diff stat, the commit list, the validation results, the draft body, and the count of unresolved decisions.
+8. **On approval to publish:**
    ```bash
    dotnet build PosOrderRelay.slnx          # never push a broken build
    git push -u origin <branch>
@@ -111,8 +112,8 @@ When `finishing-a-development-branch` runs, its PR option goes through this stag
    **If any discussion is still waiting** (an `Open:` decision, or a question the owner parked for later), add `--draft`. Once every one is settled and the body says `Decided:`, run `gh pr ready <number>`. Never mark it ready while one is still open.
 
    Use `gh pr edit <number> --body-file ...` to update an existing PR. Report the URL and leave the merge to the owner.
-8. **Expect `merge-checklist` to be red** until the owner ticks "Before merging" and settles every Open decision ([ADR-0025 §10](../../../docs/adr/general/0025-ci-cd-and-deployment.md#10-a-pull-request-cant-merge-until-the-owner-has-ticked-its-checklist)). Report it as waiting for the owner. It isn't a failure to fix.
-9. **After pushing to a PR whose boxes are already ticked**, tell the owner that the ticks cover the older diff, and name the new commits.
+9. **Expect `merge-checklist` to be red** until the owner ticks "Before merging" and settles every Open decision ([ADR-0025 §10](../../../docs/adr/general/0025-ci-cd-and-deployment.md#10-a-pull-request-cant-merge-until-the-owner-has-ticked-its-checklist)). Report it as waiting for the owner. It isn't a failure to fix.
+10. **After pushing to a PR whose boxes are already ticked**, tell the owner that the ticks cover the older diff, and name the new commits.
 
 ## When a step fails
 
