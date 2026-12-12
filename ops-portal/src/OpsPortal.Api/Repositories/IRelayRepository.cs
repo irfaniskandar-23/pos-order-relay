@@ -6,4 +6,11 @@ public interface IRelayRepository
     Task<SystemStatus> GetSystemStatusAsync(CancellationToken cancellationToken);
 
     Task<IReadOnlyList<MerchantStore>> GetStoresAsync(CancellationToken cancellationToken);
+
+    Task<OrderListPage> GetOrderListAsync(OrderListFilter filter, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<OrderCount>> GetOrderCountsAsync(OrderScope scope, CancellationToken cancellationToken);
+
+    /// <summary>The newest order for the scope's store, of any age, ignoring the period.</summary>
+    Task<DateTimeOffset?> GetLatestOrderAtAsync(OrderScope scope, CancellationToken cancellationToken);
 }
