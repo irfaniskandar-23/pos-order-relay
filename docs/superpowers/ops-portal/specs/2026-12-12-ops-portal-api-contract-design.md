@@ -146,7 +146,7 @@ Status values, each a set of orders:
 - **The cards count the period, merchant and store, but not `status` or `cause`.** So they stay a summary while the table narrows.
 - `storesNeedingAttention` holds the top 5 stores.
 - `latestDayWithOrders` is a Malaysian date, such as `"2026-12-11"`. It's set only when the period has no orders ([PRD OPS-4](../../../product/prd.md#72-ops-portal-page)).
-- The reason's title comes from the error catalog, added once [Q24](../../../open-questions.md) decides where the catalog lives.
+- The reason's title comes from the error catalog in `shared/ErrorCatalog` ([ADR-0024 §3](../../../adr/general/0024-monorepo-layout.md#3-code-two-projects-need-goes-into-a-small-project-of-its-own)), added to the rows once the catalog exists.
 
 ## Indexes
 

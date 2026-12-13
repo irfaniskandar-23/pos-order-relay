@@ -1,7 +1,7 @@
 # ADR-0024: Monorepo layout: folders by product, shared contracts, and a reference check
 
 - **Status:** Accepted
-- **Date:** 2026-12-03. Revised 2026-12-04: §4 gains rules for tests, `aspire/` and the other simulators. Revised 2026-12-05: §4 gains the rule for `infra/`. Revised 2026-12-11: the ops portal's code structure is decided in ADR-0027. Revised 2026-12-12: the ops portal's test project is named.
+- **Date:** 2026-12-03. Revised 2026-12-04: §4 gains rules for tests, `aspire/` and the other simulators. Revised 2026-12-05: §4 gains the rule for `infra/`. Revised 2026-12-11: the ops portal's code structure is decided in ADR-0027. Revised 2026-12-12: the ops portal's test project is named. Revised 2026-12-13: the error catalog is `shared/ErrorCatalog` (§1, §3).
 - **Deciders:** Project owner
 
 ## Context
@@ -46,6 +46,7 @@ pos-order-relay/
 ├── shared/
 │   ├── ServiceDefaults/               OpenTelemetry and health checks
 │   ├── SafeFields/                    each platform's fields that are safe to show
+│   ├── ErrorCatalog/                  each reason code's words for support staff
 │   ├── AdminApi/                      the admin endpoint's request and response records
 │   └── PosApi/                        the POS API's request and response records
 ├── aspire/
@@ -75,6 +76,7 @@ Each app is one project, and its code is organized in folders. An app gets a sec
 |---|---|---|
 | `ServiceDefaults` | Every app | Telemetry and health checks, set up once ([ADR-0009](0009-local-development.md)) |
 | `SafeFields` | The ops portal's masker | Only the masker uses the lists, so the portal doesn't have to reference order-plane code ([ADR-0014 §5](../ops-portal/0014-ops-portal.md#5-masking-on-the-server-with-an-allow-list-per-platform)) |
+| `ErrorCatalog` | `OpsPortal.Api`, and the order plane's unit tests | The order plane produces the reason codes and the portal shows their words. A unit test fails if a code in `ReasonCodes` has no entry ([PRD CAT-3](../../product/prd.md#75-error-catalog)), so the order plane's app code never references the catalog. |
 | `AdminApi` | `OrderPlane.Functions`, `OpsPortal.Api` | If a field is renamed, the build fails in whichever app didn't follow |
 | `PosApi` | `OrderPlane.Functions`, `MockPos` | The POS API is our own company's, with one contract for every customer. The mock stands in for it. |
 

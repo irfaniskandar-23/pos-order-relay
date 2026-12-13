@@ -24,6 +24,7 @@
   </Folder>
   <Folder Name="/shared/">
     <Project Path="shared/AdminApi/AdminApi.csproj" />
+    <Project Path="shared/ErrorCatalog/ErrorCatalog.csproj" />
     <Project Path="shared/PosApi/PosApi.csproj" />
     <Project Path="shared/SafeFields/SafeFields.csproj" />
     <Project Path="shared/ServiceDefaults/ServiceDefaults.csproj" />
