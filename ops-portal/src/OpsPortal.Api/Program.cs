@@ -21,6 +21,7 @@ builder.AddSqlServerDbContext<RelayDbContext>(RelayConnection, settings => setti
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<IRelayRepository, RelayRepository>();
 builder.Services.AddScoped<ISystemStatusService, SystemStatusService>();
+builder.Services.AddScoped<IMerchantsService, MerchantsService>();
 
 AuthenticationBuilder authentication = builder.Services.AddAuthentication(EasyAuthHandler.SchemeName);
 authentication.AddScheme<AuthenticationSchemeOptions, EasyAuthHandler>(EasyAuthHandler.SchemeName, null);

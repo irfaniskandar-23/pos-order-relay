@@ -64,26 +64,11 @@ public sealed class SystemStatusTests(PortalFactory portal) : IClassFixture<Port
 
     private static void AddFakes(IServiceCollection services)
     {
-        services.AddSingleton<IRelayRepository>(new FakeRelayRepository(_status));
+        var repository = new FakeRelayRepository { Status = _status };
+        services.AddSingleton<IRelayRepository>(repository);
         services.AddSingleton<TimeProvider>(new FixedTimeProvider(_now));
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 }
 
-/// <summary>Answers from memory, so API tests need no database (ADR-0027 §7).</summary>
-internal sealed class FakeRelayRepository(SystemStatus status) : IRelayRepository
-{
-    public Task<SystemStatus> GetSystemStatusAsync(CancellationToken cancellationToken)
-    {
-        return Task.FromResult(status);
-    }
-}
-
-internal sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
-{
-    public override DateTimeOffset GetUtcNow()
-    {
-        return now;
-    }
-}

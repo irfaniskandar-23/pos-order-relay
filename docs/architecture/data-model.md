@@ -745,7 +745,6 @@ The portal reads only these objects, never the tables ([ADR-0014 §3](../adr/ops
 | `ops.OrderTimeline` | View | Event in an order's life: a version received, a message sent, a result | The order panel's timeline ([PRD OPS-5](../product/prd.md#72-ops-portal-page)) |
 | `ops.OrderPayloads` | View | Stored payload | The panel's payload and the evidence pack. The portal masks them before they leave the server. |
 | `ops.Stores` | View | POS store, with its merchant | The merchant and store filter list |
-| `ops.StoresWaitingForSetup` | View | Platform store with orders parked as `REQUIRE_SETUP` | The store filter list under Not set up, through `IX_Orders_RequireSetup` |
 | `ops.SystemStatus` | View | One row | The system strip: last order received (`MAX(Orders.CreatedAt)`), last result (the newest row by `Id`, see [indexes](#indexes)), and the number of POS stores whose breaker is open |
 
 **Why `ops.OrderList` is a function, not a view.** Stuck depends on two margins, which are configuration like every other number ([ADR-0003 §11](../adr/order-plane/0003-order-plane.md#11-data-model)). A view can't take them as parameters. An inline table-valued function is a view with parameters: the portal and the daily check pass the same configured values, and tests pass tiny ones. `SELECT` on the `ops` schema covers it.
