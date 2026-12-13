@@ -71,6 +71,10 @@ public sealed class HttpPos(HttpClient client) : IPos
         {
             return PosAnswer.NoAnswer(true, ElapsedMs(timer));
         }
+        catch (HttpRequestException exception) when (NeverConnected(exception))
+        {
+            return PosAnswer.NotConnected(ElapsedMs(timer));
+        }
         catch (HttpRequestException)
         {
             return PosAnswer.NoAnswer(false, ElapsedMs(timer));
@@ -127,6 +131,16 @@ public sealed class HttpPos(HttpClient client) : IPos
         }
 
         return answer with { RetryAfter = retryAfter.Delta, RetryAt = retryAfter.Date };
+    }
+
+    private static bool NeverConnected(HttpRequestException exception)
+    {
+        HttpRequestError error = exception.HttpRequestError;
+
+        return
+            error == HttpRequestError.NameResolutionError ||
+            error == HttpRequestError.ConnectionError ||
+            error == HttpRequestError.SecureConnectionError;
     }
 
     private static int ElapsedMs(Stopwatch timer)

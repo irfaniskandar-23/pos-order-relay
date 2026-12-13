@@ -21,7 +21,7 @@ public static class ResultRules
     {
         if (answer.Call == PosCall.NoAnswer)
         {
-            return NoAnswer(answer.TimedOut);
+            return NoAnswer(answer);
         }
 
         int statusCode = answer.StatusCode!.Value;
@@ -48,11 +48,16 @@ public static class ResultRules
         return PosError();
     }
 
-    private static Decision NoAnswer(bool timedOut)
+    private static Decision NoAnswer(PosAnswer answer)
     {
-        if (timedOut)
+        if (answer.TimedOut)
         {
             return new Decision(OrderStatus.RetryScheduled, ReasonCodes.Timeout, UsesAttempt: true);
+        }
+
+        if (answer.NeverConnected)
+        {
+            return new Decision(OrderStatus.RetryScheduled, ReasonCodes.PosUnreachable, UsesAttempt: true);
         }
 
         return PosError();

@@ -90,15 +90,30 @@ public sealed class HttpPosTests
         Assert.Null(answer.StatusCode);
     }
 
-    [Fact]
-    public async Task A_refused_connection_is_no_answer_but_not_a_timeout()
+    [Theory]
+    [InlineData(HttpRequestError.NameResolutionError)]
+    [InlineData(HttpRequestError.ConnectionError)]
+    [InlineData(HttpRequestError.SecureConnectionError)]
+    public async Task A_call_that_never_connects_is_no_answer_but_not_a_timeout(HttpRequestError error)
     {
-        var handler = FakeHandler.Throwing(new HttpRequestException("Connection refused"));
+        var handler = FakeHandler.Throwing(new HttpRequestException(error, "No connection"));
 
         PosAnswer answer = await CreateAsync(handler);
 
         Assert.Equal(PosCall.NoAnswer, answer.Call);
         Assert.False(answer.TimedOut);
+        Assert.True(answer.NeverConnected);
+    }
+
+    [Fact]
+    public async Task A_reply_that_breaks_after_connecting_is_not_a_lost_connection()
+    {
+        var handler = FakeHandler.Throwing(new HttpRequestException(HttpRequestError.ResponseEnded, "Reply cut off"));
+
+        PosAnswer answer = await CreateAsync(handler);
+
+        Assert.Equal(PosCall.NoAnswer, answer.Call);
+        Assert.False(answer.NeverConnected);
     }
 
     [Fact]

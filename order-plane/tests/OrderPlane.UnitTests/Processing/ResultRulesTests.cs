@@ -52,9 +52,20 @@ public sealed class ResultRulesTests
         Assert.Equal(new Decision(OrderStatus.RetryScheduled, reasonCode, true), decision);
     }
 
+    [Fact]
+    public void A_call_that_never_connects_is_unreachable_and_uses_an_attempt()
+    {
+        var answer = PosAnswer.NotConnected(3000);
+
+        Decision decision = ResultRules.Decide(answer);
+
+        Assert.Equal(new Decision(OrderStatus.RetryScheduled, ReasonCodes.PosUnreachable, true), decision);
+    }
+
     [Theory]
     [InlineData(ReasonCodes.PosError)]
     [InlineData(ReasonCodes.Timeout)]
+    [InlineData(ReasonCodes.PosUnreachable)]
     public void The_try_that_reaches_the_limit_fails_the_order(string reasonCode)
     {
         Decision parked = new(OrderStatus.RetryScheduled, reasonCode, true);
