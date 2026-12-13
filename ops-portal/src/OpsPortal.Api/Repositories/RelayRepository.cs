@@ -15,4 +15,126 @@ public sealed class RelayRepository(RelayDbContext context) : IRelayRepository
         List<MerchantStore> stores = await context.Stores.ToListAsync(cancellationToken);
         return stores;
     }
+
+    public async Task<OrderListPage> GetOrderListAsync(OrderListFilter filter, CancellationToken cancellationToken)
+    {
+        IQueryable<OrderListRow> orders = OrdersAt(filter.Scope);
+        if (filter.OrderId is not null)
+        {
+            orders = WithOrderId(orders, filter.OrderId, filter.PosOrderId);
+        }
+        else
+        {
+            orders = InPeriod(orders, filter.Scope);
+            orders = ForStore(orders, filter.Scope);
+            orders = WithStatus(orders, filter.Status);
+            orders = WithCause(orders, filter.Causes);
+        }
+
+        int totalCount = await orders.CountAsync(cancellationToken);
+
+        List<OrderListRow> rows = await orders
+            .OrderByDescending(order => order.CreatedAt)
+            .ThenByDescending(order => order.OrderId)
+            .Skip((filter.Page - 1) * filter.PageSize)
+            .Take(filter.PageSize)
+            .ToListAsync(cancellationToken);
+
+        return new OrderListPage(rows, totalCount);
+    }
+
+    public async Task<IReadOnlyList<OrderCount>> GetOrderCountsAsync(OrderScope scope, CancellationToken cancellationToken)
+    {
+        IQueryable<OrderListRow> orders = OrdersAt(scope);
+        orders = InPeriod(orders, scope);
+        orders = ForStore(orders, scope);
+
+        List<OrderCount> counts = await orders
+            .GroupBy(order => new { order.PosStoreId, order.StoreName, order.Status, order.IsStuck })
+            .Select(group => new OrderCount(group.Key.PosStoreId, group.Key.StoreName, group.Key.Status, group.Key.IsStuck, group.Count()))
+            .ToListAsync(cancellationToken);
+
+        return counts;
+    }
+
+    public async Task<DateTimeOffset?> GetLatestOrderAtAsync(OrderScope scope, CancellationToken cancellationToken)
+    {
+        IQueryable<OrderListRow> orders = OrdersAt(scope);
+        orders = ForStore(orders, scope);
+
+        DateTimeOffset? latest = await orders.MaxAsync(order => (DateTimeOffset?)order.CreatedAt, cancellationToken);
+        return latest;
+    }
+
+    private IQueryable<OrderListRow> OrdersAt(OrderScope scope)
+    {
+        int queuedStuckSeconds = (int)scope.QueuedStuckMargin.TotalSeconds;
+        int retryStuckSeconds = (int)scope.RetryStuckMargin.TotalSeconds;
+
+        IQueryable<OrderListRow> orders = context
+            .OrderList(scope.Now, queuedStuckSeconds, retryStuckSeconds)
+            .Where(order => order.CreatedAt <= scope.Now);
+
+        return orders;
+    }
+
+    private static IQueryable<OrderListRow> InPeriod(IQueryable<OrderListRow> orders, OrderScope scope)
+    {
+        return orders.Where(order => order.CreatedAt >= scope.From && order.CreatedAt < scope.To);
+    }
+
+    private static IQueryable<OrderListRow> ForStore(IQueryable<OrderListRow> orders, OrderScope scope)
+    {
+        if (scope.MerchantNotSetUp)
+        {
+            orders = orders.Where(order => order.PosCustomerId == null);
+        }
+
+        if (scope.PosCustomerId is not null)
+        {
+            orders = orders.Where(order => order.PosCustomerId == scope.PosCustomerId);
+        }
+
+        if (scope.PosStoreId is not null)
+        {
+            orders = orders.Where(order => order.PosStoreId == scope.PosStoreId);
+        }
+
+        if (scope.Platform is not null)
+        {
+            orders = orders.Where(order => order.Platform == scope.Platform && order.PlatformStoreId == scope.PlatformStoreId);
+        }
+
+        return orders;
+    }
+
+    private static IQueryable<OrderListRow> WithStatus(IQueryable<OrderListRow> orders, StatusFilter? status)
+    {
+        if (status is null)
+        {
+            return orders;
+        }
+
+        return orders.Where(order => status.AnyOf.Contains(order.Status) || (status.Stuck && order.IsStuck) || (status.NotStuckOf.Contains(order.Status) && !order.IsStuck));
+    }
+
+    private static IQueryable<OrderListRow> WithCause(IQueryable<OrderListRow> orders, IReadOnlyList<string> causes)
+    {
+        if (causes.Count == 0)
+        {
+            return orders;
+        }
+
+        return orders.Where(order => order.ReasonCode != null && causes.Contains(order.ReasonCode));
+    }
+
+    private static IQueryable<OrderListRow> WithOrderId(IQueryable<OrderListRow> orders, string orderId, int? posOrderId)
+    {
+        if (posOrderId is null)
+        {
+            return orders.Where(order => order.PlatformOrderId == orderId);
+        }
+
+        return orders.Where(order => order.PlatformOrderId == orderId || order.PosOrderId == posOrderId);
+    }
 }
