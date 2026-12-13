@@ -1,7 +1,7 @@
 # ADR-0003: Order plane: transactional outbox, latest version wins, automatic recovery
 
 - **Status:** Accepted
-- **Date:** 2026-11-30. Revised 2026-12-08: the mock POS action item and its test case follow the mock POS as built ([ADR-0021](0021-order-plane-testing.md)); a POS 400 is `REJECTED` like 422 (§7). Revised 2026-12-10: the sweep leaves just-written rows to their writer (§5); the daily check alerts through a queue, and the function-failure alert waits for Application Insights (§10) ([M2](../../superpowers/order-plane/specs/2026-12-10-m2-recovery-design.md)). Revised 2026-12-11: the owner adds the namespace lock by hand (§9).
+- **Date:** 2026-11-30. Revised 2026-12-08: the mock POS action item and its test case follow the mock POS as built ([ADR-0021](0021-order-plane-testing.md)); a POS 400 is `REJECTED` like 422 (§7). Revised 2026-12-10: the sweep leaves just-written rows to their writer (§5); the daily check alerts through a queue, and the function-failure alert waits for Application Insights (§10) ([M2](../../superpowers/order-plane/specs/2026-12-10-m2-recovery-design.md)). Revised 2026-12-11: the owner adds the namespace lock by hand (§9). Revised 2026-12-13: a call that never connects is `POS_UNREACHABLE` (§7).
 - **Deciders:** Project owner
 - **Merges:** the former ADR-0003 (message queue, 2026-10-30), ADR-0011 (latest version wins, 2026-11-19), ADR-0019 (statuses, retries and recovery, 2026-11-28) and ADR-0020 (duplicates and concurrency, 2026-11-28). Their rejected alternatives are kept below.
 
@@ -205,7 +205,7 @@ Two counters keep our own failures apart from the POS's failures:
 |---|---|---|---|
 | 2xx | `COMPLETED` | Yes | Resets |
 | 409 | Look up the existing POS order and update it with the latest version. `COMPLETED` once the update succeeds; otherwise the update's own result applies. | Yes, once for the whole run | Resets |
-| 5xx, timeout, connection refused | `RETRY_SCHEDULED` (`POS_ERROR`, `TIMEOUT`); `FAILED` once attempts run out | Yes | Counts towards opening |
+| 5xx, timeout, no connection | `RETRY_SCHEDULED` (`POS_ERROR`, `TIMEOUT`, `POS_UNREACHABLE`); `FAILED` once attempts run out | Yes | Counts towards opening |
 | 429 | `RETRY_SCHEDULED` at `Retry-After` plus jitter (`RATE_LIMITED`) | No | Not counted |
 | 401/403, store not mapped, POS key missing | `REQUIRE_SETUP` | No | Not counted |
 | 400 or 422 | `REJECTED` on the first attempt (`POS_REJECTED`) | Yes | Not counted |
@@ -213,6 +213,7 @@ Two counters keep our own failures apart from the POS's failures:
 | Breaker open, so no call was made | `RETRY_SCHEDULED` (`POS_UNAVAILABLE`), for after the next health check plus jitter | No | — |
 | Exception before any POS response | Unchanged. Service Bus redelivers. | No | Not counted |
 
+- **No connection is `POS_UNREACHABLE`, apart from `POS_ERROR`.** The address wasn't found, the connection was refused, or the secure handshake failed ([`HttpRequestError`](https://learn.microsoft.com/dotnet/api/system.net.http.httprequesterror)). The POS never saw the order, and the cause is often our own setting, so support needs a different answer. A reply that breaks after connecting stays `POS_ERROR`.
 - **A timeout uses an attempt**, because the POS may have created the order anyway. The retry then gets a 409, updates the existing POS order with the latest version, and completes.
 - **A 400 is treated like 422.** The POS refused the order as malformed or invalid, so retrying can't help ([S5](../../product/prd.md#s5)).
 - **A 429 uses no attempt.** The POS is healthy but busy, and throttling while a backlog drains mustn't wear down valid orders.

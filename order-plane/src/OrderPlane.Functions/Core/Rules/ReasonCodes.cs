@@ -30,4 +30,9 @@ public static class ReasonCodes
     /// A completed run that found the order already in the POS, after a 409 (data model: ProcessingResults).
     /// </summary>
     public const string AlreadyInPos = "ALREADY_IN_POS";
+
+    /// <summary>
+    /// No connection was made, so the POS never saw the order (ADR-0003 §7).
+    /// </summary>
+    public const string PosUnreachable = "POS_UNREACHABLE";
 }
