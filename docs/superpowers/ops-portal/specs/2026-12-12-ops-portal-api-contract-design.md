@@ -131,7 +131,8 @@ Status values, each a set of orders:
         "receivedAt": "2026-12-12T04:58:10.120+00:00",
         "status": "FAILED",
         "isStuck": false,
-        "reasonCode": "POS_ERROR"
+        "reasonCode": "POS_ERROR",
+        "reasonTitle": "The POS returned an error"
       }
     ],
     "page": 1,
@@ -146,7 +147,7 @@ Status values, each a set of orders:
 - **The cards count the period, merchant and store, but not `status` or `cause`.** So they stay a summary while the table narrows.
 - `storesNeedingAttention` holds the top 5 stores.
 - `latestDayWithOrders` is a Malaysian date, such as `"2026-12-11"`. It's set only when the period has no orders ([PRD OPS-4](../../../product/prd.md#72-ops-portal-page)).
-- The reason's title comes from the error catalog in `shared/ErrorCatalog` ([ADR-0024 §3](../../../adr/general/0024-monorepo-layout.md#3-code-two-projects-need-goes-into-a-small-project-of-its-own)), added to the rows once the catalog exists.
+- `reasonTitle` is the reason's title from the error catalog in `shared/ErrorCatalog` ([ADR-0024 §3](../../../adr/general/0024-monorepo-layout.md#3-code-two-projects-need-goes-into-a-small-project-of-its-own)). A code missing from the catalog shows as `"Unclassified"` ([PRD CAT-2](../../../product/prd.md#75-error-catalog)), and an order with no reason has `null`.
 
 ## Indexes
 

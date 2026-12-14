@@ -1,3 +1,4 @@
+using ErrorCatalog;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using OpsPortal.Api.Middleware;
@@ -19,6 +20,7 @@ builder.Services.Configure<PortalSettings>(portalSection);
 
 builder.AddSqlServerDbContext<RelayDbContext>(RelayConnection, settings => settings.DisableHealthChecks = true);
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton(Catalog.Load());
 builder.Services.AddScoped<IRelayRepository, RelayRepository>();
 builder.Services.AddScoped<ISystemStatusService, SystemStatusService>();
 builder.Services.AddScoped<IMerchantsService, MerchantsService>();
