@@ -17,6 +17,8 @@ public sealed class OrderListRow
 
     public int? PosCustomerId { get; set; }
 
+    public string? MerchantName { get; set; }
+
     public Guid? PosStoreId { get; set; }
 
     public string? StoreName { get; set; }
@@ -24,6 +26,12 @@ public sealed class OrderListRow
     public string Status { get; set; } = "";
 
     public string? ReasonCode { get; set; }
+
+    public short AttemptCount { get; set; }
+
+    public short RerunCount { get; set; }
+
+    public DateTimeOffset? NextTryAt { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }
 

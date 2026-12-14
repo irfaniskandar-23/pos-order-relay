@@ -13,4 +13,9 @@ public interface IRelayRepository
 
     /// <summary>The newest order for the scope's store, of any age, ignoring the period.</summary>
     Task<DateTimeOffset?> GetLatestOrderAtAsync(OrderScope scope, CancellationToken cancellationToken);
+
+    Task<OrderListRow?> GetOrderAsync(OrderLookup lookup, CancellationToken cancellationToken);
+
+    /// <summary>The order's events, in no particular order: the service sorts them.</summary>
+    Task<IReadOnlyList<OrderTimelineEvent>> GetOrderTimelineAsync(long orderId, CancellationToken cancellationToken);
 }
