@@ -2,7 +2,7 @@ using OpsPortal.Api.Repositories;
 
 namespace OpsPortal.ApiTests;
 
-/// <summary>Answers from memory, so API tests need no database (ADR-0027 §7). Keeps the last order filter it got.</summary>
+/// <summary>Answers from memory, so API tests need no database (ADR-0027 §7). Keeps the last filter and lookup it got.</summary>
 internal sealed class FakeRelayRepository : IRelayRepository
 {
     public SystemStatus Status { get; init; } = new();
@@ -15,7 +15,15 @@ internal sealed class FakeRelayRepository : IRelayRepository
 
     public DateTimeOffset? LatestOrderAt { get; init; }
 
+    public OrderListRow? Order { get; init; }
+
+    public IReadOnlyList<OrderTimelineEvent> Timeline { get; init; } = [];
+
     public OrderListFilter? LastOrderFilter { get; private set; }
+
+    public OrderLookup? LastLookup { get; private set; }
+
+    public long LastTimelineOrderId { get; private set; }
 
     public Task<SystemStatus> GetSystemStatusAsync(CancellationToken cancellationToken)
     {
@@ -41,5 +49,17 @@ internal sealed class FakeRelayRepository : IRelayRepository
     public Task<DateTimeOffset?> GetLatestOrderAtAsync(OrderScope scope, CancellationToken cancellationToken)
     {
         return Task.FromResult(LatestOrderAt);
+    }
+
+    public Task<OrderListRow?> GetOrderAsync(OrderLookup lookup, CancellationToken cancellationToken)
+    {
+        LastLookup = lookup;
+        return Task.FromResult(Order);
+    }
+
+    public Task<IReadOnlyList<OrderTimelineEvent>> GetOrderTimelineAsync(long orderId, CancellationToken cancellationToken)
+    {
+        LastTimelineOrderId = orderId;
+        return Task.FromResult(Timeline);
     }
 }

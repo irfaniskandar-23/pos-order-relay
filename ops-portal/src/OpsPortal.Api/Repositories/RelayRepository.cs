@@ -66,6 +66,28 @@ public sealed class RelayRepository(RelayDbContext context) : IRelayRepository
         return latest;
     }
 
+    public async Task<OrderListRow?> GetOrderAsync(OrderLookup lookup, CancellationToken cancellationToken)
+    {
+        int queuedStuckSeconds = (int)lookup.QueuedStuckMargin.TotalSeconds;
+        int retryStuckSeconds = (int)lookup.RetryStuckMargin.TotalSeconds;
+
+        OrderListRow? order = await context
+            .OrderList(lookup.Now, queuedStuckSeconds, retryStuckSeconds)
+            .Where(order => order.Platform == lookup.Platform && order.PlatformOrderId == lookup.PlatformOrderId)
+            .SingleOrDefaultAsync(cancellationToken);
+
+        return order;
+    }
+
+    public async Task<IReadOnlyList<OrderTimelineEvent>> GetOrderTimelineAsync(long orderId, CancellationToken cancellationToken)
+    {
+        List<OrderTimelineEvent> events = await context.OrderTimeline
+            .Where(item => item.OrderId == orderId)
+            .ToListAsync(cancellationToken);
+
+        return events;
+    }
+
     private IQueryable<OrderListRow> OrdersAt(OrderScope scope)
     {
         int queuedStuckSeconds = (int)scope.QueuedStuckMargin.TotalSeconds;
