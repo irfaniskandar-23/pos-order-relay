@@ -90,5 +90,7 @@ public sealed record OrderRowDto(
 
     bool IsStuck,
 
-    string? ReasonCode
+    string? ReasonCode,
+
+    string? ReasonTitle
 );

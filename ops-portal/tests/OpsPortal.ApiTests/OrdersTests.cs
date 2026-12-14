@@ -59,7 +59,33 @@ public sealed class OrdersTests(PortalFactory portal) : IClassFixture<PortalFact
         Assert.Equal([new(_klStoreId, "Demo Store KL", 5), new(_penangStoreId, "Penang", 1)], orders.Cards.StoresNeedingAttention);
         Assert.Equal(2, orders.Orders.TotalPages);
         Assert.Equal("GF-571", orders.Orders.Items[0].ShortNumber);
+        Assert.Equal("The POS returned an error", orders.Orders.Items[0].ReasonTitle);
         Assert.Null(orders.LatestDayWithOrders);
+    }
+
+    [Fact]
+    public async Task A_reason_missing_from_the_catalog_shows_as_unclassified()
+    {
+        var row = new OrderListRow { Status = "FAILED", ReasonCode = "NOT_A_CODE" };
+        var repository = new FakeRelayRepository { OrderPage = new([row], 1) };
+
+        OrdersDto? orders = await SignedInClient(repository).GetFromJsonAsync<OrdersDto>(OrdersPath, Ct);
+
+        Assert.NotNull(orders);
+        Assert.Equal("NOT_A_CODE", orders.Orders.Items[0].ReasonCode);
+        Assert.Equal("Unclassified", orders.Orders.Items[0].ReasonTitle);
+    }
+
+    [Fact]
+    public async Task An_order_with_no_reason_has_no_title()
+    {
+        var row = new OrderListRow { Status = "COMPLETED" };
+        var repository = new FakeRelayRepository { OrderPage = new([row], 1) };
+
+        OrdersDto? orders = await SignedInClient(repository).GetFromJsonAsync<OrdersDto>(OrdersPath, Ct);
+
+        Assert.NotNull(orders);
+        Assert.Null(orders.Orders.Items[0].ReasonTitle);
     }
 
     [Fact]

@@ -12,6 +12,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\OrderPlane.Functions\OrderPlane.Functions.csproj" />
     <ProjectReference Include="..\..\..\simulators\GrabOrders\GrabOrders.csproj" />
+    <ProjectReference Include="..\..\..\shared\ErrorCatalog\ErrorCatalog.csproj" />
   </ItemGroup>
 
 </Project>

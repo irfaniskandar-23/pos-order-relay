@@ -1,3 +1,4 @@
+using ErrorCatalog;
 using Microsoft.Extensions.Options;
 using OpsPortal.Api.Models;
 using OpsPortal.Api.Repositories;
@@ -8,7 +9,8 @@ namespace OpsPortal.Api.Services;
 public sealed class OrdersService(
     IRelayRepository repository,
     TimeProvider timeProvider,
-    IOptions<PortalSettings> settings) : IOrdersService
+    IOptions<PortalSettings> settings,
+    Catalog catalog) : IOrdersService
 {
     public async Task<OrdersDto> GetAsync(OrdersRequestDto request, CancellationToken cancellationToken)
     {
@@ -150,7 +152,7 @@ public sealed class OrdersService(
         return found?.StoreName;
     }
 
-    private static PageDto<OrderRowDto> ToPage(OrderListPage page, OrdersRequestDto request)
+    private PageDto<OrderRowDto> ToPage(OrderListPage page, OrdersRequestDto request)
     {
         var items = page.Rows
             .Select(ToRow)
@@ -160,8 +162,10 @@ public sealed class OrdersService(
         return new PageDto<OrderRowDto>(items, request.Page, request.PageSize, page.TotalCount, totalPages);
     }
 
-    private static OrderRowDto ToRow(OrderListRow row)
+    private OrderRowDto ToRow(OrderListRow row)
     {
+        string? reasonTitle = ReasonTitleOf(row.ReasonCode);
+
         return new OrderRowDto(
             row.Platform,
             row.PlatformOrderId,
@@ -171,6 +175,19 @@ public sealed class OrdersService(
             row.CreatedAt,
             row.Status,
             row.IsStuck,
-            row.ReasonCode);
+            row.ReasonCode,
+            reasonTitle);
+    }
+
+    /// <summary>The catalog's title for the Reason column (PRD OPS-4); an unknown code gets "Unclassified" (PRD CAT-2).</summary>
+    private string? ReasonTitleOf(string? reasonCode)
+    {
+        if (reasonCode is null)
+        {
+            return null;
+        }
+
+        CatalogEntry entry = catalog.Find(reasonCode);
+        return entry.Title;
     }
 }

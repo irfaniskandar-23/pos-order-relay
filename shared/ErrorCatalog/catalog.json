@@ -1,0 +1,118 @@
+{
+  "POS_ERROR": {
+    "title": "The POS returned an error",
+    "explanation": "The POS was reached, but it failed to save this order.",
+    "likelyCauses": [
+      "The POS is having an outage (503)",
+      "The POS failed on this order (500)",
+      "Our POS address is wrong (404)"
+    ],
+    "whoFixes": "engineering",
+    "rerun": "rerunNow",
+    "action": "Wait: the order is retried automatically. If it ends FAILED, re-run it once the POS is back. If it fails again, escalate."
+  },
+  "POS_UNREACHABLE": {
+    "title": "The POS couldn't be reached",
+    "explanation": "No connection to the POS was made, so the POS never saw this order.",
+    "likelyCauses": [
+      "Our POS address is wrong",
+      "The network to the POS is blocked",
+      "The POS's security certificate is invalid"
+    ],
+    "whoFixes": "engineering",
+    "rerun": "fixFirst",
+    "action": "Escalate to engineering to check the POS address and network. Re-run the order once it's fixed."
+  },
+  "TIMEOUT": {
+    "title": "The POS took too long to answer",
+    "explanation": "The POS didn't answer in time. It may have saved the order anyway.",
+    "likelyCauses": [
+      "The POS is slow or overloaded"
+    ],
+    "whoFixes": "engineering",
+    "rerun": "rerunNow",
+    "action": "Wait: the retry finds the order if the POS already saved it, so there's no double order. If it ends FAILED, re-run it."
+  },
+  "RATE_LIMITED": {
+    "title": "The POS asked us to slow down",
+    "explanation": "The POS is busy and asked us to try again later.",
+    "likelyCauses": [
+      "Many orders arrived at once"
+    ],
+    "whoFixes": "support",
+    "rerun": "rerunNow",
+    "action": "Nothing to do: the order is sent again when the POS says, and this doesn't count as a failed try."
+  },
+  "POS_KEY_REFUSED": {
+    "title": "The POS refused our key",
+    "explanation": "The POS didn't accept the key we use for this merchant.",
+    "likelyCauses": [
+      "The merchant's POS key was changed or cancelled"
+    ],
+    "whoFixes": "support",
+    "rerun": "fixFirst",
+    "action": "Update the merchant's POS key. The waiting orders are sent again automatically."
+  },
+  "POS_REJECTED": {
+    "title": "The POS rejected the order",
+    "explanation": "The POS refused this order's details, so trying again won't help.",
+    "likelyCauses": [
+      "An item on the order doesn't exist in the POS",
+      "The order's details are invalid for the POS"
+    ],
+    "whoFixes": "merchant",
+    "rerun": "fixFirst",
+    "action": "Ask the merchant to check the items in their POS against their Grab menu, then re-run the order."
+  },
+  "STORE_NOT_SET_UP": {
+    "title": "The store isn't set up yet",
+    "explanation": "This Grab store isn't linked to a POS store yet.",
+    "likelyCauses": [
+      "A new store went live on Grab before its setup was finished"
+    ],
+    "whoFixes": "support",
+    "rerun": "fixFirst",
+    "action": "Link the Grab store to its POS store. The waiting orders are sent again automatically."
+  },
+  "MAPPING_FAILED": {
+    "title": "The order couldn't be read",
+    "explanation": "The Grab order couldn't be turned into a POS order.",
+    "likelyCauses": [
+      "An item has add-ons, which aren't supported yet",
+      "An item code isn't in the expected format"
+    ],
+    "whoFixes": "merchant",
+    "rerun": "fixFirst",
+    "action": "Ask the merchant to fix the item in their Grab menu, then re-run the order. Escalate if the menu looks right."
+  },
+  "POS_KEY_MISSING": {
+    "title": "The merchant has no POS key yet",
+    "explanation": "We have no POS key for this merchant, so the POS wasn't called.",
+    "likelyCauses": [
+      "The merchant's setup isn't finished"
+    ],
+    "whoFixes": "support",
+    "rerun": "fixFirst",
+    "action": "Save the merchant's POS key. The waiting orders are sent again automatically."
+  },
+  "POS_UNAVAILABLE": {
+    "title": "The POS is down, so sending is paused",
+    "explanation": "The store's POS failed several times in a row, so we stopped calling it until it recovers.",
+    "likelyCauses": [
+      "The POS is having an outage"
+    ],
+    "whoFixes": "engineering",
+    "rerun": "rerunNow",
+    "action": "Nothing to do: the POS is checked regularly, and waiting orders are sent once it answers again."
+  },
+  "ALREADY_IN_POS": {
+    "title": "Already in the POS",
+    "explanation": "The POS already had this order, so we updated it instead of creating a second one. The order is complete.",
+    "likelyCauses": [
+      "An earlier try saved the order but its answer was lost, for example after a timeout"
+    ],
+    "whoFixes": "support",
+    "rerun": "escalate",
+    "action": "Nothing to do. This is information, not a failure: a re-run won't change anything."
+  }
+}

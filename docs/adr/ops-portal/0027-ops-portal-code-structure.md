@@ -1,7 +1,7 @@
 # ADR-0027: Ops portal: code structure, data access, access checks and errors
 
 - **Status:** Accepted
-- **Date:** 2026-12-12. Revised 2026-12-12: how the API is tested (§7), and error bodies carry the trace ID (§4); the pattern folders and laptop sign-in (§1, §3); the DTO fields point to the API contract (§6).
+- **Date:** 2026-12-12. Revised 2026-12-12: how the API is tested (§7), and error bodies carry the trace ID (§4); the pattern folders and laptop sign-in (§1, §3); the DTO fields point to the API contract (§6). Revised 2026-12-13: the catalog lookup reads `shared/ErrorCatalog`.
 - **Deciders:** Project owner
 
 ## Context
@@ -47,7 +47,7 @@ OpsPortal.Api/
 | **Controller** (`*Controller`) | Reads the request, calls one service through its interface, and returns its result | Holds logic, or touches SQL |
 | **Service** (`*Service`) | Runs one read's steps: ask the repository, mask what this role mustn't see, add the catalog's words, and build the reply | Reads headers, or writes SQL |
 | **Masker** | Pure code: walks a payload and masks every field not on the platform's safe list, using `shared/SafeFields` | Touches I/O |
-| **Catalog lookup** | A reason code's title, explanation, who can fix it and whether a re-run helps. Where the catalog file lives is Q24. | Touches SQL |
+| **Catalog lookup** | A reason code's title, explanation, who can fix it and whether a re-run helps. It reads `shared/ErrorCatalog` ([ADR-0024 §3](../general/0024-monorepo-layout.md#3-code-two-projects-need-goes-into-a-small-project-of-its-own)). | Touches SQL |
 | **Repository** (`*Repository`) | All SQL, in methods named after what the page asks, such as `GetOrderListAsync` | Writes, or offers a generic `GetById` |
 
 - **Controllers hold no logic**, like the order plane's functions. The steps live in a service, where they can be read and tested in one place.

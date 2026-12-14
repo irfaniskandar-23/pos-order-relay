@@ -5,6 +5,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\shared\AdminApi\AdminApi.csproj" />
+    <ProjectReference Include="..\..\..\shared\ErrorCatalog\ErrorCatalog.csproj" />
     <ProjectReference Include="..\..\..\shared\SafeFields\SafeFields.csproj" />
     <ProjectReference Include="..\..\..\shared\ServiceDefaults\ServiceDefaults.csproj" />
   </ItemGroup>
