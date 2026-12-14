@@ -9,7 +9,7 @@
     ],
     "whoFixes": "engineering",
     "rerun": "rerunNow",
-    "action": "Wait: the order is retried automatically. If it ends FAILED, re-run it once the POS is back. If it fails again, escalate."
+    "action": "Re-run the order once the POS is back. If it fails again, escalate to engineering."
   },
   "POS_UNREACHABLE": {
     "title": "The POS couldn't be reached",
@@ -31,7 +31,7 @@
     ],
     "whoFixes": "engineering",
     "rerun": "rerunNow",
-    "action": "Wait: the retry finds the order if the POS already saved it, so there's no double order. If it ends FAILED, re-run it."
+    "action": "Re-run the order. If the POS already saved it, the re-run finds it, so there's no double order."
   },
   "RATE_LIMITED": {
     "title": "The POS asked us to slow down",
