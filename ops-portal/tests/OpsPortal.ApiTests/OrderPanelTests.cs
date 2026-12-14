@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.Json.Nodes;
+using GrabOrders;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -66,6 +68,16 @@ public sealed class OrderPanelTests(PortalFactory portal) : IClassFixture<Portal
         ResultStatus = "RETRY_SCHEDULED",
         ReasonCode = "POS_ERROR",
         AttemptNumber = 1,
+        ErrorDetail = "Customer Aisyah not found",
+    };
+
+    private static readonly OrderPayload _payload = new()
+    {
+        OrderId = 7,
+        Version = 1,
+        IsEdit = false,
+        RawPayload = GrabOrderSamples.NewOrder("287038745-CVRQCUC2H57"),
+        CreatedAt = _receivedAt,
     };
 
     [Fact]
@@ -154,6 +166,38 @@ public sealed class OrderPanelTests(PortalFactory portal) : IClassFixture<Portal
     }
 
     [Fact]
+    public async Task A_reviewer_gets_the_payload_and_the_pos_error_masked()
+    {
+        var repository = new FakeRelayRepository { Order = _failedOrder, Timeline = [_received, _try], Payloads = [_payload] };
+
+        OrderPanelDto? order = await SignedInClient(repository).GetFromJsonAsync<OrderPanelDto>(OrderPath, Ct);
+
+        Assert.NotNull(order);
+        Assert.True(order.IsMasked);
+        Assert.Equal(7, repository.LastPayloadsOrderId);
+        JsonNode? payload = order.Timeline[0].Payload;
+        Assert.NotNull(payload);
+        Assert.Equal("287038745-CVRQCUC2H57", (string?)payload["orderID"]);
+        Assert.Equal("[masked: 6 chars]", (string?)payload["receiver"]!["name"]);
+        Assert.Equal("[masked: 25 chars]", order.Timeline[1].RawError);
+    }
+
+    [Fact]
+    public async Task An_admin_gets_the_payload_and_the_pos_error_as_they_came()
+    {
+        var repository = new FakeRelayRepository { Order = _failedOrder, Timeline = [_received, _try], Payloads = [_payload] };
+
+        OrderPanelDto? order = await AdminClient(repository).GetFromJsonAsync<OrderPanelDto>(OrderPath, Ct);
+
+        Assert.NotNull(order);
+        Assert.False(order.IsMasked);
+        JsonNode? payload = order.Timeline[0].Payload;
+        Assert.NotNull(payload);
+        Assert.Equal("Aisyah", (string?)payload["receiver"]!["name"]);
+        Assert.Equal("Customer Aisyah not found", order.Timeline[1].RawError);
+    }
+
+    [Fact]
     public async Task An_unknown_order_gets_a_404_problem()
     {
         HttpResponseMessage response = await SignedInClient(new FakeRelayRepository()).GetAsync(OrderPath, Ct);
@@ -205,6 +249,14 @@ public sealed class OrderPanelTests(PortalFactory portal) : IClassFixture<Portal
     {
         HttpClient client = FakedPortal(repository).CreateClient();
         string header = Identity.Header(Identity.OtherDirectoryId, Identity.OtherObjectId);
+        client.DefaultRequestHeaders.Add(Identity.HeaderName, header);
+        return client;
+    }
+
+    private HttpClient AdminClient(FakeRelayRepository repository)
+    {
+        HttpClient client = FakedPortal(repository).CreateClient();
+        string header = Identity.Header(Identity.AdminDirectoryId, Identity.AdminObjectId);
         client.DefaultRequestHeaders.Add(Identity.HeaderName, header);
         return client;
     }

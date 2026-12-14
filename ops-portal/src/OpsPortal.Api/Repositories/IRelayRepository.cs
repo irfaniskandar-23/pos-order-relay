@@ -18,4 +18,7 @@ public interface IRelayRepository
 
     /// <summary>The order's events, in no particular order: the service sorts them.</summary>
     Task<IReadOnlyList<OrderTimelineEvent>> GetOrderTimelineAsync(long orderId, CancellationToken cancellationToken);
+
+    /// <summary>Every payload the platform sent for the order, raw: the caller masks them.</summary>
+    Task<IReadOnlyList<OrderPayload>> GetOrderPayloadsAsync(long orderId, CancellationToken cancellationToken);
 }

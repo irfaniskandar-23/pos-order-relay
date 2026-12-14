@@ -16,7 +16,7 @@ flowchart LR
 
 1. **Folders are named after what they hold:** `Middleware/`, `Controllers/`, `Services/`, `Repositories/` and `Models/`. They appear with their first file. **Any other folder appears when it has a second file.**
 2. **A controller holds no logic.** It reads the request, calls one service through its interface, and returns the result. Routes sit under `/api`.
-3. **One service per part of the page.** It asks the repository, masks what the role mustn't see, adds the catalog's words, and builds the reply. It gets the signed-in person as a plain value, never the headers.
+3. **One service per part of the page.** It asks the repository, masks what the role mustn't see, adds the catalog's words, and builds the reply. It gets the signed-in person as a plain value, never the headers: the scoped `SignedInUser` that middleware sets once per request, never a method parameter.
 4. **Services and repositories have interfaces**, next to their class, so each layer is tested with a fake of the one below. The masker and the catalog lookup have none: they're pure, and tested as themselves.
 5. **SQL lives only in `Repositories/`**, one repository per database. It only reads the `ops` views and function. Methods are named after what the page asks, such as `GetOrderListAsync`, never a generic repository.
 6. **The portal never changes the relay database's schema.** A column it needs comes from an order plane migration first.

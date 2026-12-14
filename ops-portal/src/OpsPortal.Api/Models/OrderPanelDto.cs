@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 
 namespace OpsPortal.Api.Models;
@@ -30,6 +31,8 @@ public sealed record OrderPanelDto(
 
     OrderReasonDto? Reason,
 
+    bool IsMasked,
+
     IReadOnlyList<OrderEventDto> Timeline
 );
 
@@ -61,7 +64,7 @@ public sealed record OrderReasonDto(
     string Action
 );
 
-/// <summary>One timeline event. Fields its <c>Type</c> doesn't have are left out of the JSON.</summary>
+/// <summary>One timeline event. Fields its <c>Type</c> doesn't have are left out of the JSON (ADR-0014 §5 for masking).</summary>
 public sealed record OrderEventDto(
     DateTimeOffset At,
 
@@ -92,5 +95,11 @@ public sealed record OrderEventDto(
     string? ReasonCode,
 
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    string? ReasonTitle
+    string? ReasonTitle,
+
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    JsonNode? Payload,
+
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string? RawError
 );

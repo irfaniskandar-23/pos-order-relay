@@ -19,11 +19,15 @@ internal sealed class FakeRelayRepository : IRelayRepository
 
     public IReadOnlyList<OrderTimelineEvent> Timeline { get; init; } = [];
 
+    public IReadOnlyList<OrderPayload> Payloads { get; init; } = [];
+
     public OrderListFilter? LastOrderFilter { get; private set; }
 
     public OrderLookup? LastLookup { get; private set; }
 
     public long LastTimelineOrderId { get; private set; }
+
+    public long LastPayloadsOrderId { get; private set; }
 
     public Task<SystemStatus> GetSystemStatusAsync(CancellationToken cancellationToken)
     {
@@ -61,5 +65,11 @@ internal sealed class FakeRelayRepository : IRelayRepository
     {
         LastTimelineOrderId = orderId;
         return Task.FromResult(Timeline);
+    }
+
+    public Task<IReadOnlyList<OrderPayload>> GetOrderPayloadsAsync(long orderId, CancellationToken cancellationToken)
+    {
+        LastPayloadsOrderId = orderId;
+        return Task.FromResult(Payloads);
     }
 }

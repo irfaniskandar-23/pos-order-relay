@@ -1,8 +1,6 @@
 namespace OpsPortal.Api.Repositories;
 
-/// <summary>
-/// One row of <c>ops.OrderTimeline</c>. The POS's error text isn't mapped: it may hold customer data, so it waits for masking (ADR-0014 §5).
-/// </summary>
+/// <summary>One row of <c>ops.OrderTimeline</c>. <c>ErrorDetail</c> may hold customer data, so services mask it (ADR-0014 §5).</summary>
 public sealed class OrderTimelineEvent
 {
     public long OrderId { get; set; }
@@ -30,4 +28,6 @@ public sealed class OrderTimelineEvent
     public short? AttemptNumber { get; set; }
 
     public int? PosCallDurationMs { get; set; }
+
+    public string? ErrorDetail { get; set; }
 }
