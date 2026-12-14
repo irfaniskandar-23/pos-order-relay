@@ -819,7 +819,19 @@ SELECT  r.OrderId, r.Id, r.CreatedAt, 'RESULT',
         r.PosCall, r.PosHttpResponseStatusCode, r.ResultStatus, r.ReasonCode,
         r.AttemptNumber, r.PosCallDurationMs, r.ErrorDetail, r.TraceId
 FROM    dbo.ProcessingResults r;
-``` Re-run entries come from `RERUN` messages, and who re-ran the order comes from the ops database's audit entries, read only for orders with `RerunCount > 0`.
+```
+
+Re-run entries come from `RERUN` messages, and who re-ran the order comes from the ops database's audit entries, read only for orders with `RerunCount > 0`.
+
+`ops.OrderPayloads` gives each stored payload exactly as the platform sent it. The portal masks it for anyone not allowed to see personal data ([ADR-0014 §5](../adr/ops-portal/0014-ops-portal.md#5-masking-on-the-server-with-an-allow-list-per-platform)), so the view itself carries no masking.
+
+```sql
+CREATE VIEW ops.OrderPayloads
+WITH SCHEMABINDING
+AS
+SELECT  v.OrderId, v.Version, v.IsEdit, v.RawPayload, v.CreatedAt
+FROM    dbo.OrderVersions v;
+```
 
 ## Ops portal: `ops` database
 

@@ -1,17 +1,21 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using ErrorCatalog;
 using Microsoft.Extensions.Options;
+using OpsPortal.Api.Middleware;
 using OpsPortal.Api.Models;
 using OpsPortal.Api.Repositories;
 
 namespace OpsPortal.Api.Services;
 
-/// <summary>One order's story: who it is, why it stopped, and its timeline (PRD OPS-5).</summary>
+/// <summary>One order's story: who it is, why it stopped, and its timeline (PRD OPS-5), masked by role (ADR-0014 §5).</summary>
 public sealed class OrderPanelService(
     IRelayRepository repository,
     TimeProvider timeProvider,
     IOptions<PortalSettings> settings,
-    Catalog catalog) : IOrderPanelService
+    Catalog catalog,
+    Masker masker,
+    SignedInUser signedInUser) : IOrderPanelService
 {
     private const string VersionReceived = "VERSION_RECEIVED";
 
@@ -32,11 +36,15 @@ public sealed class OrderPanelService(
         }
 
         IReadOnlyList<OrderTimelineEvent> events = await repository.GetOrderTimelineAsync(order.OrderId, cancellationToken);
+        IReadOnlyList<OrderPayload> payloads = await repository.GetOrderPayloadsAsync(order.OrderId, cancellationToken);
+        Dictionary<short, string> payloadsByVersion = PayloadsByVersion(payloads);
+        bool masked = MustMask(signedInUser.User);
+        var shown = new ShownData(order.Platform, payloadsByVersion, masked);
         var timeline = events
             .OrderBy(item => item.EventAt)
             .ThenBy(EventRank)
             .ThenBy(item => item.SourceId)
-            .Select(ToEvent)
+            .Select(item => ToEvent(item, shown))
             .ToList();
 
         return new OrderPanelDto(
@@ -53,7 +61,25 @@ public sealed class OrderPanelService(
             order.AttemptCount,
             order.RerunCount,
             ReasonOf(order.ReasonCode),
+            shown.Masked,
             timeline);
+    }
+
+    /// <summary>Only Admin sees personal data; any other role, even one added later, gets it masked (ADR-0014 §5).</summary>
+    private static bool MustMask(PortalUser user)
+    {
+        return user.Role != PortalRoles.Admin;
+    }
+
+    private static Dictionary<short, string> PayloadsByVersion(IReadOnlyList<OrderPayload> payloads)
+    {
+        var byVersion = new Dictionary<short, string>();
+        foreach (OrderPayload payload in payloads)
+        {
+            byVersion[payload.Version] = payload.RawPayload;
+        }
+
+        return byVersion;
     }
 
     private static OrderMerchantDto? MerchantOf(OrderListRow order)
@@ -96,22 +122,24 @@ public sealed class OrderPanelService(
         return 2;
     }
 
-    private OrderEventDto ToEvent(OrderTimelineEvent item)
+    private OrderEventDto ToEvent(OrderTimelineEvent item, ShownData shown)
     {
         if (item.EventType == VersionReceived)
         {
-            return new OrderEventDto(item.EventAt, "received", item.Version, item.IsEdit, null, null, null, null, null, null, null);
+            JsonNode? payload = PayloadOf(item.Version, shown);
+            return new OrderEventDto(item.EventAt, "received", item.Version, item.IsEdit, null, null, null, null, null, null, null, payload, null);
         }
 
         if (item.EventType == MessageQueued)
         {
-            return new OrderEventDto(item.EventAt, "queued", null, null, item.ProcessingType, null, null, null, null, null, null);
+            return new OrderEventDto(item.EventAt, "queued", null, null, item.ProcessingType, null, null, null, null, null, null, null, null);
         }
 
         string? reasonTitle = ReasonTitleOf(item.ReasonCode);
+        string? rawError = ErrorOf(item.ErrorDetail, shown);
         if (item.PosCall == NotCalled)
         {
-            return new OrderEventDto(item.EventAt, "stopped", item.Version, null, null, null, null, null, item.ResultStatus, item.ReasonCode, reasonTitle);
+            return new OrderEventDto(item.EventAt, "stopped", item.Version, null, null, null, null, null, item.ResultStatus, item.ReasonCode, reasonTitle, null, rawError);
         }
 
         return new OrderEventDto(
@@ -125,8 +153,74 @@ public sealed class OrderPanelService(
             item.PosCallDurationMs,
             item.ResultStatus,
             item.ReasonCode,
-            reasonTitle);
+            reasonTitle,
+            null,
+            rawError);
     }
+
+    private JsonNode? PayloadOf(short? version, ShownData shown)
+    {
+        if (version is null)
+        {
+            return null;
+        }
+
+        if (!shown.Payloads.TryGetValue(version.Value, out string? rawPayload))
+        {
+            return null;
+        }
+
+        if (shown.Masked)
+        {
+            return masker.MaskPayload(shown.Platform, rawPayload);
+        }
+
+        return AsJson(rawPayload);
+    }
+
+    /// <summary>The POS's error text has no known shape, so it's masked whole (ADR-0014 §5).</summary>
+    private string? ErrorOf(string? errorDetail, ShownData shown)
+    {
+        if (errorDetail is null)
+        {
+            return null;
+        }
+
+        if (shown.Masked)
+        {
+            return masker.MaskText(errorDetail);
+        }
+
+        return errorDetail;
+    }
+
+    /// <summary>A payload that isn't JSON is shown as its text, so an admin still sees exactly what came.</summary>
+    private static JsonNode AsJson(string rawPayload)
+    {
+        try
+        {
+            var payload = JsonNode.Parse(rawPayload);
+            if (payload is null)
+            {
+                return JsonValue.Create(rawPayload);
+            }
+
+            return payload;
+        }
+        catch (JsonException)
+        {
+            return JsonValue.Create(rawPayload);
+        }
+    }
+
+    /// <summary>What one request may see: the order's platform, its payloads, and whether to mask them.</summary>
+    private sealed record ShownData(
+        string Platform,
+
+        Dictionary<short, string> Payloads,
+
+        bool Masked
+    );
 
     private string? ReasonTitleOf(string? reasonCode)
     {

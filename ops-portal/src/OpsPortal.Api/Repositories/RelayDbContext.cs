@@ -16,6 +16,8 @@ public sealed class RelayDbContext(DbContextOptions<RelayDbContext> options) : D
 
     public DbSet<OrderTimelineEvent> OrderTimeline => Set<OrderTimelineEvent>();
 
+    public DbSet<OrderPayload> OrderPayloads => Set<OrderPayload>();
+
     /// <summary>The <c>ops.OrderList</c> function; its margins decide which orders are Stuck.</summary>
     /// <see href="https://learn.microsoft.com/ef/core/querying/user-defined-function-mapping#mapping-a-queryable-function-to-a-table-valued-function"/>
     public IQueryable<OrderListRow> OrderList(DateTimeOffset now, int queuedStuckSeconds, int retryStuckSeconds)
@@ -36,6 +38,10 @@ public sealed class RelayDbContext(DbContextOptions<RelayDbContext> options) : D
         EntityTypeBuilder<OrderTimelineEvent> timeline = modelBuilder.Entity<OrderTimelineEvent>();
         timeline.HasNoKey();
         timeline.ToView("OrderTimeline", OpsSchema);
+
+        EntityTypeBuilder<OrderPayload> payloads = modelBuilder.Entity<OrderPayload>();
+        payloads.HasNoKey();
+        payloads.ToView("OrderPayloads", OpsSchema);
 
         modelBuilder.Entity<OrderListRow>().HasNoKey();
         DbFunctionBuilder orderList = modelBuilder.HasDbFunction(() => OrderList(default, default, default));

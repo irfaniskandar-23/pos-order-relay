@@ -11,6 +11,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\OpsPortal.Api\OpsPortal.Api.csproj" />
+    <ProjectReference Include="..\..\..\simulators\GrabOrders\GrabOrders.csproj" />
   </ItemGroup>
 
 </Project>

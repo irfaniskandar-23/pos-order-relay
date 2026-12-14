@@ -88,6 +88,15 @@ public sealed class RelayRepository(RelayDbContext context) : IRelayRepository
         return events;
     }
 
+    public async Task<IReadOnlyList<OrderPayload>> GetOrderPayloadsAsync(long orderId, CancellationToken cancellationToken)
+    {
+        List<OrderPayload> payloads = await context.OrderPayloads
+            .Where(item => item.OrderId == orderId)
+            .ToListAsync(cancellationToken);
+
+        return payloads;
+    }
+
     private IQueryable<OrderListRow> OrdersAt(OrderScope scope)
     {
         int queuedStuckSeconds = (int)scope.QueuedStuckMargin.TotalSeconds;

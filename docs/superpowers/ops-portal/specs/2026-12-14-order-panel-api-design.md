@@ -9,7 +9,7 @@ One order's story for the order panel ([PRD OPS-5](../../../product/prd.md#72-op
   - An unknown platform, checked first by its exact, case-sensitive code in `shared/Platforms`: `"title": "Platform name not found"`, `"detail": "'foodpanda' platform does not exist"`. The database isn't read.
   - An unknown order: `"title": "Order not found"`, `"detail": "No grab order has the ID 287038745-CVRQCUC2H57."`
   - An order ID without a platform matches no route, so it never reaches the call.
-- The order's fields come from `ops.OrderList`, its events from `ops.OrderTimeline` ([data model](../../../architecture/data-model.md#portal-reads-the-ops-schema)). Two reads, one database wake.
+- The order's fields come from `ops.OrderList`, its events from `ops.OrderTimeline`, and its payloads from `ops.OrderPayloads` ([data model](../../../architecture/data-model.md#portal-reads-the-ops-schema)). Three reads, one database wake.
 
 ```json
 {
@@ -25,6 +25,7 @@ One order's story for the order panel ([PRD OPS-5](../../../product/prd.md#72-op
   "posOrderId": null,
   "tryCount": 3,
   "rerunCount": 0,
+  "isMasked": true,
   "reason": {
     "code": "POS_ERROR",
     "title": "The POS returned an error",
@@ -34,9 +35,11 @@ One order's story for the order panel ([PRD OPS-5](../../../product/prd.md#72-op
     "action": "Re-run the order once the POS is back. If it fails again, escalate to engineering."
   },
   "timeline": [
-    { "at": "2026-12-12T04:58:10.120+00:00", "type": "received", "version": 1, "isEdit": false },
+    { "at": "2026-12-12T04:58:10.120+00:00", "type": "received", "version": 1, "isEdit": false,
+      "payload": { "orderID": "287038745-CVRQCUC2H57", "receiver": { "name": "[masked: 6 chars]", "phones": "[masked: 11 chars]" }, "…": "…" } },
     { "at": "2026-12-12T04:58:11.004+00:00", "type": "queued", "processingType": "NEW_ORDER" },
-    { "at": "2026-12-12T04:58:13.310+00:00", "type": "try", "version": 1, "tryNumber": 1, "httpStatus": 503, "durationMs": 2100, "resultStatus": "RETRY_SCHEDULED", "reasonCode": "POS_ERROR", "reasonTitle": "The POS returned an error" }
+    { "at": "2026-12-12T04:58:13.310+00:00", "type": "try", "version": 1, "tryNumber": 1, "httpStatus": 503, "durationMs": 2100, "resultStatus": "RETRY_SCHEDULED", "reasonCode": "POS_ERROR", "reasonTitle": "The POS returned an error",
+      "rawError": "[masked: 25 chars]" }
   ]
 }
 ```
@@ -48,15 +51,23 @@ One order's story for the order panel ([PRD OPS-5](../../../product/prd.md#72-op
 
 | `type` | From | Fields beyond `at` and `type` |
 |---|---|---|
-| `received` | A version from the platform | `version`, `isEdit` |
+| `received` | A version from the platform | `version`, `isEdit`, `payload` |
 | `queued` | An outbox message | `processingType` |
-| `try` | A result where the POS was called | `version`, `tryNumber`, `httpStatus`, `durationMs`, `resultStatus`, `reasonCode`, `reasonTitle` |
-| `stopped` | A result that stopped before calling the POS, such as a store not set up | `version`, `resultStatus`, `reasonCode`, `reasonTitle` |
+| `try` | A result where the POS was called | `version`, `tryNumber`, `httpStatus`, `durationMs`, `resultStatus`, `reasonCode`, `reasonTitle`, `rawError` |
+| `stopped` | A result that stopped before calling the POS, such as a store not set up | `version`, `resultStatus`, `reasonCode`, `reasonTitle`, `rawError` |
 
 - A `try` without `httpStatus` got no answer: a timeout, or no connection. A `try` without `tryNumber` didn't count as a try, such as `RATE_LIMITED`.
 - Events at the same moment keep the order they happened in: received, then queued, then a result.
 
+## Personal data is masked on the server
+
+The payload and the POS's error text may hold customer data ([ADR-0014 §5](../../../adr/ops-portal/0014-ops-portal.md#5-masking-on-the-server-with-an-allow-list-per-platform)).
+
+- **Only Admin gets them as they came.** Every other role, including one added later, gets them masked, and `isMasked` is `true` so React can say so.
+- **`payload` keeps only the fields on the platform's list** in `shared/SafeFields`: IDs, items, quantities, prices and times. Every other value becomes `[masked: N chars]`, the shape is kept, and `null` stays `null`. A platform without a list has every field masked.
+- **A payload that isn't one JSON object,** or repeats a key, is masked whole as text.
+- **`rawError` is masked whole**, because it has no known shape. It's left out when the POS sent none.
+
 ## Not in this call yet
 
-- **The POS's raw error text and the payload** may hold customer data, so they come with masking ([ADR-0014 §5](../../../adr/ops-portal/0014-ops-portal.md#5-masking-on-the-server-with-an-allow-list-per-platform)).
 - **Who re-ran the order** comes from the ops database's audit entries, with re-runs in M4.

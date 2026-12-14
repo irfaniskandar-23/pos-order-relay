@@ -21,6 +21,8 @@ builder.Services.Configure<PortalSettings>(portalSection);
 builder.AddSqlServerDbContext<RelayDbContext>(RelayConnection, settings => settings.DisableHealthChecks = true);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton(Catalog.Load());
+builder.Services.AddSingleton<Masker>();
+builder.Services.AddScoped<SignedInUser>();
 builder.Services.AddScoped<IRelayRepository, RelayRepository>();
 builder.Services.AddScoped<ISystemStatusService, SystemStatusService>();
 builder.Services.AddScoped<IMerchantsService, MerchantsService>();
@@ -38,6 +40,7 @@ app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseMiddleware<SignedInUserMiddleware>();
 
 app.MapDefaultEndpoints();
 app.MapGet("/", () => "Hello World!");
