@@ -1,7 +1,7 @@
 # ADR-0027: Ops portal: code structure, data access, access checks and errors
 
 - **Status:** Accepted
-- **Date:** 2026-12-12. Revised 2026-12-12: how the API is tested (§7), and error bodies carry the trace ID (§4); the pattern folders and laptop sign-in (§1, §3); the DTO fields point to the API contract (§6). Revised 2026-12-13: the catalog lookup reads `shared/ErrorCatalog`. Revised 2026-12-14: middleware sets the signed-in user once per request (§1).
+- **Date:** 2026-12-12. Revised 2026-12-12: how the API is tested (§7), and error bodies carry the trace ID (§4); the pattern folders and laptop sign-in (§1, §3); the DTO fields point to the API contract (§6). Revised 2026-12-13: the catalog lookup reads `shared/ErrorCatalog`. Revised 2026-12-14: middleware sets the signed-in user once per request (§1); the API's OpenAPI document (§6).
 - **Deciders:** Project owner
 
 ## Context
@@ -95,7 +95,11 @@ OpsPortal.Api/
 ### 6. The contract with the React page
 
 - **Every response body is a DTO in `Models/`**, named with `Dto` ([code style](../../../.claude/rules/code-style.md)).
-- **The fields of each DTO are set in the [API contract](../../superpowers/ops-portal/specs/2026-12-12-ops-portal-api-contract-design.md).** The TypeScript types are written when the React app is created.
+- **The fields of each DTO are set in the [API contract](../../superpowers/ops-portal/specs/2026-12-12-ops-portal-api-contract-design.md).**
+- **The API describes itself in an OpenAPI document**, made by ASP.NET Core's built-in `Microsoft.AspNetCore.OpenApi` ([Learn](https://learn.microsoft.com/aspnet/core/fundamentals/openapi/overview)):
+  - **It's written to a file at build time**, `OpsPortal.Api.json` next to the project, and committed ([Learn](https://learn.microsoft.com/aspnet/core/fundamentals/openapi/aspnetcore-openapi#generate-openapi-documents-at-build-time)). The React app generates its TypeScript types from that file, so a frontend developer needs no running server, and a contract change shows in the pull request's diff.
+  - **The pull request build fails if the committed file is out of date.**
+  - **The app serves it at `/openapi/v1.json` in Development only**, as Learn's template does ([Learn](https://learn.microsoft.com/aspnet/core/fundamentals/openapi/overview)). Any Microsoft account can sign in as a reviewer, so the live site doesn't publish the API's structure.
 
 ### 7. Tests
 

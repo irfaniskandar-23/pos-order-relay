@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using ErrorCatalog;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
@@ -11,6 +12,8 @@ WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults();
 builder.Services.AddControllers();
 builder.Services.AddProblemDetails();
+builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.NumberHandling = JsonNumberHandling.Strict);
+builder.Services.AddOpenApi();
 
 IConfigurationSection accessSection = builder.Configuration.GetSection(AccessSettings.SectionName);
 builder.Services.Configure<AccessSettings>(accessSection);
@@ -43,7 +46,13 @@ app.UseAuthorization();
 app.UseMiddleware<SignedInUserMiddleware>();
 
 app.MapDefaultEndpoints();
-app.MapGet("/", () => "Hello World!");
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi();
+}
+
+RouteHandlerBuilder landing = app.MapGet("/", () => "Hello World!");
+landing.ExcludeFromDescription();
 ControllerActionEndpointConventionBuilder controllers = app.MapControllers();
 controllers.RequireAuthorization(PortalRoles.PolicyName);
 
