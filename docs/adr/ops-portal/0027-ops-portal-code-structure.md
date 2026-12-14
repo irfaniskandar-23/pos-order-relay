@@ -99,7 +99,7 @@ OpsPortal.Api/
 - **The API describes itself in an OpenAPI document**, made by ASP.NET Core's built-in `Microsoft.AspNetCore.OpenApi` ([Learn](https://learn.microsoft.com/aspnet/core/fundamentals/openapi/overview)):
   - **It's written to a file at build time**, `OpsPortal.Api.json` next to the project, and committed ([Learn](https://learn.microsoft.com/aspnet/core/fundamentals/openapi/aspnetcore-openapi#generate-openapi-documents-at-build-time)). The React app generates its TypeScript types from that file, so a frontend developer needs no running server, and a contract change shows in the pull request's diff.
   - **The pull request build fails if the committed file is out of date.**
-  - **The app serves it at `/openapi/v1.json` in Development only**, as Learn's template does ([Learn](https://learn.microsoft.com/aspnet/core/fundamentals/openapi/overview)). Any Microsoft account can sign in as a reviewer, so the live site doesn't publish the API's structure.
+  - **The app serves it at `/openapi/v1.json`, with a page to read and try it at `/scalar`, in Development only**, as Learn's template does ([Learn](https://learn.microsoft.com/aspnet/core/fundamentals/openapi/overview)). ASP.NET Core makes only the document, so the page is [Scalar](https://scalar.com/scalar/scalar-api-references/integrations/net-aspnet-core/integration) ([Learn](https://learn.microsoft.com/aspnet/core/fundamentals/openapi/aspnetcore-openapi#generate-openapi-documents-at-build-time)). Any Microsoft account can sign in as a reviewer, so the live site doesn't publish the API's structure.
 
 ### 7. Tests
 

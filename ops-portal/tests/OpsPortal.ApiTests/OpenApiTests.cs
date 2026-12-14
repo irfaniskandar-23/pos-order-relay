@@ -6,21 +6,37 @@ using Xunit;
 
 namespace OpsPortal.ApiTests;
 
-/// <summary>The API's OpenAPI document: served on a laptop, never on the live site (ADR-0027 §6).</summary>
+/// <summary>The API's OpenAPI document and its Scalar page: on a laptop, never on the live site (ADR-0027 §6).</summary>
 public sealed class OpenApiTests(PortalFactory portal) : IClassFixture<PortalFactory>
 {
     private const string DocumentPath = "/openapi/v1.json";
 
+    private const string ApiPagePath = "/scalar";
+
     private const string Development = "Development";
 
-    [Fact]
-    public async Task The_live_site_does_not_serve_the_api_document()
+    [Theory]
+    [InlineData(DocumentPath)]
+    [InlineData(ApiPagePath)]
+    public async Task The_live_site_does_not_serve_the_api_document_or_its_page(string path)
     {
         HttpClient client = portal.CreateClient();
 
-        HttpResponseMessage response = await client.GetAsync(DocumentPath, Ct);
+        HttpResponseMessage response = await client.GetAsync(path, Ct);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task On_a_laptop_the_api_page_opens()
+    {
+        WebApplicationFactory<Program> laptop = portal.WithWebHostBuilder(OnALaptop);
+        HttpClient client = laptop.CreateClient();
+
+        HttpResponseMessage response = await client.GetAsync(ApiPagePath, Ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("text/html", response.Content.Headers.ContentType?.MediaType);
     }
 
     [Fact]

@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Authorization;
 using OpsPortal.Api.Middleware;
 using OpsPortal.Api.Repositories;
 using OpsPortal.Api.Services;
+using Scalar.AspNetCore;
 
 const string RelayConnection = "relay";
 
@@ -49,6 +50,7 @@ app.MapDefaultEndpoints();
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
+    app.MapScalarApiReference(options => options.WithTitle("Ops portal API"));
 }
 
 RouteHandlerBuilder landing = app.MapGet("/", () => "Hello World!");
