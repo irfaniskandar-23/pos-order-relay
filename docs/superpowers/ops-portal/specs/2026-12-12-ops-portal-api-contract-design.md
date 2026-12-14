@@ -10,7 +10,7 @@ The JSON between the ops portal's API and its React page: the contract step that
 - **Codes, not labels.** JSON and URLs carry codes (`FAILED`, `needsAttention`). React owns the words on screen.
 - **IDs, not names, in URLs.** Names repeat and change. A reply sends the names back.
 - **No links in replies (HATEOAS).** The only client is this page, which knows its own routes. An order is named by `platform` and `platformOrderId`, two fields, never one combined key ([data model](../../../architecture/data-model.md)). Its address is `/api/orders/{platform}/{platformOrderId}`.
-- **The TypeScript types** are written when the React app is created ([Q10](../../../open-questions.md)).
+- **The TypeScript types** are generated from the API's OpenAPI document, `OpsPortal.Api.json`, when the React app is created ([ADR-0027 §6](../../../adr/ops-portal/0027-ops-portal-code-structure.md#6-the-contract-with-the-react-page)).
 
 ## Time zone and the business day
 

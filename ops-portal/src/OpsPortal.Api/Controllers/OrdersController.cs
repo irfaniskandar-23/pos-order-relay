@@ -17,6 +17,8 @@ public sealed class OrdersController(IOrdersService orders, IOrderPanelService p
     }
 
     [HttpGet("{platform}/{platformOrderId}")]
+    [ProducesResponseType<OrderPanelDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     public async Task<ActionResult<OrderPanelDto>> GetOne(string platform, string platformOrderId, CancellationToken cancellationToken)
     {
         if (!PlatformCodes.TryParse(platform, out _))
