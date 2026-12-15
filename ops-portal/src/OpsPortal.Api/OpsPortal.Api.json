@@ -288,7 +288,8 @@
       "MeDto": {
         "required": [
           "userId",
-          "role"
+          "role",
+          "name"
         ],
         "type": "object",
         "properties": {
@@ -297,6 +298,12 @@
           },
           "role": {
             "type": "string"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

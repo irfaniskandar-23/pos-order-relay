@@ -4,5 +4,8 @@ namespace OpsPortal.Api.Models;
 public sealed record MeDto(
     string UserId,
 
-    string Role
+    string Role,
+
+    /// <summary>The name App Service sends, shown in the account menu only; null on a laptop.</summary>
+    string? Name
 );

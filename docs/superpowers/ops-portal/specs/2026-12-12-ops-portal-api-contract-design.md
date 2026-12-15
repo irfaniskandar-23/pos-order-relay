@@ -28,7 +28,7 @@ The page makes four calls. The first three don't depend on the filters. All four
 
 ### `GET /api/me`
 
-Built: `{ "userId", "role" }`. It also returns `name`: the display name App Service sends in `X-MS-CLIENT-PRINCIPAL-NAME`, shown in the account menu only ([screens](2026-12-15-orders-page-screens-design.md#header)). Roles never use it ([ADR-0023 §2](../../../adr/ops-portal/0023-ops-portal-security.md#2-roles-in-the-portal)). It's `null` when the header is missing, as on a laptop.
+Built: `{ "userId", "role", "name" }`. `name` is the readable name App Service sends in `X-MS-CLIENT-PRINCIPAL-NAME`, shown in the account menu only ([screens](2026-12-15-orders-page-screens-design.md#header)). Roles never use it ([ADR-0023 §2](../../../adr/ops-portal/0023-ops-portal-security.md#2-roles-in-the-portal)). It's `null` when the header is missing, as on a laptop.
 
 ### `GET /api/system-status`
 

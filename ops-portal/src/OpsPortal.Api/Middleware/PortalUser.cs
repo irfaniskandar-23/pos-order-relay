@@ -6,7 +6,9 @@ namespace OpsPortal.Api.Middleware;
 public sealed record PortalUser(
     string UserId,
 
-    string Role
+    string Role,
+
+    string? Name
 )
 {
     /// <summary>The person, or null when the sign-in carried no user ID.</summary>
@@ -24,6 +26,7 @@ public sealed record PortalUser(
             role = PortalRoles.Admin;
         }
 
-        return new PortalUser(userId, role);
+        string? name = principal.FindFirstValue(ClaimTypes.Name);
+        return new PortalUser(userId, role, name);
     }
 }

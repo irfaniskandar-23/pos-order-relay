@@ -71,6 +71,32 @@ public sealed class SignInTests(PortalFactory portal) : IClassFixture<PortalFact
     }
 
     [Fact]
+    public async Task The_name_comes_from_the_principal_name_header()
+    {
+        HttpClient client = portal.CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Get, MePath);
+        string header = Identity.Header(Identity.AdminDirectoryId, Identity.AdminObjectId);
+        request.Headers.Add(Identity.HeaderName, header);
+        request.Headers.Add(Identity.NameHeaderName, "name@example.com");
+
+        HttpResponseMessage response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+        MeDto? me = await response.Content.ReadFromJsonAsync<MeDto>(TestContext.Current.CancellationToken);
+
+        Assert.NotNull(me);
+        Assert.Equal("name@example.com", me.Name);
+    }
+
+    [Fact]
+    public async Task Without_the_name_header_the_name_is_null()
+    {
+        string header = Identity.Header(Identity.AdminDirectoryId, Identity.AdminObjectId);
+
+        MeDto me = await GetMeAsync(portal, header);
+
+        Assert.Null(me.Name);
+    }
+
+    [Fact]
     public async Task A_header_is_ignored_while_easy_auth_is_off()
     {
         WebApplicationFactory<Program> easyAuthOff = portal.WithWebHostBuilder(builder => builder.UseSetting(EasyAuthSwitch, "False"));

@@ -11,6 +11,8 @@ internal static class Identity
 {
     public const string HeaderName = "X-MS-CLIENT-PRINCIPAL";
 
+    public const string NameHeaderName = "X-MS-CLIENT-PRINCIPAL-NAME";
+
     public const string AdminDirectoryId = "11111111-1111-1111-1111-111111111111";
 
     public const string AdminObjectId = "22222222-2222-2222-2222-222222222222";
