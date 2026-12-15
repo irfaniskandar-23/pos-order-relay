@@ -36,7 +36,7 @@ Microsoft's React and ASP.NET Core template does this ([Learn](https://learn.mic
 - **The .NET version guard skips `.esproj` projects.** The JavaScript SDK sets a placeholder .NET version but compiles no .NET ([ADR-0001](../general/0001-platform-and-runtime.md#decision)).
 - **Node's version lives in `ops-portal/src/web/.nvmrc`**, which the workflows' `setup-node` step reads, as `global.json` pins .NET.
 - **The ops app serves `wwwroot` with `UseDefaultFiles`, `UseStaticFiles` and `MapStaticAssets`**, as Learn shows for .NET 9 and later ([Learn](https://learn.microsoft.com/aspnet/core/fundamentals/static-files#serve-default-documents)). The page has one address, so nothing falls back to `index.html`, and an unknown `/api` route still answers 404.
-- **`dotnet run` on the API also starts Vite's dev server**, so one command starts both.
+- **`dotnet run` on the API also starts Vite's dev server**, so one command starts both. `Microsoft.AspNetCore.SpaProxy` does it, switched on only by the launch profile's `ASPNETCORE_HOSTINGSTARTUPASSEMBLIES`, so nothing of it runs in Azure. The API's address then redirects to Vite's.
 
 ### 3. Types come from the OpenAPI document, and calls go through openapi-fetch
 
