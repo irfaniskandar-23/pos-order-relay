@@ -1,0 +1,95 @@
+import { useEffect, useState } from "react";
+
+/** What one call to the API answered, in openapi-fetch's shape. */
+export type ApiReply<T> = {
+  data?: T;
+  response: Response;
+};
+
+/** One call to the API. It must stay the same function between draws, or it's sent again. */
+export type ApiCall<T> = (signal: AbortSignal) => Promise<ApiReply<T>>;
+
+/** A call's state; `status` is missing when no answer came back (ADR-0028 §4). */
+export type ApiState<T> = {
+  loading: boolean;
+  data: T | undefined;
+  status: number | undefined;
+  timedOut: boolean;
+  refresh: () => void;
+};
+
+type Answer<T> = {
+  call: ApiCall<T>;
+  attempt: number;
+  data: T | undefined;
+  status: number | undefined;
+  timedOut: boolean;
+};
+
+const twoMinutes = 2 * 60 * 1000;
+
+/** Sends a call once after the first draw, and again only when it changes or on refresh (ADR-0028 §4). */
+export function useApi<T>(call: ApiCall<T>): ApiState<T> {
+  const [attempt, setAttempt] = useState(0);
+  const [answer, setAnswer] = useState<Answer<T>>();
+
+  useEffect(
+    function sendCall() {
+      const cancel = new AbortController();
+      const giveUp = AbortSignal.timeout(twoMinutes);
+      const signal = AbortSignal.any([cancel.signal, giveUp]);
+
+      async function send() {
+        try {
+          const reply = await call(signal);
+          const status = reply.response.status;
+          setAnswer({
+            call,
+            attempt,
+            data: reply.data,
+            status,
+            timedOut: false,
+          });
+        } catch {
+          if (cancel.signal.aborted) {
+            return;
+          }
+          setAnswer({
+            call,
+            attempt,
+            data: undefined,
+            status: undefined,
+            timedOut: giveUp.aborted,
+          });
+        }
+      }
+
+      void send();
+      return () => cancel.abort();
+    },
+    [call, attempt],
+  );
+
+  function refresh() {
+    setAttempt(attempt + 1);
+  }
+
+  const answered =
+    answer !== undefined && answer.call === call && answer.attempt === attempt;
+  if (!answered) {
+    return {
+      loading: true,
+      data: undefined,
+      status: undefined,
+      timedOut: false,
+      refresh,
+    };
+  }
+  return {
+    loading: false,
+    data: answer.data,
+    status: answer.status,
+    timedOut: answer.timedOut,
+    refresh,
+  };
+}
