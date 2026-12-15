@@ -20,6 +20,17 @@ const longDate = new Intl.DateTimeFormat("en-GB", {
 
 const oneDay = 24 * 60 * 60 * 1000;
 
+const dayAndMonth = new Intl.DateTimeFormat("en-GB", {
+  timeZone: malaysia,
+  day: "numeric",
+  month: "long",
+});
+
+/** "13 December" for a Malaysian date such as "2026-12-13". */
+export function shortDayName(date: string) {
+  return dayAndMonth.format(new Date(`${date}T00:00:00+08:00`));
+}
+
 /** "Sunday 14 December 2026", built from parts so no locale adds a comma. */
 function dayName(at: Date) {
   const parts = longDate.formatToParts(at);

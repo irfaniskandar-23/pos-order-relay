@@ -6,6 +6,9 @@ import {
   type PickerMerchant,
 } from "@/components/MerchantPicker";
 import { OrderCards } from "@/components/OrderCards";
+import { OrdersEmpty } from "@/components/OrdersEmpty";
+import { OrdersPager } from "@/components/OrdersPager";
+import { OrdersTable } from "@/components/OrdersTable";
 import { PageTitle } from "@/components/PageTitle";
 import { StatusStrip } from "@/components/StatusStrip";
 import { StoreChips, type ChipMerchant } from "@/components/StoreChips";
@@ -50,6 +53,39 @@ export function OrdersScreen({ userId, name, role }: OrdersScreenProps) {
   }[] = [];
   if (cards !== undefined) {
     storesNeedingAttention = cards.storesNeedingAttention;
+  }
+
+  let list: ReactNode = null;
+  const orders = page.orders.data;
+  if (orders !== undefined && orders.orders.items.length === 0) {
+    list = (
+      <OrdersEmpty
+        orderId={filters.orderId}
+        latestDayWithOrders={orders.latestDayWithOrders}
+        onClearSearch={() => page.filters.search(undefined)}
+        onShowDay={page.filters.setDate}
+        onClearFilters={page.filters.clearFilters}
+      />
+    );
+  }
+  if (orders !== undefined && orders.orders.items.length > 0) {
+    const listCountedAt = orders.countedAt;
+    list = (
+      <>
+        <OrdersTable
+          rows={orders.orders.items}
+          countedAt={listCountedAt}
+          openOrder={filters.order}
+          onOpen={page.filters.openOrder}
+        />
+        <OrdersPager
+          page={orders.orders.page}
+          totalPages={orders.orders.totalPages}
+          totalCount={orders.orders.totalCount}
+          onPage={(next) => page.filters.goToPage(next, listCountedAt)}
+        />
+      </>
+    );
   }
 
   return (
@@ -97,6 +133,7 @@ export function OrdersScreen({ userId, name, role }: OrdersScreenProps) {
           onSearch={page.filters.search}
           onClear={page.filters.clearFilters}
         />
+        {list}
       </main>
     </div>
   );
