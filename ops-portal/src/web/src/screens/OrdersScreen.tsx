@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { AccountMenu } from "@/components/AccountMenu";
 import { FiltersBar, type FilterMerchant } from "@/components/FiltersBar";
 import { Header } from "@/components/Header";
 import {
@@ -108,7 +109,9 @@ export function OrdersScreen({ userId, name, role }: OrdersScreenProps) {
 
   return (
     <div className="min-h-screen">
-      <Header userId={userId} name={name} role={role} />
+      <Header
+        account={<AccountMenu userId={userId} name={name} role={role} />}
+      />
       <StatusStrip
         values={page.status.data}
         loading={page.status.loading}
