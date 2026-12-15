@@ -1,7 +1,7 @@
 # ADR-0014: Ops portal: a separate app with one page, reading the relay database's views
 
 - **Status:** Accepted
-- **Date:** 2026-11-29. Revised 2026-11-30: template, flow diagrams and the audit-log shape added, and per-merchant counts became per-store counts. Revised 2026-12-03: sign-in moved to ADR-0023, and the safe-field lists to `shared/SafeFields`. Revised 2026-12-05: the F1 plan is this project's own ([ADR-0008](../general/0008-zero-cost-hosting.md#decision)). Revised 2026-12-08: two databases, not three, since the mock POS has none. Revised 2026-12-12: "as of" became "Counted at".
+- **Date:** 2026-11-29. Revised 2026-11-30: template, flow diagrams and the audit-log shape added, and per-merchant counts became per-store counts. Revised 2026-12-03: sign-in moved to ADR-0023, and the safe-field lists to `shared/SafeFields`. Revised 2026-12-05: the F1 plan is this project's own ([ADR-0008](../general/0008-zero-cost-hosting.md#decision)). Revised 2026-12-08: two databases, not three, since the mock POS has none. Revised 2026-12-12: "as of" became "Counted at". Revised 2026-12-15: only admins see raw data, the server builds the evidence pack (§5), and the page's one animation package (§1).
 - **Deciders:** Project owner
 
 ## Context
@@ -31,6 +31,7 @@ flowchart LR
 - One **ASP.NET Core** app holds the API (a backend for frontend, or BFF) and serves a **React + TypeScript** page from the same origin.
 - It's **separate from the order plane's Function App**, so a portal deploy or crash can't touch ingestion. The F1 plan already hosts the mock POS, and it allows up to 10 apps.
 - **The frontend stays thin.** Filtering, counting, masking and role checks all happen on the server. React only shows what the API returns.
+- **One animation package, for the server-error picture only:** `@lottiefiles/dotlottie-react`. The animation file ships inside the app and is never fetched from another site, and React shows a still picture when the person has asked for reduced motion ([screens](../../superpowers/ops-portal/specs/2026-12-15-orders-page-screens-design.md#errors)). Whether the player downloads its engine from a CDN is checked before it's used ([V8](../../open-questions.md#to-verify-during-the-build)).
 
 ### 2. One page, loaded on demand
 
@@ -102,10 +103,10 @@ sequenceDiagram
 - **It fails closed.** A field the platform adds later stays masked until someone adds it to the list in a reviewed change. A test feeds in an unknown field and checks that it comes out masked.
 - **The length is kept** because it can explain a failure, such as a note longer than the POS accepts.
 - **Who sees what:**
-  - reviewers get masked data, while support and admin see raw data;
+  - only admins see raw data. Reviewers, support and any role added later get masked data, so a new role fails closed too;
   - copying the payload gives whatever the person can see;
-  - the evidence pack is always masked, because it gets forwarded.
-- **The POS's error text is masked like payload text.** `ProcessingResults.ErrorDetail` can echo customer data, and it has no known structure, so reviewers and the evidence pack get it whole as `[masked: N chars]`. The evidence pack still has the status code, the reason code and the trace ID.
+  - the evidence pack is always masked, because it gets forwarded. The server builds it ([order panel API](../../superpowers/ops-portal/specs/2026-12-14-order-panel-api-design.md#get-apiordersplatformplatformorderidevidence-pack)), so React never assembles it from raw data.
+- **The POS's error text is masked like payload text.** `ProcessingResults.ErrorDetail` can echo customer data, and it has no known structure, so everyone but admins, and every evidence pack, get it whole as `[masked: N chars]`. The evidence pack still has the status code, the reason code and the trace ID.
 - **The browser never receives what it isn't allowed to show.** Masking in React would leave the raw data readable in the browser's developer tools.
 
 ### 6. Audit log in its own free database

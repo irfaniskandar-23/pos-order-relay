@@ -184,7 +184,7 @@ Orders  Today, Sunday 14 December 2026                                   [All me
 | OPS-4 | P0 | **Table.** Paginated on the server, 10 rows per page. Columns: status, platform, short order number, platform order ID, store, time received, and reason (the catalog's title). Times are 12-hour, Malaysia time. WHEN the chosen period has no orders, THE SYSTEM SHALL say so and link to the latest day that has orders. | Given an empty period, the page names the latest day with orders. |
 | OPS-5 | P0 | **Order panel.** Clicking a row opens a side panel, and the URL gains `?order=` with the platform and its order ID, for example `?order=grab/123-CYNKLPCVRN5`. It shows a timeline: received, queued, each attempt (time, result, reason), each edit as a new version, and each re-run ("by an admin" for reviewers). While the order is still moving, it shows the next step ("Next try at 1:05 PM", "Waiting: POS down since 12:40 PM"). The broken step is highlighted with the catalog's explanation, who can fix it, and whether a re-run helps. HTTP status and raw error fold open under each step. | [S6](#s6) |
 | OPS-6 | P1 | **Evidence pack.** One click copies markdown with the order's timeline, attempts with their trace IDs, the POS's error, catalog entry and payload, ready to paste into an issue. The server builds it, and it's **always masked**, because it gets forwarded. | [S9](#s9) |
-| OPS-7 | P1 | **Copy payload** copies what the person can see: masked for reviewers, raw for support and admin. | [S9](#s9) |
+| OPS-7 | P1 | **Copy payload** copies what the person can see: raw for admins, masked for everyone else. | [S9](#s9) |
 | OPS-8 | P0 | **Masking.** Customer personal data (name, phone, address, free-text notes) is masked on the server before it reaches a reviewer's browser or an evidence pack. Each platform has a list of the fields that are **safe** to show, and every other field is masked as `[masked: N chars]`, so a field the platform adds later is masked by default. | [S9](#s9) |
 
 ### 7.3 Re-run
@@ -201,7 +201,7 @@ Orders  Today, Sunday 14 December 2026                                   [All me
 | ID | Pri | Requirement | Acceptance |
 |---|---|---|---|
 | ACC-1 | P0 | **Sign in with a Microsoft account**, open to any Microsoft account for now. The browser holds only a session cookie, never a token. Anonymous visitors see only a landing page, which shows no order data. Signed-in people can sign out from the account menu. | Given an anonymous visitor, no API returns order data. |
-| ACC-2 | P0 | **Three roles.** **Reviewer** is the default for anyone who signs in: read-only, with personal data masked. **Support** also sees unmasked data, and nobody holds it in Phase 1. **Admin** can also re-run orders, and only the owner holds it in Phase 1. Roles are matched on the provider's user ID, never on e-mail. | Given a reviewer, every payload is masked and no re-run is possible. |
+| ACC-2 | P0 | **Three roles.** **Reviewer** is the default for anyone who signs in: read-only, with personal data masked. **Support** is kept for later and nobody holds it in Phase 1; it also sees masked data. **Admin** also sees unmasked data and can re-run orders, and only the owner holds it in Phase 1. Roles are matched on the provider's user ID, never on e-mail. | Given a reviewer, every payload is masked and no re-run is possible. |
 | ACC-3 | P0 | **Only synthetic data.** All merchants and orders are seeded or simulated. No real customer data exists anywhere in the system. | — |
 
 ### 7.5 Error catalog
