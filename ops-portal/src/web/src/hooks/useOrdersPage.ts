@@ -1,5 +1,6 @@
 import { useFilters } from "@/hooks/useFilters";
 import { useMerchants } from "@/hooks/useMerchants";
+import { useOrderPanel } from "@/hooks/useOrderPanel";
 import { useOrders } from "@/hooks/useOrders";
 import { useSystemStatus } from "@/hooks/useSystemStatus";
 
@@ -9,6 +10,7 @@ export function useOrdersPage() {
   const merchants = useMerchants();
   const filters = useFilters();
   const orders = useOrders(filters.filters);
+  const panel = useOrderPanel(filters.filters.order);
 
   function refresh() {
     status.refresh();
@@ -16,5 +18,5 @@ export function useOrdersPage() {
     filters.forgetCountedAt();
   }
 
-  return { status, merchants, filters, orders, refresh };
+  return { status, merchants, filters, orders, panel, refresh };
 }

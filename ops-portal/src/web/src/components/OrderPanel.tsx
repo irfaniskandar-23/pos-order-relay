@@ -1,0 +1,133 @@
+import type { ReactNode } from "react";
+import { OrderPanelBody } from "@/components/OrderPanelBody";
+import type { TimelineEvent } from "@/components/OrderTimeline";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import { Skeleton } from "@/components/ui/skeleton";
+import { platformName } from "@/lib/platforms";
+import { statusWord, toneText } from "@/lib/statuses";
+
+export type PanelOrder = {
+  platform: string;
+  platformOrderId: string;
+  shortNumber: string | null;
+  receivedAt: string;
+  merchant: { merchantId: number; name: string | null } | null;
+  store: { name: string | null; platformStoreId: string };
+  status: string;
+  isStuck: boolean;
+  nextTryAt: string | null;
+  posOrderId: number | null;
+  tryCount: number;
+  reason: {
+    title: string;
+    explanation: string;
+    whoFixes: string;
+    rerun: string;
+    action: string;
+  } | null;
+  isMasked: boolean;
+  timeline: TimelineEvent[];
+};
+
+export type OrderPanelProps = {
+  open: boolean;
+  loading: boolean;
+  order: PanelOrder | undefined;
+  notFound: boolean;
+  now: string | undefined;
+  onClose: () => void;
+  onTryAgain: () => void;
+};
+
+/** One order's story, over the right of the page; Escape or Back closes it (screens spec, Order panel). */
+export function OrderPanel({
+  open,
+  loading,
+  order,
+  notFound,
+  now,
+  onClose,
+  onTryAgain,
+}: OrderPanelProps) {
+  let title = "Order";
+  let description = "";
+  let badge: ReactNode = null;
+  let body: ReactNode = (
+    <div className="flex flex-col gap-3 px-4">
+      <Skeleton className="h-16 w-full" />
+      <Skeleton className="h-40 w-full" />
+    </div>
+  );
+
+  if (!loading && notFound) {
+    title = "Order not found";
+    description =
+      "This order isn't in the relay. Check the link, or close the panel and search again.";
+    body = null;
+  }
+  if (!loading && !notFound && order === undefined) {
+    title = "We couldn't load this order";
+    description = "Check your internet connection, then try again.";
+    body = (
+      <div className="px-4">
+        <Button onClick={onTryAgain}>Try again</Button>
+      </div>
+    );
+  }
+  if (!loading && order !== undefined) {
+    const word = statusWord(order.status, order.isStuck);
+    let shortNumber = order.platformOrderId;
+    if (order.shortNumber !== null) {
+      shortNumber = order.shortNumber;
+    }
+    let bodyNow = order.receivedAt;
+    if (now !== undefined) {
+      bodyNow = now;
+    }
+    title = `${platformName(order.platform)} ${shortNumber}`;
+    description = `Platform order ID ${order.platformOrderId}`;
+    badge = (
+      <Badge variant="outline" className={toneText[word.tone]}>
+        {word.word}
+      </Badge>
+    );
+    body = (
+      <OrderPanelBody
+        key={`${order.platform}/${order.platformOrderId}`}
+        order={order}
+        now={bodyNow}
+      />
+    );
+  }
+
+  function changeOpen(isOpen: boolean) {
+    if (!isOpen) {
+      onClose();
+    }
+  }
+
+  return (
+    <Sheet open={open} onOpenChange={changeOpen}>
+      <SheetContent side="right" className="w-full gap-4 sm:max-w-[520px]">
+        <SheetHeader>
+          <SheetTitle className="flex items-center gap-2">
+            {title}
+            {badge}
+          </SheetTitle>
+          <SheetDescription className="font-mono text-xs">
+            {description}
+          </SheetDescription>
+        </SheetHeader>
+        {body}
+      </SheetContent>
+    </Sheet>
+  );
+}

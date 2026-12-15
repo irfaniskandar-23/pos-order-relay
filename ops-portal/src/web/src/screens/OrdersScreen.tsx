@@ -6,6 +6,7 @@ import {
   type PickerMerchant,
 } from "@/components/MerchantPicker";
 import { OrderCards } from "@/components/OrderCards";
+import { OrderPanel } from "@/components/OrderPanel";
 import { OrdersEmpty } from "@/components/OrdersEmpty";
 import { OrdersPager } from "@/components/OrdersPager";
 import { OrdersTable } from "@/components/OrdersTable";
@@ -88,6 +89,12 @@ export function OrdersScreen({ userId, name, role }: OrdersScreenProps) {
     );
   }
 
+  let now = countedAt;
+  if (orders !== undefined) {
+    now = orders.countedAt;
+  }
+  const panelOpen = filters.order !== undefined;
+
   return (
     <div className="min-h-screen">
       <Header userId={userId} name={name} role={role} />
@@ -135,6 +142,15 @@ export function OrdersScreen({ userId, name, role }: OrdersScreenProps) {
         />
         {list}
       </main>
+      <OrderPanel
+        open={panelOpen}
+        loading={page.panel.loading}
+        order={page.panel.data}
+        notFound={page.panel.status === 404}
+        now={now}
+        onClose={page.filters.closeOrder}
+        onTryAgain={page.panel.refresh}
+      />
     </div>
   );
 }
