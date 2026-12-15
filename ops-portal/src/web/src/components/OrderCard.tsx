@@ -1,11 +1,13 @@
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { toneDot, type Tone } from "@/lib/statuses";
 import { cn } from "@/lib/utils";
 
 export type OrderCardProps = {
   title: string;
   count: number | undefined;
+  loading: boolean;
   description: string | undefined;
   tone: Tone | undefined;
   note: string | undefined;
@@ -17,15 +19,19 @@ export type OrderCardProps = {
 export function OrderCard({
   title,
   count,
+  loading,
   description,
   tone,
   note,
   selected,
   onPick,
 }: OrderCardProps) {
-  let countText = "–";
+  let countText: ReactNode = "–";
   if (count !== undefined) {
     countText = count.toLocaleString("en-MY");
+  }
+  if (loading) {
+    countText = <Skeleton className="my-1 h-7 w-16" />;
   }
   let variant: "outline" | "secondary" = "outline";
   if (selected) {

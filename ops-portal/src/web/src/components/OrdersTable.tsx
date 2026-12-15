@@ -8,6 +8,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Skeleton } from "@/components/ui/skeleton";
 import { platformName } from "@/lib/platforms";
 import { statusWord, toneDot, toneText } from "@/lib/statuses";
 import { formatTime } from "@/lib/time";
@@ -27,6 +28,7 @@ export type OrderRow = {
 
 export type OrdersTableProps = {
   rows: OrderRow[];
+  loading: boolean;
   countedAt: string;
   openOrder: string | undefined;
   onOpen: (platform: string, platformOrderId: string) => void;
@@ -35,6 +37,7 @@ export type OrdersTableProps = {
 /** One page of orders, newest first. A row opens its panel; the order no. is its button for the keyboard (screens spec, Table). */
 export function OrdersTable({
   rows,
+  loading,
   countedAt,
   openOrder,
   onOpen,
@@ -99,8 +102,20 @@ export function OrdersTable({
     );
   }
 
+  if (loading) {
+    for (const line of [1, 2, 3, 4, 5]) {
+      lines.push(
+        <TableRow key={line}>
+          <TableCell colSpan={7}>
+            <Skeleton className="h-5 w-full" />
+          </TableCell>
+        </TableRow>,
+      );
+    }
+  }
+
   return (
-    <Table>
+    <Table aria-busy={loading}>
       <TableCaption
         className="mt-0 mb-2 text-left"
         style={{ captionSide: "top" }}

@@ -12,6 +12,7 @@ export type CardCounts = {
 
 export type OrderCardsProps = {
   counts: CardCounts | undefined;
+  loading: boolean;
   status: string[];
   onPick: (status: string[]) => void;
 };
@@ -21,7 +22,12 @@ function isOnly(status: string[], value: string) {
 }
 
 /** The five cards in journey order; they count the scope, never the status filter (screens spec, Cards). */
-export function OrderCards({ counts, status, onPick }: OrderCardsProps) {
+export function OrderCards({
+  counts,
+  loading,
+  status,
+  onPick,
+}: OrderCardsProps) {
   let stuckNote: string | undefined = undefined;
   if (counts !== undefined && counts.stuck > 0) {
     stuckNote = `${counts.stuck} stuck`;
@@ -34,6 +40,7 @@ export function OrderCards({ counts, status, onPick }: OrderCardsProps) {
     >
       <OrderCard
         title="All orders"
+        loading={loading}
         count={counts?.received}
         description={undefined}
         tone={undefined}
@@ -44,6 +51,7 @@ export function OrderCards({ counts, status, onPick }: OrderCardsProps) {
       <Separator orientation="vertical" className="h-auto" />
       <OrderCard
         title="Sending"
+        loading={loading}
         count={counts?.processing}
         description="On its way to the POS."
         tone="sending"
@@ -53,6 +61,7 @@ export function OrderCards({ counts, status, onPick }: OrderCardsProps) {
       />
       <OrderCard
         title="Retrying"
+        loading={loading}
         count={counts?.retrying}
         description="Sending failed. Trying again by itself."
         tone="retrying"
@@ -62,6 +71,7 @@ export function OrderCards({ counts, status, onPick }: OrderCardsProps) {
       />
       <OrderCard
         title="In POS"
+        loading={loading}
         count={counts?.inPos}
         description="Saved in the POS."
         tone="inPos"
@@ -71,6 +81,7 @@ export function OrderCards({ counts, status, onPick }: OrderCardsProps) {
       />
       <OrderCard
         title="Needs attention"
+        loading={loading}
         count={counts?.needsAttention}
         description="Stopped. A person needs to check it."
         tone="attention"

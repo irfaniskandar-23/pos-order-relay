@@ -8,12 +8,15 @@ import {
 import { OrderCards } from "@/components/OrderCards";
 import { OrderPanel } from "@/components/OrderPanel";
 import { OrdersEmpty } from "@/components/OrdersEmpty";
+import { OrdersError } from "@/components/OrdersError";
 import { OrdersPager } from "@/components/OrdersPager";
 import { OrdersTable } from "@/components/OrdersTable";
 import { PageTitle } from "@/components/PageTitle";
 import { StatusStrip } from "@/components/StatusStrip";
 import { StoreChips, type ChipMerchant } from "@/components/StoreChips";
+import { WakingUpNote } from "@/components/WakingUpNote";
 import { useOrdersPage } from "@/hooks/useOrdersPage";
+import { traceIdOf } from "@/lib/problems";
 
 export type OrdersScreenProps = {
   userId: string;
@@ -26,19 +29,9 @@ export function OrdersScreen({ userId, name, role }: OrdersScreenProps) {
   const page = useOrdersPage();
   const filters = page.filters.filters;
 
-  let strip: ReactNode = null;
   let countedAt: string | undefined = undefined;
   if (page.status.data !== undefined) {
     countedAt = page.status.data.countedAt;
-    strip = (
-      <StatusStrip
-        countedAt={page.status.data.countedAt}
-        lastOrderReceivedAt={page.status.data.lastOrderReceivedAt}
-        lastOrderProcessedAt={page.status.data.lastOrderProcessedAt}
-        storesWithPosDown={page.status.data.storesWithPosDown}
-        onRefresh={page.refresh}
-      />
-    );
   }
 
   let merchants: (PickerMerchant & ChipMerchant & FilterMerchant)[] = [];
@@ -56,7 +49,24 @@ export function OrdersScreen({ userId, name, role }: OrdersScreenProps) {
     storesNeedingAttention = cards.storesNeedingAttention;
   }
 
-  let list: ReactNode = null;
+  let list: ReactNode = (
+    <OrdersError
+      timedOut={page.orders.timedOut}
+      traceId={traceIdOf(page.orders.problem)}
+      onTryAgain={page.orders.refresh}
+    />
+  );
+  if (page.orders.loading) {
+    list = (
+      <OrdersTable
+        rows={[]}
+        loading
+        countedAt=""
+        openOrder={undefined}
+        onOpen={page.filters.openOrder}
+      />
+    );
+  }
   const orders = page.orders.data;
   if (orders !== undefined && orders.orders.items.length === 0) {
     list = (
@@ -75,6 +85,7 @@ export function OrdersScreen({ userId, name, role }: OrdersScreenProps) {
       <>
         <OrdersTable
           rows={orders.orders.items}
+          loading={false}
           countedAt={listCountedAt}
           openOrder={filters.order}
           onOpen={page.filters.openOrder}
@@ -98,8 +109,13 @@ export function OrdersScreen({ userId, name, role }: OrdersScreenProps) {
   return (
     <div className="min-h-screen">
       <Header userId={userId} name={name} role={role} />
-      {strip}
+      <StatusStrip
+        values={page.status.data}
+        loading={page.status.loading}
+        onRefresh={page.refresh}
+      />
       <main className="flex flex-col gap-6 p-6">
+        {page.wakingUp && <WakingUpNote />}
         <div className="flex flex-wrap items-end justify-between gap-4">
           <PageTitle
             period={filters.period}
@@ -114,6 +130,7 @@ export function OrdersScreen({ userId, name, role }: OrdersScreenProps) {
         </div>
         <OrderCards
           counts={cards}
+          loading={page.orders.loading}
           status={filters.status}
           onPick={page.filters.pickCard}
         />

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 /** What one call to the API answered, in openapi-fetch's shape. */
 export type ApiReply<T> = {
   data?: T;
+  error?: unknown;
   response: Response;
 };
 
@@ -15,6 +16,7 @@ export type ApiState<T> = {
   data: T | undefined;
   status: number | undefined;
   timedOut: boolean;
+  problem: unknown;
   refresh: () => void;
 };
 
@@ -24,6 +26,7 @@ type Answer<T> = {
   data: T | undefined;
   status: number | undefined;
   timedOut: boolean;
+  problem: unknown;
 };
 
 const twoMinutes = 2 * 60 * 1000;
@@ -53,6 +56,7 @@ export function useApi<T>(call: ApiCall<T> | undefined): ApiState<T> {
             data: reply.data,
             status,
             timedOut: false,
+            problem: reply.error,
           });
         } catch {
           if (cancel.signal.aborted) {
@@ -64,6 +68,7 @@ export function useApi<T>(call: ApiCall<T> | undefined): ApiState<T> {
             data: undefined,
             status: undefined,
             timedOut: giveUp.aborted,
+            problem: undefined,
           });
         }
       }
@@ -84,6 +89,7 @@ export function useApi<T>(call: ApiCall<T> | undefined): ApiState<T> {
       data: undefined,
       status: undefined,
       timedOut: false,
+      problem: undefined,
       refresh,
     };
   }
@@ -95,6 +101,7 @@ export function useApi<T>(call: ApiCall<T> | undefined): ApiState<T> {
       data: undefined,
       status: undefined,
       timedOut: false,
+      problem: undefined,
       refresh,
     };
   }
@@ -103,6 +110,7 @@ export function useApi<T>(call: ApiCall<T> | undefined): ApiState<T> {
     data: answer.data,
     status: answer.status,
     timedOut: answer.timedOut,
+    problem: answer.problem,
     refresh,
   };
 }
