@@ -1,12 +1,12 @@
 # ADR-0028: Ops portal: the React page's build, code layout and calls to the API
 
 - **Status:** Accepted
-- **Date:** 2026-12-15
+- **Date:** 2026-12-15. Revised 2026-12-15: the look and the parts come from shadcn/ui (§9).
 - **Deciders:** Project owner
 
 ## Context
 
-[ADR-0014 §1](0014-ops-portal.md#1-a-separate-app-on-the-free-app-service-f1-plan) makes the page **React + TypeScript**, served by the ops app from the same origin, and thin. [ADR-0024](../general/0024-monorepo-layout.md) puts it in `ops-portal/src/web/`. [ADR-0027 §6](0027-ops-portal-code-structure.md#6-the-contract-with-the-react-page) commits the API's OpenAPI document for the page to generate its types from. The screens are in the [screens spec](../../superpowers/ops-portal/specs/2026-12-15-orders-page-screens-design.md). This ADR decides the rest: the build tool, how the built page reaches Azure, how the types are made, how the page fetches, how it keeps its filters, how its code is laid out and how its style is checked.
+[ADR-0014 §1](0014-ops-portal.md#1-a-separate-app-on-the-free-app-service-f1-plan) makes the page **React + TypeScript**, served by the ops app from the same origin, and thin. [ADR-0024](../general/0024-monorepo-layout.md) puts it in `ops-portal/src/web/`. [ADR-0027 §6](0027-ops-portal-code-structure.md#6-the-contract-with-the-react-page) commits the API's OpenAPI document for the page to generate its types from. The screens are in the [screens spec](../../superpowers/ops-portal/specs/2026-12-15-orders-page-screens-design.md). This ADR decides the rest: the build tool, how the built page reaches Azure, how the types are made, how the page fetches, how it keeps its filters, how its code is laid out, how its style is checked, and where its look and parts come from.
 
 **Forces**
 - **The backend already exists.** The ops app reads the sign-in headers, checks roles, queries SQL and masks data ([ADR-0027](0027-ops-portal-code-structure.md)). The page needs no server of its own.
@@ -66,6 +66,8 @@ ops-portal/src/web/src/
 ├── App.tsx        calls /api/me and picks the screen
 ├── screens/       one file per whole screen
 ├── components/    the pieces of a screen
+│   └── ui/        shadcn/ui's parts, copied in by its CLI (§9)
+├── lib/           shadcn/ui's class-name helper (§9)
 ├── hooks/         useApi, useFilters, and one per part of the page
 └── api/           the openapi-fetch client and the generated types
 ```
@@ -74,7 +76,7 @@ ops-portal/src/web/src/
 - **A screen calls the hooks it needs and passes the results down.** It holds no logic, like a controller.
 - **A component gets everything through its props and only draws.** It never calls the API.
 - **A hook decides what to fetch and when. Only hooks use `api/`**, so the rule of one wake per page load is checked in one folder.
-- **`api/` is the only code that knows URLs.**
+- **`api/` is the only code that knows the API's URLs.** The sign-in and sign-out addresses belong to App Service, so the screens that link to them hold them.
 - **`.ts` files hold logic, `.tsx` files draw.**
 
 ### 7. ESLint, React's hook rules and Prettier fail the build
@@ -91,6 +93,15 @@ ops-portal/src/web/src/
 - The page is built first. Its tests are chosen and added once the page's code is done ([Q10](../../open-questions.md#to-decide)).
 - Until then, the build still checks the page's types against the API (§2, §3), and the API's own tests stay as they are ([ADR-0027 §7](0027-ops-portal-code-structure.md#7-tests)).
 
+### 9. The look and every part come from shadcn/ui
+
+- **shadcn/ui's CLI copies each part's code into `src/components/ui/`**, where it's ours to change ([shadcn/ui: Vite](https://ui.shadcn.com/docs/installation/vite)). A part is added when a screen first needs it, with `npx shadcn@latest add <name>`.
+- **Its parts are built on Radix**, which handles the keyboard and screen readers for the dropdown, the order panel and the menu, **and styled with Tailwind CSS**, through its Vite plugin.
+- **`shadcn init` set it up with the Radix base and the Nova preset:** Lucide icons and the Geist font, bundled into the page and never loaded from another site. [`components.json`](../../../ops-portal/src/web/components.json) records the choice.
+- **The design canvas was a prototype.** It sets the layout and the words in the [screens spec](../../superpowers/ops-portal/specs/2026-12-15-orders-page-screens-design.md). The look is shadcn/ui's.
+- **`components/ui/` and `lib/` stay where the CLI writes them**, so `shadcn add` keeps working. ESLint and Prettier check them, but the [React code style](../../../.claude/rules/react-code-style.md) doesn't apply to them. Our own components use them.
+- **Imports name `src/` as `@/`**, set in both tsconfigs and `vite.config.ts`, as the install needs.
+
 ## Options considered
 
 | Decision | Chosen | Rejected, and why |
@@ -101,12 +112,14 @@ ops-portal/src/web/src/
 | Fetching | Our own `useApi` | **TanStack Query:** its defaults refetch on returning to the tab and on reconnect, and retry three times ([TanStack](https://tanstack.com/query/latest/docs/framework/react/guides/important-defaults)). Each could wake the database, so they'd all be switched off. |
 | URL state | Our own `useFilters` | **React Router:** a full router for one address. |
 | Code layout | Folders by pattern | **Folders by screen:** suits many screens. This page has one main screen, so one folder would hold nearly everything. |
+| Look and parts | shadcn/ui | **Our own CSS and parts:** we'd build the keyboard and screen-reader behaviour of the dropdown, panel and menu ourselves. **A packaged component library:** its parts ship as a dependency we can't edit, and its look changes only through its theme. |
 | Lint and format | ESLint + React's plugin + Prettier | **Biome:** one tool with the same two hook rules, but its own copy of them. **The template's Oxlint:** checking effect inputs isn't confirmed. |
 
 ## Consequences
 
 - One `dotnet build` checks C# and TypeScript, and one `dotnet run` starts the app. CI needs Node, which the `ubuntu-24.04` runner has, and every solution build runs npm.
 - A contract change shows up three times in a pull request: the DTO, `OpsPortal.Api.json`, and the React code the compiler made you change.
+- shadcn/ui's parts are code in our repository. A fix shadcn/ui makes later reaches us only when we add the part again.
 - `useApi` and `useFilters` are our code, without tests until Q10 is answered.
 - The page's URL documents the orders endpoint's parameters. How fast one signed-in person may call the API is [Q25](../../open-questions.md#to-decide).
 

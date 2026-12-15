@@ -8,6 +8,8 @@ paths:
 
 The same aim as the [C# code style](code-style.md): a function reads as a list of steps. ESLint and Prettier check what they can, and fail the build ([ADR-0028](../../docs/adr/ops-portal/0028-ops-portal-react-page.md)). The rest is on review.
 
+shadcn/ui's code in `components/ui/` and `lib/` is exempt: it stays as its CLI writes it ([ADR-0028 §9](../../docs/adr/ops-portal/0028-ops-portal-react-page.md#9-the-look-and-every-part-come-from-shadcnui)).
+
 ## Rules
 
 - **Components and hooks are `function` declarations, never `const X = () =>`.** An arrow function is only for a one-line callback, such as `onClick={() => setOpen(false)}`.
