@@ -99,7 +99,7 @@ Changing the merchant resets the store. **Clear filters** keeps the merchant. On
 
 Opens over the right of the page, **from the top of the window to the bottom**, 520 px wide. Escape closes it.
 
-- **Header:** the platform, order no. and status, the platform order ID, and **Copy evidence pack** with "Always masked, so it's safe to paste into an issue." The server builds the pack ([contract](2026-12-12-ops-portal-api-contract-design.md)); React only copies it.
+- **Header:** the platform, order no. and status, the platform order ID, and **Copy evidence pack** with "Always masked, so it's safe to paste into an issue." The server builds the pack ([order panel API](2026-12-14-order-panel-api-design.md)); React only copies it.
 - **What to do:** a banner from the catalog: the action, or for a stuck order "This order stopped moving. Escalate to engineering."
 - **Details:** store, received at, reason with its explanation, who fixes it, re-run. When an order has more than one version: **In the POS: Version 2 of 3**, with "Version 3 is on its way" in amber while the POS is behind. The numbers come from the API's `syncedVersion` and `version`.
 - **Tabs:** Timeline │ Order data (arrow keys move between them).
@@ -149,5 +149,5 @@ What an anonymous visitor sees ([ACC-1](../../../product/prd.md#74-access-and-ro
 
 ## Not decided here
 
-- The API fields these screens need (`/api/me`'s name, `syncedVersion`, the evidence pack endpoint): the [API contract](2026-12-12-ops-portal-api-contract-design.md).
+- The API fields these screens need: `/api/me`'s name in the [API contract](2026-12-12-ops-portal-api-contract-design.md), and `syncedVersion` and the evidence pack in the [order panel API](2026-12-14-order-panel-api-design.md).
 - How the React code is organised and tested: the React plan.
