@@ -1,7 +1,7 @@
 # ADR-0023: Ops portal security: sign-in, BFF, CSRF and roles
 
 - **Status:** Accepted
-- **Date:** 2026-12-03. Split from [ADR-0010](../general/0010-security-boundaries.md), where these decisions were made on 2026-11-28. Revised 2026-12-11: the ops API refuses requests without an identity, and the sign-in flow is named as Microsoft names it. Revised 2026-12-12: sign-in is Microsoft accounts only; how sign-in works on a laptop, and when the identity headers are trusted (§1); how sign-in is set up, the token store, and how the admin ID reaches Azure (§1, §2).
+- **Date:** 2026-12-03. Split from [ADR-0010](../general/0010-security-boundaries.md), where these decisions were made on 2026-11-28. Revised 2026-12-11: the ops API refuses requests without an identity, and the sign-in flow is named as Microsoft names it. Revised 2026-12-12: sign-in is Microsoft accounts only; how sign-in works on a laptop, and when the identity headers are trusted (§1); how sign-in is set up, the token store, and how the admin ID reaches Azure (§1, §2). Revised 2026-12-15: how sign-out works (§1), and support sees masked data (§2).
 - **Deciders:** Project owner
 
 ## Context
@@ -61,7 +61,8 @@ Steps 4 to 14 are **authentication**, done by App Service Authentication and Ent
 - **Identity reaches our code as headers** that App Service adds (`X-MS-CLIENT-PRINCIPAL` and related). App Service strips copies of those headers sent from outside. In local tests, the test sets them.
 - **The headers are trusted only while App Service's sign-in is on**, which App Service reports in the read-only `WEBSITE_AUTH_ENABLED` setting ([Learn](https://learn.microsoft.com/azure/app-service/reference-app-settings#authentication-and-authorization)). While it's off, nothing strips the headers, so anyone could send fake ones.
 - **On a laptop, a pretend person signs in.** When the portal runs as Development, the handler takes the user ID from `DevSignIn:UserId` in `appsettings.Development.json` and ignores the headers. That's the only place the code checks the environment, so roles, the lock and masking run the same code as in Azure. Azure runs as Production, which never loads that file.
-- **Anonymous visitors see only a landing page.** No anonymous endpoint touches SQL ([ADR-0008](../general/0008-zero-cost-hosting.md)).
+- **Anonymous visitors see only a landing page.** No anonymous endpoint touches SQL ([ADR-0008](../general/0008-zero-cost-hosting.md)). Its sign-in button links to `/.auth/login/aad?post_login_redirect_uri=/`.
+- **Sign-out is a link, and nothing is built for it.** The account menu links to `/.auth/logout?post_logout_redirect_uri=/`. App Service clears its session cookie, signs the person out of Microsoft Entra too, and returns them to the landing page ([Learn: sign out of a session](https://learn.microsoft.com/azure/app-service/configure-authentication-customize-sign-in-out#sign-out-of-a-session)).
 - **The ops API is locked by default.** It answers `401` to any data request without the identity headers, so a deployed portal shows no orders until sign-in is switched on.
 
 **BFF**
@@ -82,7 +83,7 @@ The confirmation card for a re-run doesn't protect against CSRF, because a forge
 
 - **Admin:** only the owner's account in Phase 1.
 - **Reviewer:** everyone else who signs in. Read-only, with personal data masked.
-- **Support:** stays in the role model, with nobody assigned in Phase 1.
+- **Support:** stays in the role model, with nobody assigned in Phase 1. It sees masked data, like a reviewer ([ADR-0014 §5](0014-ops-portal.md#5-masking-on-the-server-with-an-allow-list-per-platform)).
 - **Users are identified by the ID their provider owns, never by e-mail or name.** That's the directory ID plus the object ID. The portal accepts any Microsoft directory, and anyone can create a directory and put any e-mail address on a user in it, so "admin = this e-mail" could be spoofed.
 - **Roles are app settings, not a table.** A role check makes no database call, so it never wakes the database. The owner gets their ID by signing in once and opening `/api/me`, and saves it as the GitHub variable `OPS_PORTAL_ADMIN_USER_ID`, which Bicep sets as `Access__AdminUserIds__0`.
 

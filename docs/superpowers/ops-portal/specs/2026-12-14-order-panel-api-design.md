@@ -24,6 +24,7 @@ One order's story for the order panel ([PRD OPS-5](../../../product/prd.md#72-op
   "nextTryAt": null,
   "posOrderId": null,
   "tryCount": 3,
+  "syncedVersion": null,
   "rerunCount": 0,
   "isMasked": true,
   "reason": {
@@ -47,6 +48,7 @@ One order's story for the order panel ([PRD OPS-5](../../../product/prd.md#72-op
 - **`merchant` is `null`, and `store.name` too, while the store isn't set up.** React shows "Not set up" and Grab's store ID.
 - **`reason` is the order's catalog entry**, or `null` when the order has no reason. An unknown code gets the catalog's "Unclassified" entry ([PRD CAT-2](../../../product/prd.md#75-error-catalog)).
 - **`nextTryAt` is set only while the order waits for its next try.**
+- **`syncedVersion` is the version the POS has,** from `Orders.SyncedVersion` ([data model](../../../architecture/data-model.md#dboorders)), or `null` before the POS has any. With the timeline's highest `version`, React shows "In the POS: Version 2 of 3" ([screens](2026-12-15-orders-page-screens-design.md#order-panel)).
 - **`timeline` is oldest first.** An event leaves out the fields its `type` doesn't have:
 
 | `type` | From | Fields beyond `at` and `type` |
@@ -67,6 +69,15 @@ The payload and the POS's error text may hold customer data ([ADR-0014 §5](../.
 - **`payload` keeps only the fields on the platform's list** in `shared/SafeFields`: IDs, items, quantities, prices and times. Every other value becomes `[masked: N chars]`, the shape is kept, and `null` stays `null`. A platform without a list has every field masked.
 - **A payload that isn't one JSON object,** or repeats a key, is masked whole as text.
 - **`rawError` is masked whole**, because it has no known shape. It's left out when the POS sent none.
+
+## `GET /api/orders/{platform}/{platformOrderId}/evidence-pack`
+
+The text behind "Copy evidence pack" ([PRD OPS-6](../../../product/prd.md#72-ops-portal-page)). The server builds it because it must **always be masked**, even for an Admin, whose panel data comes unmasked.
+
+- **Returns `text/markdown`**, ready to paste. React only puts it on the clipboard.
+- **It holds:** the order (short number, platform order ID, platform, store, status); the timeline; each try with its HTTP status, reason code, duration and **trace ID** (`ProcessingResults.TraceId`, which takes an engineer to the run in Application Insights); the catalog entry (explanation, who fixes it, re-run); the payload of every version; and the error text.
+- **Masked for every role,** by the same masker: the payload keeps only its safe fields, and the POS's error and the last send error are masked whole.
+- The same address and `404`s as the panel call.
 
 ## Not in this call yet
 

@@ -28,7 +28,7 @@ The page makes four calls. The first three don't depend on the filters. All four
 
 ### `GET /api/me`
 
-Built: `{ "userId", "role" }`.
+Built: `{ "userId", "role" }`. It also returns `name`: the display name App Service sends in `X-MS-CLIENT-PRINCIPAL-NAME`, shown in the account menu only ([screens](2026-12-15-orders-page-screens-design.md#header)). Roles never use it ([ADR-0023 §2](../../../adr/ops-portal/0023-ops-portal-security.md#2-roles-in-the-portal)). It's `null` when the header is missing, as on a laptop.
 
 ### `GET /api/system-status`
 
@@ -72,12 +72,13 @@ The cards and one page of the table, for the filters in the URL.
 | `date` | A Malaysian date, `2026-12-11`. Replaces `period`. | — | `CreatedAt` range |
 | `merchant` | `1042`, or `notSetUp` | All | `PosCustomerId = @m`, or `PosCustomerId IS NULL` |
 | `store` | A `storeId`, with a merchant | All | `PosStoreId = @s` |
-| `platform` + `platformStoreId` | `grab` + `ABC123`, with `notSetUp` | All | `Platform = @p AND PlatformStoreId = @id` |
+| `platform` | `grab`. Usable on its own. | All | `Platform = @p` |
+| `platformStoreId` | `ABC123`, with `notSetUp` and a `platform` | All | `PlatformStoreId = @id` |
 | `status` | Repeatable. A card group or a raw status. Several mean any of them. | All | See below |
 | `cause` | Repeatable. A reason code, such as `POS_ERROR`. Several mean any of them. | All | `ReasonCode IN (…)` |
-| `orderId` | A platform order ID or a POS order number | — | See below |
+| `orderId` | A short order number, a platform order ID or a POS order number | — | See below |
 | `page` | 1 or more | 1 | `OFFSET (page - 1) * pageSize` |
-| `pageSize` | 1 to 100 | 25 | `FETCH NEXT pageSize` |
+| `pageSize` | 1 to 100 | 10 | `FETCH NEXT pageSize` |
 | `countedAt` | Sent back from the last reply | Now | `@Now`, and `CreatedAt <= @Now` |
 
 Status values, each a set of orders:
@@ -92,7 +93,7 @@ Status values, each a set of orders:
 | `RECEIVED`, `QUEUED`, `RETRY_SCHEDULED`, `COMPLETED`, `REJECTED`, `REQUIRE_SETUP`, `FAILED` | That status, stuck or not |
 
 - Only the service holds these rules. A card click replaces the selection with its group, so the table count equals the card.
-- **`orderId` ignores every other filter,** because an order ID names one order. It matches `PlatformOrderId`, or `PosOrderId` when it's a number. Both have an index.
+- **`orderId` keeps the merchant and platform filters,** so a search under one merchant never shows another merchant's order. It ignores store, status and cause. It matches `PlatformOrderId`, `PosOrderId` when it's a number, or `PlatformShortOrderNumber`. A short number repeats every day, so it's matched within the period or date only; the two IDs are unique, so they're matched on every day ([screens](2026-12-15-orders-page-screens-design.md#filters-and-search)).
 - **Rows are newest first:** `ORDER BY CreatedAt DESC, OrderId DESC`.
 - An unknown ID gives an empty list. A badly formed value gives a 400 Problem Details.
 
@@ -136,7 +137,7 @@ Status values, each a set of orders:
       }
     ],
     "page": 1,
-    "pageSize": 25,
+    "pageSize": 10,
     "totalCount": 31,
     "totalPages": 2
   },
@@ -151,4 +152,4 @@ Status values, each a set of orders:
 
 ## Indexes
 
-Every filter is served by an index that exists ([data model](../../../architecture/data-model.md#indexes)). The period is a range seek on `IX_Orders_CreatedAt`, and merchant, store, status and cause are checked from its included columns. The order ID uses `UQ_Orders_PlatformOrderId_Platform` or `UQ_Orders_PosOrderId_PosCustomerId`. Paging reads the same index in order.
+Every filter is served by an index that exists ([data model](../../../architecture/data-model.md#indexes)). The period is a range seek on `IX_Orders_CreatedAt`, and merchant, store, status and cause are checked from its included columns. The order ID uses `UQ_Orders_PlatformOrderId_Platform`, `UQ_Orders_PosOrderId_PosCustomerId` or `IX_Orders_PlatformShortOrderNumber`, and the merchant is checked after the seek. Paging reads the same index in order.
