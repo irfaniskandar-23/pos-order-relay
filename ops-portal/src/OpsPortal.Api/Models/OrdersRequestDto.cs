@@ -32,7 +32,7 @@ public sealed class OrdersRequestDto : IValidatableObject
     public int Page { get; set; } = 1;
 
     [Range(1, 100)]
-    public int PageSize { get; set; } = 25;
+    public int PageSize { get; set; } = 10;
 
     public DateTimeOffset? CountedAt { get; set; }
 

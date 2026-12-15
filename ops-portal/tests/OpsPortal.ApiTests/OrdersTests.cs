@@ -57,7 +57,8 @@ public sealed class OrdersTests(PortalFactory portal) : IClassFixture<PortalFact
         Assert.Equal(new DateTimeOffset(2026, 12, 12, 16, 0, 0, TimeSpan.Zero), orders.Filters.To);
         Assert.Equal(new OrderCardsDto(23, 10, 8, 2, 4, 1, orders.Cards.StoresNeedingAttention), orders.Cards);
         Assert.Equal([new(_klStoreId, "Demo Store KL", 5), new(_penangStoreId, "Penang", 1)], orders.Cards.StoresNeedingAttention);
-        Assert.Equal(2, orders.Orders.TotalPages);
+        Assert.Equal(10, orders.Orders.PageSize);
+        Assert.Equal(4, orders.Orders.TotalPages);
         Assert.Equal("GF-571", orders.Orders.Items[0].ShortNumber);
         Assert.Equal("The POS returned an error", orders.Orders.Items[0].ReasonTitle);
         Assert.Null(orders.LatestDayWithOrders);

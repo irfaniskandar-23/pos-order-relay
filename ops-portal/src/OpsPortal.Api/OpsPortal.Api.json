@@ -700,7 +700,12 @@
         }
       },
       "OrderPeriod": {
-        "type": "integer"
+        "enum": [
+          "lastHour",
+          "today",
+          "yesterday",
+          "last7Days"
+        ]
       },
       "OrderReasonDto": {
         "required": [

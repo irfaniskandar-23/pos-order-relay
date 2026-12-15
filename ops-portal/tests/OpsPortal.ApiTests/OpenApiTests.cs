@@ -38,6 +38,23 @@ public sealed class OpenApiTests(PortalFactory portal) : IClassFixture<PortalFac
         Assert.True(schemas.TryGetProperty("OrderPanelDto", out _));
     }
 
+    [Fact]
+    public async Task On_a_laptop_the_periods_are_named_as_in_the_url()
+    {
+        WebApplicationFactory<Program> laptop = portal.WithWebHostBuilder(OnALaptop);
+        HttpClient client = laptop.CreateClient();
+
+        string json = await client.GetStringAsync(DocumentPath, Ct);
+
+        using var document = JsonDocument.Parse(json);
+        JsonElement period = document.RootElement.GetProperty("components").GetProperty("schemas").GetProperty("OrderPeriod");
+        string?[] names = period.GetProperty("enum")
+            .EnumerateArray()
+            .Select(name => name.GetString())
+            .ToArray();
+        Assert.Equal(["lastHour", "today", "yesterday", "last7Days"], names);
+    }
+
     private static void OnALaptop(IWebHostBuilder builder)
     {
         builder.UseEnvironment(Development);
