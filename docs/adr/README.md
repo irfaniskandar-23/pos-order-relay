@@ -36,8 +36,9 @@ An ADR records one significant technical decision: its context, the options cons
 | [0014](ops-portal/0014-ops-portal.md) | Architecture: a separate app with one page, reading the relay database's views; masking, re-run and audit |
 | [0023](ops-portal/0023-ops-portal-security.md) | Security: sign-in, BFF, CSRF and roles |
 | [0027](ops-portal/0027-ops-portal-code-structure.md) | Code structure: controller → service → repository, with interfaces, in five folders; EF Core over the `ops` views; identity headers read by an authentication handler; Problem Details for errors |
+| [0028](ops-portal/0028-ops-portal-react-page.md) | The React page: Vite, built and published through an `.esproj`; types from the OpenAPI document with openapi-fetch; our own hooks for calls and URL filters; folders by pattern; ESLint, React's hook rules and Prettier in the build |
 
-The ops portal's React component tests aren't decided yet. They're an [open question](../open-questions.md) (Q10).
+The ops portal's React tests come after the page's code ([ADR-0028 §8](ops-portal/0028-ops-portal-react-page.md#8-no-react-tests-in-this-iteration)). The runner is an [open question](../open-questions.md) (Q10).
 
 All ADRs are **Accepted**. Gaps in the numbering are intentional, and numbers are never reused. Merges and splits so far:
 - 0002 was merged into 0001 on 2026-11-29.

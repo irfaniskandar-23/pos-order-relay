@@ -1,7 +1,7 @@
 # ADR-0027: Ops portal: code structure, data access, access checks and errors
 
 - **Status:** Accepted
-- **Date:** 2026-12-12. Revised 2026-12-12: how the API is tested (§7), and error bodies carry the trace ID (§4); the pattern folders and laptop sign-in (§1, §3); the DTO fields point to the API contract (§6). Revised 2026-12-13: the catalog lookup reads `shared/ErrorCatalog`. Revised 2026-12-14: middleware sets the signed-in user once per request (§1); the API's OpenAPI document (§6).
+- **Date:** 2026-12-12. Revised 2026-12-12: how the API is tested (§7), and error bodies carry the trace ID (§4); the pattern folders and laptop sign-in (§1, §3); the DTO fields point to the API contract (§6). Revised 2026-12-13: the catalog lookup reads `shared/ErrorCatalog`. Revised 2026-12-14: middleware sets the signed-in user once per request (§1); the API's OpenAPI document (§6). Revised 2026-12-15: the React page's tests come after its code (§7).
 - **Deciders:** Project owner
 
 ## Context
@@ -108,7 +108,7 @@ OpsPortal.Api/
 - **The API tests run the app as Production.** `WebApplicationFactory` uses Development unless told otherwise, which would show exception details and use the laptop's sign-in stand-in instead of the identity headers.
 - **Our identity handler is never swapped out in a test.** Learn's pattern replaces the handler with a test one, which suits an app using a well-tested built-in handler. Ours is our own security code, so the tests send it real identity headers.
 - **Database tests, against SQL Server in Testcontainers, come with the `ops` objects**, like the order plane's data model tests ([ADR-0021](../order-plane/0021-order-plane-testing.md#data-model-tests)).
-- **The React page's component tests are [Q10](../../open-questions.md).**
+- **The React page's tests come after its code** ([ADR-0028 §8](0028-ops-portal-react-page.md#8-no-react-tests-in-this-iteration)). The runner is [Q10](../../open-questions.md).
 
 ## Options considered
 
