@@ -73,6 +73,9 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: ops-portal/src/web/.nvmrc
+      # The page's header shows the deployed commit (ADR-0028 §2).
+      - name: Name the page's version
+        run: echo "VITE_APP_VERSION=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
       # Built once, in Release: the tests run against this build, and it's the one deployed.
       - run: dotnet build PosOrderRelay.slnx --configuration Release
       - run: python3 .github/scripts/check_references.py .

@@ -1,7 +1,7 @@
 # ADR-0028: Ops portal: the React page's build, code layout and calls to the API
 
 - **Status:** Accepted
-- **Date:** 2026-12-15. Revised 2026-12-15: the look and the parts come from shadcn/ui (§9).
+- **Date:** 2026-12-15. Revised 2026-12-15: the look and the parts come from shadcn/ui (§9), and the header's version is the commit (§2).
 - **Deciders:** Project owner
 
 ## Context
@@ -36,6 +36,7 @@ Microsoft's React and ASP.NET Core template does this ([Learn](https://learn.mic
 - **The .NET version guard skips `.esproj` projects.** The JavaScript SDK sets a placeholder .NET version but compiles no .NET ([ADR-0001](../general/0001-platform-and-runtime.md#decision)).
 - **Node's version lives in `ops-portal/src/web/.nvmrc`**, which the workflows' `setup-node` step reads, as `global.json` pins .NET.
 - **The ops app serves `wwwroot` with `UseDefaultFiles`, `UseStaticFiles` and `MapStaticAssets`**, as Learn shows for .NET 9 and later ([Learn](https://learn.microsoft.com/aspnet/core/fundamentals/static-files#serve-default-documents)). The page has one address, so nothing falls back to `index.html`, and an unknown `/api` route still answers 404.
+- **The header shows the deployed commit's short hash as the version.** `deploy.yml` sets `VITE_APP_VERSION` before the build, and Vite bakes it into the page ([Vite](https://vite.dev/guide/env-and-mode)). A laptop build says "Local build".
 - **`dotnet run` on the API also starts Vite's dev server**, so one command starts both. `Microsoft.AspNetCore.SpaProxy` does it, switched on only by the launch profile's `ASPNETCORE_HOSTINGSTARTUPASSEMBLIES`, so nothing of it runs in Azure. The API's address then redirects to Vite's.
 
 ### 3. Types come from the OpenAPI document, and calls go through openapi-fetch
@@ -67,7 +68,7 @@ ops-portal/src/web/src/
 ├── screens/       one file per whole screen
 ├── components/    the pieces of a screen
 │   └── ui/        shadcn/ui's parts, copied in by its CLI (§9)
-├── lib/           shadcn/ui's class-name helper (§9)
+├── lib/           helpers with no React: time formatting, and shadcn/ui's class-name helper (§9)
 ├── hooks/         useApi, useFilters, and one per part of the page
 └── api/           the openapi-fetch client and the generated types
 ```
@@ -99,7 +100,7 @@ ops-portal/src/web/src/
 - **Its parts are built on Radix**, which handles the keyboard and screen readers for the dropdown, the order panel and the menu, **and styled with Tailwind CSS**, through its Vite plugin.
 - **`shadcn init` set it up with the Radix base and the Nova preset:** Lucide icons and the Geist font, bundled into the page and never loaded from another site. [`components.json`](../../../ops-portal/src/web/components.json) records the choice.
 - **The design canvas was a prototype.** It sets the layout and the words in the [screens spec](../../superpowers/ops-portal/specs/2026-12-15-orders-page-screens-design.md). The look is shadcn/ui's.
-- **`components/ui/` and `lib/` stay where the CLI writes them**, so `shadcn add` keeps working. ESLint and Prettier check them, but the [React code style](../../../.claude/rules/react-code-style.md) doesn't apply to them. Our own components use them.
+- **`components/ui/` and `lib/utils.ts` stay where the CLI writes them**, so `shadcn add` keeps working. ESLint and Prettier check them, but the [React code style](../../../.claude/rules/react-code-style.md) doesn't apply to them. Our own components use them.
 - **Imports name `src/` as `@/`**, set in both tsconfigs and `vite.config.ts`, as the install needs.
 
 ## Options considered

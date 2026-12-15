@@ -37,7 +37,7 @@ React calls `GET /api/me` first. It reads app settings only, so it never wakes t
 ### Header
 
 - **Left:** the Order Relay mark and name, and an "Ops" tag.
-- **Right:** "Malaysia time (UTC+8)", the version, and the **account button**: initials, e-mail and a role badge.
+- **Right:** "Malaysia time (UTC+8)", the version (the deployed commit's short hash, [ADR-0028 §2](../../../adr/ops-portal/0028-ops-portal-react-page.md#2-the-page-is-a-javascript-project-in-the-solution-and-publish-puts-it-in-wwwroot)), and the **account button**: initials, e-mail and a role badge.
 - **The account menu** shows the e-mail, what the role means ("Reviewer: read only, personal data hidden" or "Admin: sees personal data in full") and **Sign out**, a link to `/.auth/logout?post_logout_redirect_uri=/`. Nothing is built for sign-out; App Service does it.
 - The name comes from `/api/me` ([contract](2026-12-12-ops-portal-api-contract-design.md)). Roles still come from the provider ID, never the e-mail.
 

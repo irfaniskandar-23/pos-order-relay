@@ -20,7 +20,13 @@ function App() {
   if (me.data === undefined) {
     return <NotReachedScreen onTryAgain={me.refresh} />;
   }
-  return <OrdersScreen />;
+  return (
+    <OrdersScreen
+      userId={me.data.userId}
+      name={me.data.name}
+      role={me.data.role}
+    />
+  );
 }
 
 export default App;
