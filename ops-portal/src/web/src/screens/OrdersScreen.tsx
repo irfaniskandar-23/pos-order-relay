@@ -4,11 +4,11 @@ import {
   MerchantPicker,
   type PickerMerchant,
 } from "@/components/MerchantPicker";
+import { OrderCards } from "@/components/OrderCards";
 import { PageTitle } from "@/components/PageTitle";
 import { StatusStrip } from "@/components/StatusStrip";
-import { useFilters } from "@/hooks/useFilters";
-import { useMerchants } from "@/hooks/useMerchants";
-import { useSystemStatus } from "@/hooks/useSystemStatus";
+import { StoreChips, type ChipMerchant } from "@/components/StoreChips";
+import { useOrdersPage } from "@/hooks/useOrdersPage";
 
 export type OrdersScreenProps = {
   userId: string;
@@ -16,32 +16,39 @@ export type OrdersScreenProps = {
   role: string;
 };
 
-/** The orders page. Its cards, table and order panel come in the next steps. */
+/** The orders page (screens spec, The orders page). */
 export function OrdersScreen({ userId, name, role }: OrdersScreenProps) {
-  const status = useSystemStatus();
-  const merchants = useMerchants();
-  const { filters, pickMerchant } = useFilters();
-
-  let merchantList: PickerMerchant[] = [];
-  if (merchants.data !== undefined) {
-    merchantList = merchants.data.merchants;
-  }
-  let countedAt: string | undefined = undefined;
-  if (status.data !== undefined) {
-    countedAt = status.data.countedAt;
-  }
+  const page = useOrdersPage();
+  const filters = page.filters.filters;
 
   let strip: ReactNode = null;
-  if (status.data !== undefined) {
+  let countedAt: string | undefined = undefined;
+  if (page.status.data !== undefined) {
+    countedAt = page.status.data.countedAt;
     strip = (
       <StatusStrip
-        countedAt={status.data.countedAt}
-        lastOrderReceivedAt={status.data.lastOrderReceivedAt}
-        lastOrderProcessedAt={status.data.lastOrderProcessedAt}
-        storesWithPosDown={status.data.storesWithPosDown}
-        onRefresh={status.refresh}
+        countedAt={page.status.data.countedAt}
+        lastOrderReceivedAt={page.status.data.lastOrderReceivedAt}
+        lastOrderProcessedAt={page.status.data.lastOrderProcessedAt}
+        storesWithPosDown={page.status.data.storesWithPosDown}
+        onRefresh={page.refresh}
       />
     );
+  }
+
+  let merchants: (PickerMerchant & ChipMerchant)[] = [];
+  if (page.merchants.data !== undefined) {
+    merchants = page.merchants.data.merchants;
+  }
+
+  const cards = page.orders.data?.cards;
+  let storesNeedingAttention: {
+    storeId: string;
+    name: string;
+    count: number;
+  }[] = [];
+  if (cards !== undefined) {
+    storesNeedingAttention = cards.storesNeedingAttention;
   }
 
   return (
@@ -56,11 +63,21 @@ export function OrdersScreen({ userId, name, role }: OrdersScreenProps) {
             countedAt={countedAt}
           />
           <MerchantPicker
-            merchants={merchantList}
+            merchants={merchants}
             selected={filters.merchant}
-            onPick={pickMerchant}
+            onPick={page.filters.pickMerchant}
           />
         </div>
+        <OrderCards
+          counts={cards}
+          status={filters.status}
+          onPick={page.filters.pickCard}
+        />
+        <StoreChips
+          stores={storesNeedingAttention}
+          merchants={merchants}
+          onPick={page.filters.pickStore}
+        />
       </main>
     </div>
   );

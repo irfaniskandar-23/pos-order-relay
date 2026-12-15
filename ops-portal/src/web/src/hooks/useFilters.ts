@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { periods, type Period } from "@/lib/period";
+import { allowsReason } from "@/lib/statuses";
 
 /** The page's filters, as named in its URL and in `GET /api/orders` (ADR-0028 §5). */
 export type Filters = {
@@ -13,6 +14,7 @@ export type Filters = {
   cause: string[];
   orderId: string | undefined;
   page: number;
+  countedAt: string | undefined;
   order: string | undefined;
 };
 
@@ -54,6 +56,7 @@ function readFilters(search: string): Filters {
     cause: params.getAll("cause"),
     orderId: readOne(params, "orderId"),
     page: readPage(params),
+    countedAt: readOne(params, "countedAt"),
     order: readOne(params, "order"),
   };
 }
@@ -89,6 +92,7 @@ function writeSearch(filters: Filters) {
   if (filters.page !== 1) {
     params.set("page", String(filters.page));
   }
+  addOne(params, "countedAt", filters.countedAt);
   addOne(params, "order", filters.order);
   return params.toString();
 }
@@ -117,17 +121,111 @@ export function useFilters() {
     setFilters(next);
   }
 
+  /** A filter change shows its first page, counted fresh. */
+  function narrow(changes: Partial<Filters>) {
+    const next = { ...filters, ...changes, page: 1, countedAt: undefined };
+    if (!allowsReason(next.status)) {
+      next.cause = [];
+    }
+    change(next);
+  }
+
   /** Changing the merchant resets the store (screens spec, Filters and search). */
   function pickMerchant(merchant: string | undefined) {
-    change({
-      ...filters,
+    narrow({ merchant, store: undefined, platformStoreId: undefined });
+  }
+
+  /** A card sets the status and clears the search (screens spec, Cards). */
+  function pickCard(status: string[]) {
+    narrow({ status, orderId: undefined });
+  }
+
+  /** A store chip shows that store's orders needing attention (screens spec, Cards). */
+  function pickStore(merchant: string, store: string) {
+    narrow({
       merchant,
-      store: undefined,
-      platform: undefined,
+      store,
       platformStoreId: undefined,
-      page: 1,
+      status: ["needsAttention"],
+      orderId: undefined,
     });
   }
 
-  return { filters, pickMerchant };
+  function setPeriod(period: Period) {
+    narrow({ period, date: undefined });
+  }
+
+  function setDate(date: string) {
+    narrow({ date });
+  }
+
+  function setPlatform(platform: string | undefined) {
+    narrow({ platform, platformStoreId: undefined });
+  }
+
+  function setStore(store: string | undefined) {
+    narrow({ store });
+  }
+
+  function setStatus(status: string[]) {
+    narrow({ status });
+  }
+
+  function setCause(cause: string[]) {
+    narrow({ cause });
+  }
+
+  function search(orderId: string | undefined) {
+    narrow({ orderId });
+  }
+
+  /** Keeps the merchant and the period, the page's scope (screens spec, Filters and search). */
+  function clearFilters() {
+    narrow({
+      store: undefined,
+      platform: undefined,
+      platformStoreId: undefined,
+      status: [],
+      cause: [],
+      orderId: undefined,
+    });
+  }
+
+  /** Paging keeps the count's moment, so new orders don't shift the rows between pages (API contract). */
+  function goToPage(page: number, countedAt: string) {
+    change({ ...filters, page, countedAt });
+  }
+
+  function forgetCountedAt() {
+    if (filters.countedAt !== undefined) {
+      change({ ...filters, countedAt: undefined });
+    }
+  }
+
+  function openOrder(platform: string, platformOrderId: string) {
+    change({ ...filters, order: `${platform}/${platformOrderId}` });
+  }
+
+  function closeOrder() {
+    change({ ...filters, order: undefined });
+  }
+
+  return {
+    filters,
+    pickMerchant,
+    pickCard,
+    pickStore,
+    setPeriod,
+    setDate,
+    setPlatform,
+    setStore,
+    setStatus,
+    setCause,
+    search,
+    clearFilters,
+    goToPage,
+    forgetCountedAt,
+    openOrder,
+    closeOrder,
+  };
 }
