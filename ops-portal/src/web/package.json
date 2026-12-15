@@ -4,13 +4,16 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "types": "openapi-typescript ../OpsPortal.Api/OpsPortal.Api.json -o src/api/schema.d.ts",
+    "predev": "npm run types",
     "dev": "vite",
-    "build": "eslint . && prettier --check . && tsc -b && vite build",
+    "build": "npm run types && eslint . && prettier --check . && tsc -b && vite build",
     "lint": "eslint .",
     "format": "prettier --write .",
     "preview": "vite preview"
   },
   "dependencies": {
+    "openapi-fetch": "^0.17.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
@@ -24,8 +27,9 @@
     "eslint-config-prettier": "^10.2.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.15.0",
+    "openapi-typescript": "^7.13.0",
     "prettier": "^3.10.3",
-    "typescript": "~6.0.3",
+    "typescript": "~5.9.3",
     "typescript-eslint": "^8.76.0",
     "vite": "^8.4.3"
   }

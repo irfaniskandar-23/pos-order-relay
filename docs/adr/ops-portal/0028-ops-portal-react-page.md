@@ -40,7 +40,8 @@ Microsoft's React and ASP.NET Core template does this ([Learn](https://learn.mic
 
 ### 3. Types come from the OpenAPI document, and calls go through openapi-fetch
 
-- **openapi-typescript turns `OpsPortal.Api.json` into a types file** during the build ([openapi-typescript](https://openapi-ts.dev/introduction)). It makes types only, so nothing is added to what the browser downloads.
+- **openapi-typescript turns `OpsPortal.Api.json` into a types file** during the build ([openapi-typescript](https://openapi-ts.dev/introduction)). It makes types only, so nothing is added to what the browser downloads. The types file is generated, not committed: the committed contract is `OpsPortal.Api.json`.
+- **The page builds before the API**, because the API references it, so it reads the committed document. On a laptop a DTO change reaches the page on the next build. In CI the drift check already fails if the committed document is out of date ([ADR-0027 §6](0027-ops-portal-code-structure.md#6-the-contract-with-the-react-page)).
 - **openapi-fetch makes every call typed**: the path, its parameters and the answer are checked against those types ([openapi-fetch](https://openapi-ts.dev/openapi-fetch/), about 6 kB). A renamed or misspelled field, a wrong URL or a missed `null` fails the build.
 - No Axios: openapi-fetch wraps the browser's own `fetch`.
 - The openapi-typescript project says it's in maintenance mode. That's accepted: what it produces is plain types, which keep working.
@@ -80,7 +81,7 @@ ops-portal/src/web/src/
 
 - **ESLint with `eslint-plugin-react-hooks`**, the React team's own rules, in its recommended set ([React](https://react.dev/reference/eslint-plugin-react-hooks)). `rules-of-hooks` catches a hook called inside an `if`, and `exhaustive-deps` an effect with the wrong inputs, which could call the API on every redraw.
 - **Prettier formats the code**, and `eslint-config-prettier` turns off the ESLint rules it would fight, as Prettier advises ([Prettier](https://prettier.io/docs/integrating-with-linters)). Vite's template ships Oxlint instead, which is replaced.
-- **TypeScript stays on 6.0** until typescript-eslint supports TypeScript 7, the new compiler Vite's template now uses. typescript-eslint accepts `>=4.8.4 <6.1.0`.
+- **TypeScript stays on 5.9**, the newest version every tool accepts: typescript-eslint takes `>=4.8.4 <6.1.0` and openapi-typescript `^5.x`. Vite's template now uses TypeScript 7, the new compiler. Moving up waits for both tools.
 - **`strict` is on**, so TypeScript checks `null`.
 - **The npm `build` script runs ESLint and `prettier --check` before Vite**, so `dotnet build` fails on either (§2), like `.editorconfig` for C#.
 - **What a tool can't check is in [the React code style](../../../.claude/rules/react-code-style.md)**: no `? :`, one step per line, `function` declarations, no `any`.

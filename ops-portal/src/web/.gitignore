@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Generated from OpsPortal.Api.json on every build (ADR-0028 §3)
+src/api/schema.d.ts

@@ -7,7 +7,7 @@ import tseslint from "typescript-eslint";
 
 /** ESLint with React's own hook rules; Prettier owns formatting (ADR-0028 §7). */
 export default defineConfig([
-  globalIgnores(["dist"]),
+  globalIgnores(["dist", "src/api/schema.d.ts"]),
   {
     files: ["**/*.{ts,tsx}"],
     extends: [
