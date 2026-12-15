@@ -53,14 +53,14 @@ public sealed class OrdersRequestDto : IValidatableObject
 
         bool hasPlatform = Platform is not null;
         bool hasPlatformStoreId = PlatformStoreId is not null;
-        if (hasPlatform != hasPlatformStoreId)
+        if (hasPlatformStoreId && !hasPlatform)
         {
-            yield return new ValidationResult("Platform and platformStoreId go together.", [nameof(Platform), nameof(PlatformStoreId)]);
+            yield return new ValidationResult("PlatformStoreId needs its platform.", [nameof(PlatformStoreId)]);
         }
 
-        if (hasPlatform && !merchantIsNotSetUp)
+        if (hasPlatformStoreId && !merchantIsNotSetUp)
         {
-            yield return new ValidationResult("Platform and platformStoreId need merchant=notSetUp.", [nameof(Platform)]);
+            yield return new ValidationResult("PlatformStoreId needs merchant=notSetUp.", [nameof(PlatformStoreId)]);
         }
 
         foreach (string status in Status)
