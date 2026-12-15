@@ -20,4 +20,10 @@
     <ProjectReference Include="..\..\..\shared\SafeFields\SafeFields.csproj" />
     <ProjectReference Include="..\..\..\shared\ServiceDefaults\ServiceDefaults.csproj" />
   </ItemGroup>
+  <!-- Built first; publish puts the React page in wwwroot. No DLL to link (ADR-0028 §2). -->
+  <ItemGroup>
+    <ProjectReference Include="..\web\OpsPortal.Web.esproj">
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+  </ItemGroup>
 </Project>

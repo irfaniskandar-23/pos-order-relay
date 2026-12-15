@@ -51,8 +51,9 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
-RouteHandlerBuilder landing = app.MapGet("/", () => "Hello World!");
-landing.ExcludeFromDescription();
+app.UseDefaultFiles();
+app.UseStaticFiles();
+app.MapStaticAssets();
 ControllerActionEndpointConventionBuilder controllers = app.MapControllers();
 controllers.RequireAuthorization(PortalRoles.PolicyName);
 

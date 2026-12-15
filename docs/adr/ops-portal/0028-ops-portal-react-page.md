@@ -32,7 +32,10 @@ Microsoft's React and ASP.NET Core template does this ([Learn](https://learn.mic
 - **`OpsPortal.Api` references it** with `ReferenceOutputAssembly` set to `false`: it's built first, and there's no DLL.
 - **`dotnet build PosOrderRelay.slnx` also runs `npm install` and `npm run build`** ([JavaScript project system](https://learn.microsoft.com/visualstudio/javascript/javascript-project-system-msbuild-reference)), so a TypeScript error fails the build like a C# error, locally and in CI.
 - **`dotnet publish` copies the built page into the API's `wwwroot`**, so the existing deploy uploads the API and the page together. `wwwroot` is build output and isn't committed.
-- **The ops app serves `wwwroot` as static files** and sends `/` to `index.html`.
+- **The solution file marks the project `<Build />`.** `.slnx` doesn't build a project type it doesn't know unless told to.
+- **The .NET version guard skips `.esproj` projects.** The JavaScript SDK sets a placeholder .NET version but compiles no .NET ([ADR-0001](../general/0001-platform-and-runtime.md#decision)).
+- **Node's version lives in `ops-portal/src/web/.nvmrc`**, which the workflows' `setup-node` step reads, as `global.json` pins .NET.
+- **The ops app serves `wwwroot` with `UseDefaultFiles`, `UseStaticFiles` and `MapStaticAssets`**, as Learn shows for .NET 9 and later ([Learn](https://learn.microsoft.com/aspnet/core/fundamentals/static-files#serve-default-documents)). The page has one address, so nothing falls back to `index.html`, and an unknown `/api` route still answers 404.
 - **`dotnet run` on the API also starts Vite's dev server**, so one command starts both.
 
 ### 3. Types come from the OpenAPI document, and calls go through openapi-fetch
@@ -77,6 +80,8 @@ ops-portal/src/web/src/
 
 - **ESLint with `eslint-plugin-react-hooks`**, the React team's own rules, in its recommended set ([React](https://react.dev/reference/eslint-plugin-react-hooks)). `rules-of-hooks` catches a hook called inside an `if`, and `exhaustive-deps` an effect with the wrong inputs, which could call the API on every redraw.
 - **Prettier formats the code**, and `eslint-config-prettier` turns off the ESLint rules it would fight, as Prettier advises ([Prettier](https://prettier.io/docs/integrating-with-linters)). Vite's template ships Oxlint instead, which is replaced.
+- **TypeScript stays on 6.0** until typescript-eslint supports TypeScript 7, the new compiler Vite's template now uses. typescript-eslint accepts `>=4.8.4 <6.1.0`.
+- **`strict` is on**, so TypeScript checks `null`.
 - **The npm `build` script runs ESLint and `prettier --check` before Vite**, so `dotnet build` fails on either (§2), like `.editorconfig` for C#.
 - **What a tool can't check is in [the React code style](../../../.claude/rules/react-code-style.md)**: no `? :`, one step per line, `function` declarations, no `any`.
 

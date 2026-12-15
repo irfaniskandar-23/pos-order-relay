@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.VisualStudio.JavaScript.Sdk">
+  <!-- dotnet build runs `npm run build`, so ESLint, Prettier and TypeScript fail it; publish copies dist into the API's wwwroot (ADR-0028 §2). -->
+  <PropertyGroup>
+    <StartupCommand>npm run dev</StartupCommand>
+    <BuildOutputFolder>$(MSBuildProjectDirectory)\dist</BuildOutputFolder>
+  </PropertyGroup>
+</Project>
