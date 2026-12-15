@@ -15,6 +15,11 @@ const day = new Intl.DateTimeFormat("en-GB", {
 
 const calendarDate = new Intl.DateTimeFormat("en-CA", { timeZone: malaysia });
 
+/** The Malaysian date of a moment, such as "2026-12-14". */
+export function malaysianDate(at: string) {
+  return calendarDate.format(new Date(at));
+}
+
 /** "1:02 PM" today, "Sun 14 Dec, 1:02 PM" on another day, in Malaysia time (screens spec). */
 export function formatTime(at: string, now: string) {
   const atDate = new Date(at);

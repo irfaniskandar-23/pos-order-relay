@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { FiltersBar, type FilterMerchant } from "@/components/FiltersBar";
 import { Header } from "@/components/Header";
 import {
   MerchantPicker,
@@ -36,7 +37,7 @@ export function OrdersScreen({ userId, name, role }: OrdersScreenProps) {
     );
   }
 
-  let merchants: (PickerMerchant & ChipMerchant)[] = [];
+  let merchants: (PickerMerchant & ChipMerchant & FilterMerchant)[] = [];
   if (page.merchants.data !== undefined) {
     merchants = page.merchants.data.merchants;
   }
@@ -77,6 +78,24 @@ export function OrdersScreen({ userId, name, role }: OrdersScreenProps) {
           stores={storesNeedingAttention}
           merchants={merchants}
           onPick={page.filters.pickStore}
+        />
+        <FiltersBar
+          period={filters.period}
+          date={filters.date}
+          countedAt={countedAt}
+          merchant={filters.merchant}
+          merchants={merchants}
+          store={filters.store}
+          platform={filters.platform}
+          status={filters.status}
+          orderId={filters.orderId}
+          onPeriod={page.filters.setPeriod}
+          onDate={page.filters.setDate}
+          onPlatform={page.filters.setPlatform}
+          onStore={page.filters.setStore}
+          onStatus={page.filters.setStatus}
+          onSearch={page.filters.search}
+          onClear={page.filters.clearFilters}
         />
       </main>
     </div>
