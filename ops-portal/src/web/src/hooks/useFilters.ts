@@ -1,0 +1,133 @@
+import { useEffect, useState } from "react";
+import { periods, type Period } from "@/lib/period";
+
+/** The page's filters, as named in its URL and in `GET /api/orders` (ADR-0028 §5). */
+export type Filters = {
+  period: Period;
+  date: string | undefined;
+  merchant: string | undefined;
+  store: string | undefined;
+  platform: string | undefined;
+  platformStoreId: string | undefined;
+  status: string[];
+  cause: string[];
+  orderId: string | undefined;
+  page: number;
+  order: string | undefined;
+};
+
+function readOne(params: URLSearchParams, name: string) {
+  const value = params.get(name);
+  if (value === null || value === "") {
+    return undefined;
+  }
+  return value;
+}
+
+function readPeriod(params: URLSearchParams): Period {
+  const value = params.get("period");
+  const known = periods.find((period) => period === value);
+  if (known === undefined) {
+    return "today";
+  }
+  return known;
+}
+
+function readPage(params: URLSearchParams) {
+  const page = Number(params.get("page"));
+  if (Number.isInteger(page) && page >= 1) {
+    return page;
+  }
+  return 1;
+}
+
+function readFilters(search: string): Filters {
+  const params = new URLSearchParams(search);
+  return {
+    period: readPeriod(params),
+    date: readOne(params, "date"),
+    merchant: readOne(params, "merchant"),
+    store: readOne(params, "store"),
+    platform: readOne(params, "platform"),
+    platformStoreId: readOne(params, "platformStoreId"),
+    status: params.getAll("status"),
+    cause: params.getAll("cause"),
+    orderId: readOne(params, "orderId"),
+    page: readPage(params),
+    order: readOne(params, "order"),
+  };
+}
+
+function addOne(
+  params: URLSearchParams,
+  name: string,
+  value: string | undefined,
+) {
+  if (value !== undefined) {
+    params.set(name, value);
+  }
+}
+
+/** Writes only what differs from the defaults, so a plain page has a plain address. */
+function writeSearch(filters: Filters) {
+  const params = new URLSearchParams();
+  if (filters.period !== "today") {
+    params.set("period", filters.period);
+  }
+  addOne(params, "date", filters.date);
+  addOne(params, "merchant", filters.merchant);
+  addOne(params, "store", filters.store);
+  addOne(params, "platform", filters.platform);
+  addOne(params, "platformStoreId", filters.platformStoreId);
+  for (const status of filters.status) {
+    params.append("status", status);
+  }
+  for (const cause of filters.cause) {
+    params.append("cause", cause);
+  }
+  addOne(params, "orderId", filters.orderId);
+  if (filters.page !== 1) {
+    params.set("page", String(filters.page));
+  }
+  addOne(params, "order", filters.order);
+  return params.toString();
+}
+
+/** Reads the filters from the address bar, writes them back, and follows Back and Forward (ADR-0028 §5). */
+export function useFilters() {
+  const [filters, setFilters] = useState(() =>
+    readFilters(window.location.search),
+  );
+
+  useEffect(function followBackAndForward() {
+    function onPopState() {
+      setFilters(readFilters(window.location.search));
+    }
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  function change(next: Filters) {
+    const search = writeSearch(next);
+    let address = window.location.pathname;
+    if (search !== "") {
+      address = `${address}?${search}`;
+    }
+    window.history.pushState(null, "", address);
+    setFilters(next);
+  }
+
+  /** Changing the merchant resets the store (screens spec, Filters and search). */
+  function pickMerchant(merchant: string | undefined) {
+    change({
+      ...filters,
+      merchant,
+      store: undefined,
+      platform: undefined,
+      platformStoreId: undefined,
+      page: 1,
+    });
+  }
+
+  return { filters, pickMerchant };
+}
