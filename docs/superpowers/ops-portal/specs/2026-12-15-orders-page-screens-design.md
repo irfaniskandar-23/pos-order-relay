@@ -73,7 +73,7 @@ Cards count the scope (merchant, platform, period, store), never the status or r
 Always visible, in this order:
 
 - **Search** takes a short order no. (`GF-720`), a platform order ID or a POS order no. It respects the merchant and platform; it ignores store, status and reason. A short no. repeats every day, so it's searched in the chosen period only; the two IDs are unique, so they're searched on every day.
-- **Period:** Last hour, Today, Yesterday, Last 7 days.
+- **Period:** Last hour, Today, Yesterday, Last 7 days, or **Pick a date…**, which opens a calendar of Malaysian dates up to today. A picked date replaces the period (the API's `date`), and the title names it, for example "Thursday 11 December 2026". "Show 13 December" in the empty state picks a date the same way.
 - **Platform:** All platforms, GrabFood.
 - **Store:** only with a merchant picked. Disabled, it says "Pick a merchant at the top first".
 - **Status:** All statuses; Sending, Retrying, In POS; Needs attention, then its kinds: Failed, Rejected, Waiting for setup, Stuck.

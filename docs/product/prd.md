@@ -120,8 +120,8 @@ In Phase 1 only the owner is admin, and nobody holds the support role yet, so re
 
 **IT support agent**
 
-- **US-1.** As a support agent, I want to find an order by its platform or POS order ID, so that I can tell a merchant what happened to it without asking an engineer. *(OPS-2, OPS-5)*
-- **US-2.** As a support agent, I want today's orders for a merchant, or one of its stores, grouped into In POS, Needs attention, Retrying and Processing, so that I can see at a glance whether a merchant has a problem. *(OPS-2, OPS-3)*
+- **US-1.** As a support agent, I want to find an order by its short order number, platform order ID or POS order number, so that I can tell a merchant what happened to it without asking an engineer. *(OPS-2, OPS-5)*
+- **US-2.** As a support agent, I want today's orders for a merchant, or one of its stores, grouped into Sending, Retrying, In POS and Needs attention, so that I can see at a glance whether a merchant has a problem. *(OPS-2, OPS-3)*
 - **US-3.** As a support agent, I want every failure explained in business language, with who can fix it, so that I know whether to act, tell the merchant, or escalate. *(CAT-1, OPS-5)*
 - **US-4.** As a support agent, I want to copy an evidence pack for an order, so that an escalation contains everything an engineer needs. *(OPS-6)*
 - **US-5.** As a support agent, I want orders for a store that isn't fully set up to wait rather than fail, so that finishing the setup is enough to deliver them. *(ORD-3, ORD-8)*
@@ -159,30 +159,31 @@ In Phase 1 only the owner is admin, and nobody holds the support role yet, so re
 
 ### 7.2 Ops portal page
 
-One page: a filtered, paginated table of orders, with summary cards on top and a side panel for one order. *(The names and numbers in the sketch are made up.)*
+One page: a filtered, paginated table of orders, with summary cards on top and a side panel for one order. Every screen, including the landing page, waking up, errors and no access, is in the [screens spec](../superpowers/ops-portal/specs/2026-12-15-orders-page-screens-design.md). *(The names and numbers in the sketch are made up.)*
 
 ```
-POS Order Relay · Ops                                         v1.4.2 · Reviewer
-Last order received 13:02 · Last processed 13:02 · POS down: 1 store · Counted at 13:05 [Refresh]
-┌Received 120┐┌In POS 112┐┌Needs attention 6 (1 stuck)┐┌Retrying 2┐┌Processing 0┐
-                          │ Kopitiam Bangsar 5 · Nasi PJ 1 │
-[Order ID ____] [Merchant/store ▾] [Today ▾] [Status ▾] [Cause ▾]
- Order    Store             Received  Status  Reason             │┌ GF-1043 ──────────── ✕┐
- GF-1043  Kopitiam Bangsar  12:41     Failed  POS kept failing ▸ ││ ✓ 12:41 Received      │
- GF-1051  Kopitiam Bangsar  12:44     Failed  POS kept failing ▸ ││ ✗ Attempts: POS error │
-                    ‹ 1 2 › 20 per page                           ││ ▶ Safe to re-run      │
- [Re-run all 5 matching]*                                         ││ [Evidence pack]       │
- * admin only                                                     ││ [Copy payload][Re-run]*│
+Order Relay · Ops               Malaysia time (UTC+8) · v1.4.2 · name@example.com Reviewer ▾
+Last order received 1:02 PM · Last processed 1:02 PM · POS down at 1 store · Counted at 1:05 PM [Refresh]
+Orders  Today, Sunday 14 December 2026                                   [All merchants ▾]
+┌All orders 120┐ ┌Sending 0┐┌Retrying 2┐┌In POS 112┐┌Needs attention 6 (1 stuck)┐
+                                                    │ Kopitiam Bangsar 5 · Nasi PJ 1 │
+[Search order no. or ID ___] [Today ▾] [All platforms ▾] [Store ▾] [Status ▾] [Reason ▾]
+ Status  Platform  Order no.  Store             Received  Reason     │┌ GF-1043 ─────────── ✕┐
+ Failed  GrabFood  GF-1043    Kopitiam Bangsar  12:41 PM  POS kept…  ││ ✓ 12:41 PM Received  │
+ Failed  GrabFood  GF-1051    Kopitiam Bangsar  12:44 PM  POS kept…  ││ ✗ Try 3: POS error   │
+                    ‹ 1 2 › 10 per page                              ││ ▶ Safe to re-run     │
+ [Re-run all 5 matching]*                                            ││ [Copy evidence pack] │
+ * admin only                                                        ││ [Copy][Re-run]*      │
 ```
 
 | ID | Pri | Requirement | Acceptance |
 |---|---|---|---|
 | OPS-1 | P0 | **One page, loaded on demand.** Sign-in is required. The header shows the deployed version. A system strip shows the last order received, the last order processed, how many stores' POS is down (breaker open), and "Counted at HH:MM" with a Refresh button. THE SYSTEM SHALL NOT refresh by itself. | Given the page is open, when no one clicks Refresh, then no request is sent. |
-| OPS-2 | P0 | **Filters:** order ID (platform or POS) · merchant (one POS customer) or one of its stores · time (last hour, today, yesterday, last 7 days, or a chosen date) · status (the seven statuses plus Stuck) · cause (catalog code). An order whose platform store isn't set up yet belongs to no merchant, so the merchant filter has a **Not set up** group that lists such orders by the platform's store ID. An order stays with the merchant it was processed for, even if its store moves to another merchant later. Filters are kept in the URL, so a view can be shared as a link. The time zone is one portal-wide setting, UTC+8 by default, and decides which orders belong to "today". | Given a filtered URL, when it's opened in another browser, then the same view loads. Given an order for a store that isn't set up, it's listed under Not set up and under no merchant. |
-| OPS-3 | P0 | **Summary cards** for the chosen time and merchant or store: `Received = In POS + Needs attention + Retrying + Processing`. No order is in two groups, so the cards always add up. **Needs attention** is `FAILED`, `REJECTED`, `REQUIRE_SETUP` and Stuck, with the Stuck count in red. Under it are the stores with the most orders needing attention. Clicking a card or a store sets the filter. | Given any period, the four groups sum to Received, and every merchant's Received plus Not set up's sum to the unfiltered Received. |
-| OPS-4 | P0 | **Table.** Paginated on the server. Columns: order ID, store, time received, status, and reason (the catalog's title). WHEN the chosen period has no orders, THE SYSTEM SHALL say so and link to the latest day that has orders. | Given an empty period, the page names the latest day with orders. |
-| OPS-5 | P0 | **Order panel.** Clicking a row opens a side panel, and the URL gains `?order=` with the platform and its order ID, for example `?order=grab/123-CYNKLPCVRN5`. It shows a timeline: received, queued, each attempt (time, result, reason), each edit as a new version, and each re-run ("by an admin" for reviewers). While the order is still moving, it shows the next step ("Next try at 13:05", "Waiting: POS down since 12:40"). The broken step is highlighted with the catalog's explanation, who can fix it, and whether a re-run helps. HTTP status and raw error fold open under each step. | [S6](#s6) |
-| OPS-6 | P1 | **Evidence pack.** One click copies markdown with the order's timeline, raw error, attempts, catalog entry and payload, ready to paste into an issue. It's **always masked**, because it gets forwarded. | [S9](#s9) |
+| OPS-2 | P0 | **Filters:** search by short order number, platform order ID or POS order number (a short number repeats daily, so it's searched in the chosen period only) · merchant (one POS customer), chosen at the top of the page, or one of its stores · platform · time (last hour, today, yesterday, last 7 days, or a chosen date) · status (the seven statuses plus Stuck) · reason (catalog code). An order whose platform store isn't set up yet belongs to no merchant, so the merchant filter has a **Not set up** group that lists such orders by the platform's store ID. An order stays with the merchant it was processed for, even if its store moves to another merchant later. Filters are kept in the URL, so a view can be shared as a link. The time zone is one portal-wide setting, UTC+8 by default, and decides which orders belong to "today". | Given a filtered URL, when it's opened in another browser, then the same view loads. Given an order for a store that isn't set up, it's listed under Not set up and under no merchant. |
+| OPS-3 | P0 | **Summary cards** for the chosen time and merchant or store, in the order an order moves: `All orders = Sending + Retrying + In POS + Needs attention`. No order is in two groups, so the cards always add up. The API calls All orders `received` and Sending `processing`; the page shows the plain words, because "received" and "processed" already mean other things on the page. **Needs attention** is `FAILED`, `REJECTED`, `REQUIRE_SETUP` and Stuck, with the Stuck count in red. Under it are the stores with the most orders needing attention. Clicking a card or a store sets the filter. | Given any period, the four groups sum to All orders, and every merchant's All orders plus Not set up's sum to the unfiltered All orders. |
+| OPS-4 | P0 | **Table.** Paginated on the server, 10 rows per page. Columns: status, platform, short order number, platform order ID, store, time received, and reason (the catalog's title). Times are 12-hour, Malaysia time. WHEN the chosen period has no orders, THE SYSTEM SHALL say so and link to the latest day that has orders. | Given an empty period, the page names the latest day with orders. |
+| OPS-5 | P0 | **Order panel.** Clicking a row opens a side panel, and the URL gains `?order=` with the platform and its order ID, for example `?order=grab/123-CYNKLPCVRN5`. It shows a timeline: received, queued, each attempt (time, result, reason), each edit as a new version, and each re-run ("by an admin" for reviewers). While the order is still moving, it shows the next step ("Next try at 1:05 PM", "Waiting: POS down since 12:40 PM"). The broken step is highlighted with the catalog's explanation, who can fix it, and whether a re-run helps. HTTP status and raw error fold open under each step. | [S6](#s6) |
+| OPS-6 | P1 | **Evidence pack.** One click copies markdown with the order's timeline, attempts with their trace IDs, the POS's error, catalog entry and payload, ready to paste into an issue. The server builds it, and it's **always masked**, because it gets forwarded. | [S9](#s9) |
 | OPS-7 | P1 | **Copy payload** copies what the person can see: masked for reviewers, raw for support and admin. | [S9](#s9) |
 | OPS-8 | P0 | **Masking.** Customer personal data (name, phone, address, free-text notes) is masked on the server before it reaches a reviewer's browser or an evidence pack. Each platform has a list of the fields that are **safe** to show, and every other field is masked as `[masked: N chars]`, so a field the platform adds later is masked by default. | [S9](#s9) |
 
@@ -199,7 +200,7 @@ Last order received 13:02 · Last processed 13:02 · POS down: 1 store · Counte
 
 | ID | Pri | Requirement | Acceptance |
 |---|---|---|---|
-| ACC-1 | P0 | **Sign in with a Microsoft account**, open to any Microsoft account for now. The browser holds only a session cookie, never a token. Anonymous visitors see only a landing page. | Given an anonymous visitor, no API returns order data. |
+| ACC-1 | P0 | **Sign in with a Microsoft account**, open to any Microsoft account for now. The browser holds only a session cookie, never a token. Anonymous visitors see only a landing page, which shows no order data. Signed-in people can sign out from the account menu. | Given an anonymous visitor, no API returns order data. |
 | ACC-2 | P0 | **Three roles.** **Reviewer** is the default for anyone who signs in: read-only, with personal data masked. **Support** also sees unmasked data, and nobody holds it in Phase 1. **Admin** can also re-run orders, and only the owner holds it in Phase 1. Roles are matched on the provider's user ID, never on e-mail. | Given a reviewer, every payload is masked and no re-run is possible. |
 | ACC-3 | P0 | **Only synthetic data.** All merchants and orders are seeded or simulated. No real customer data exists anywhere in the system. | — |
 
@@ -301,9 +302,11 @@ These are out of scope for Phase 1, but the design shouldn't block them:
 - Store health badges, sync rate and a 7-day trend
 - Ticking individual orders for a re-run, and marking an order "handled outside the system"
 - CSV export of a store's failed orders
+- Escalating an order to engineering from the page: one click posts its evidence pack to the engineering team's channel (for example Slack), so the whole team sees it, instead of support pasting it into a chat by hand
 - Semantic versions, release notes and a releases page ([B3](discovery.md#b3))
 - A foodpanda adapter ([ADR-0007](../adr/order-plane/0007-platform-adapters.md)), order cancellations, and accepting or rejecting orders back to the platform
 - Merchant self-service
+- An animated assistant on the landing page, once the Phase 2 assistant exists
 - Company accounts only for sign-in ([ADR-0023 §2](../adr/ops-portal/0023-ops-portal-security.md#2-roles-in-the-portal))
 
 ## 11. Risks
