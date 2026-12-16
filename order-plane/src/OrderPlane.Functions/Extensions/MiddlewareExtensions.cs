@@ -20,6 +20,15 @@ public static class MiddlewareExtensions
     }
 
     /// <summary>
+    /// Puts each HTTP reply's status code on the function's span; registered before exception handling, so it sees the 500 too.
+    /// </summary>
+    public static FunctionsApplicationBuilder UseResponseStatusOnSpan(this FunctionsApplicationBuilder builder)
+    {
+        builder.UseWhen<ResponseStatusMiddleware>(IsHttpTrigger);
+        return builder;
+    }
+
+    /// <summary>
     /// Turns an HTTP function's unhandled exception into a 500 (ADR-0026 §1).
     /// </summary>
     public static FunctionsApplicationBuilder UseHttpExceptionHandling(this FunctionsApplicationBuilder builder)
