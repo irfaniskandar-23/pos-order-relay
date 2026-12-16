@@ -11,6 +11,15 @@ public static class MiddlewareExtensions
     private const string TriggerSuffix = "Trigger";
 
     /// <summary>
+    /// Puts the trace ID on every HTTP reply (ADR-0009, decision 3).
+    /// </summary>
+    public static FunctionsApplicationBuilder UseTraceIdHeader(this FunctionsApplicationBuilder builder)
+    {
+        builder.UseWhen<TraceIdHeaderMiddleware>(IsHttpTrigger);
+        return builder;
+    }
+
+    /// <summary>
     /// Turns an HTTP function's unhandled exception into a 500 (ADR-0026 §1).
     /// </summary>
     public static FunctionsApplicationBuilder UseHttpExceptionHandling(this FunctionsApplicationBuilder builder)

@@ -261,7 +261,7 @@ Each scenario is written in EARS style ("WHEN … THE SYSTEM SHALL …"), so it 
 | SM-2 | Orders accounted for | Leading | In the demo tally, received = in the POS + failed, waiting or stuck with a reason. 0 lost, 0 duplicated. After a bulk re-run, every recoverable order is in the POS exactly once. | The demo script's final tally | Each demo run |
 | SM-3 | Time to answer "what happened to order X?" | Leading | Under 2 minutes, with no SQL and no engineer | A timed walkthrough by someone new to the system | Before Phase 1 sign-off |
 | SM-4 | Webhook acknowledgement time | Leading | p95 under 10 seconds while warm | Application Insights | Weekly |
-| SM-5 | Page load time | Leading | 3 seconds or less while warm | Application Insights | Weekly |
+| SM-5 | Page load time | Leading | 3 seconds or less while warm | The browser's developer tools, by hand | Before each demo |
 | SM-6 | Azure cost | Lagging | $0 every month | Azure Cost Management and the $1 budget alert | Monthly |
 | SM-7 | Wake budget left at month end | Lagging | 25% or more of the relay database's free allowance | The free-amount-remaining metric | Monthly |
 
@@ -308,6 +308,7 @@ These are out of scope for Phase 1, but the design shouldn't block them:
 - Merchant self-service
 - An animated assistant on the landing page, once the Phase 2 assistant exists
 - Company accounts only for sign-in ([ADR-0023 §2](../adr/ops-portal/0023-ops-portal-security.md#2-roles-in-the-portal))
+- Browser telemetry: the page's JavaScript errors and load times in Application Insights, joined to the API call they caused, through a separate browser resource with its own daily cap. Until then, the page catches a crash with a "Something went wrong" screen and reports nothing.
 
 ## 11. Risks
 

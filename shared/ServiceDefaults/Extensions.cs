@@ -1,3 +1,4 @@
+using Azure.Monitor.OpenTelemetry.Exporter;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Http;
@@ -6,6 +7,7 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.ServiceDiscovery;
 using OpenTelemetry;
+using OpenTelemetry.Instrumentation.AspNetCore;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Trace;
 
@@ -18,10 +20,13 @@ public static class Extensions
 {
     private const string HealthEndpointPath = "/health";
     private const string AlivenessEndpointPath = "/alive";
+    private const string OtlpEndpointSetting = "OTEL_EXPORTER_OTLP_ENDPOINT";
+    private const string AppInsightsSetting = "APPLICATIONINSIGHTS_CONNECTION_STRING";
 
-    public static TBuilder AddServiceDefaults<TBuilder>(this TBuilder builder) where TBuilder : IHostApplicationBuilder
+    /// <summary>Telemetry, health checks and service discovery; the order plane's host traces its requests itself (ADR-0009, decision 3).</summary>
+    public static TBuilder AddServiceDefaults<TBuilder>(this TBuilder builder, IncomingRequests incomingRequests = IncomingRequests.TracedHere) where TBuilder : IHostApplicationBuilder
     {
-        builder.ConfigureOpenTelemetry();
+        builder.ConfigureOpenTelemetry(incomingRequests);
 
         builder.AddDefaultHealthChecks();
 
@@ -46,13 +51,15 @@ public static class Extensions
         return builder;
     }
 
-    public static TBuilder ConfigureOpenTelemetry<TBuilder>(this TBuilder builder) where TBuilder : IHostApplicationBuilder
+    public static TBuilder ConfigureOpenTelemetry<TBuilder>(this TBuilder builder, IncomingRequests incomingRequests) where TBuilder : IHostApplicationBuilder
     {
         builder.Logging.AddOpenTelemetry(logging =>
         {
             logging.IncludeFormattedMessage = true;
             logging.IncludeScopes = true;
         });
+
+        string applicationName = builder.Environment.ApplicationName;
 
         builder.Services.AddOpenTelemetry()
             .WithMetrics(metrics =>
@@ -61,40 +68,61 @@ public static class Extensions
                     .AddHttpClientInstrumentation()
                     .AddRuntimeInstrumentation();
             })
-            .WithTracing(tracing =>
-            {
-                tracing.AddSource(builder.Environment.ApplicationName)
-                    .AddAspNetCoreInstrumentation(tracing =>
-                        // Exclude health check requests from tracing
-                        tracing.Filter = context =>
-                            !context.Request.Path.StartsWithSegments(HealthEndpointPath)
-                            && !context.Request.Path.StartsWithSegments(AlivenessEndpointPath)
-                    )
-                    // Uncomment the following line to enable gRPC instrumentation (requires the OpenTelemetry.Instrumentation.GrpcNetClient package)
-                    //.AddGrpcClientInstrumentation()
-                    .AddHttpClientInstrumentation();
-            });
+            .WithTracing(tracing => AddTracing(tracing, applicationName, incomingRequests));
 
         builder.AddOpenTelemetryExporters();
 
         return builder;
     }
 
+    /// <summary>
+    /// A host in front of the app already traces each request it forwards; tracing it here too would count it twice.
+    /// <see href="https://learn.microsoft.com/azure/azure-functions/opentelemetry-howto#duplicate-request-telemetry"/>
+    /// </summary>
+    private static void AddTracing(TracerProviderBuilder tracing, string applicationName, IncomingRequests incomingRequests)
+    {
+        tracing.AddSource(applicationName);
+        tracing.AddHttpClientInstrumentation();
+
+        if (incomingRequests == IncomingRequests.TracedHere)
+        {
+            tracing.AddAspNetCoreInstrumentation(SkipHealthChecks);
+        }
+    }
+
+    private static void SkipHealthChecks(AspNetCoreTraceInstrumentationOptions options)
+    {
+        options.Filter = IsNotHealthCheck;
+    }
+
+    private static bool IsNotHealthCheck(HttpContext context)
+    {
+        PathString path = context.Request.Path;
+        if (path.StartsWithSegments(HealthEndpointPath))
+        {
+            return false;
+        }
+
+        return !path.StartsWithSegments(AlivenessEndpointPath);
+    }
+
+    /// <summary>
+    /// What is measured is set above; each environment only picks where it goes: Aspire's dashboard or Application Insights.
+    /// The exporter, never the distro, which would add its own instrumentation (ADR-0009, decision 3).
+    /// </summary>
     private static TBuilder AddOpenTelemetryExporters<TBuilder>(this TBuilder builder) where TBuilder : IHostApplicationBuilder
     {
-        bool useOtlpExporter = !string.IsNullOrWhiteSpace(builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]);
-
+        bool useOtlpExporter = !string.IsNullOrWhiteSpace(builder.Configuration[OtlpEndpointSetting]);
         if (useOtlpExporter)
         {
             builder.Services.AddOpenTelemetry().UseOtlpExporter();
         }
 
-        // Uncomment the following lines to enable the Azure Monitor exporter (requires the Azure.Monitor.OpenTelemetry.AspNetCore package)
-        //if (!string.IsNullOrEmpty(builder.Configuration["APPLICATIONINSIGHTS_CONNECTION_STRING"]))
-        //{
-        //    builder.Services.AddOpenTelemetry()
-        //       .UseAzureMonitor();
-        //}
+        bool useAzureMonitorExporter = !string.IsNullOrWhiteSpace(builder.Configuration[AppInsightsSetting]);
+        if (useAzureMonitorExporter)
+        {
+            builder.Services.AddOpenTelemetry().UseAzureMonitorExporter();
+        }
 
         return builder;
     }

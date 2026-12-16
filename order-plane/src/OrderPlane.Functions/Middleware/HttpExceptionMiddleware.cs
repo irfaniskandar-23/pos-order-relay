@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Azure.Functions.Worker;
@@ -29,8 +30,25 @@ internal sealed class HttpExceptionMiddleware(ILogger<HttpExceptionMiddleware> l
         catch (Exception exception)
         {
             logger.LogError(exception, "Request failed: {ExceptionType}", exception.GetType().Name);
+            MarkSpanFailed(exception);
             context.GetInvocationResult().Value = CreateServerError();
         }
+    }
+
+    /// <summary>
+    /// The exception is caught here, so the span would otherwise look successful in Application Insights.
+    /// <see href="https://opentelemetry.io/docs/specs/otel/trace/exceptions/"/>
+    /// </summary>
+    private static void MarkSpanFailed(Exception exception)
+    {
+        Activity? span = Activity.Current;
+        if (span is null)
+        {
+            return;
+        }
+
+        span.SetStatus(ActivityStatusCode.Error, exception.GetType().Name);
+        span.AddException(exception);
     }
 
     /// <summary>

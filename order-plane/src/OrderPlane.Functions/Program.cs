@@ -4,8 +4,9 @@ using Microsoft.Extensions.Hosting;
 FunctionsApplicationBuilder builder = FunctionsApplication.CreateBuilder(args);
 
 builder.ConfigureFunctionsWebApplication();
-builder.AddServiceDefaults();
+builder.AddWorkerTelemetry();
 builder.AddKeyVaultSecrets();
+builder.UseTraceIdHeader();
 builder.UseHttpExceptionHandling();
 builder.UseGrabTokenCheck();
 builder.UseRequestShapeCheck();

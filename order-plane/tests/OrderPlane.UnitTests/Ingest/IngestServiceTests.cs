@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using GrabOrders;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using OrderPlane.Functions.Core.Ingest;
 using OrderPlane.Functions.Core.Outbox;
@@ -41,6 +43,20 @@ public sealed class IngestServiceTests
 
         Assert.Equal(IngestOutcome.Unreadable, outcome);
         Assert.Equal(0, _unitOfWork.Runs);
+    }
+
+    /// <summary>
+    /// A support question about one order leads to its trace (architecture §8).
+    /// </summary>
+    [Fact]
+    public async Task The_orders_key_is_put_on_the_current_span()
+    {
+        using var span = new Activity("webhook");
+        span.Start();
+
+        await Ingest(Grab, GrabOrderSamples.NewOrder(OrderId));
+
+        Assert.Equal($"{Grab}:{OrderId}", span.GetTagItem(OrderKeyTag.Name));
     }
 
     [Fact]
