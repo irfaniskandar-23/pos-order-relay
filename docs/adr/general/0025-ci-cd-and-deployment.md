@@ -1,7 +1,7 @@
 # ADR-0025: CI/CD and deployment: test in containers, deploy only what changed, straight to live
 
 - **Status:** Accepted
-- **Date:** 2026-12-04. Revised 2026-12-05: the build checks the Bicep, §5 corrects what the previewer needs, §6 lists everything the bootstrap script sets up, §4 adds the root build files and counts changes since the last deploy that succeeded, and §8 decides how each build is identified ([Q13](../../open-questions.md)). Revised 2026-12-06: the relay database's migrations joined the deploy order (§4). Revised 2026-12-09: the bootstrap script creates the SQL admin group (§6). Revised 2026-12-10: each pull request gets its reviewer, assignee and label automatically (§9), and a second required check makes the merge checklist mandatory (§10). Later the same day: CI-only pull requests skip the scenario tests (§1).
+- **Date:** 2026-12-04. Revised 2026-12-05: the build checks the Bicep, §5 corrects what the previewer needs, §6 lists everything the bootstrap script sets up, §4 adds the root build files and counts changes since the last deploy that succeeded, and §8 decides how each build is identified ([Q13](../../open-questions.md)). Revised 2026-12-06: the relay database's migrations joined the deploy order (§4). Revised 2026-12-09: the bootstrap script creates the SQL admin group (§6). Revised 2026-12-10: each pull request gets its reviewer, assignee and label automatically (§9), and a second required check makes the merge checklist mandatory (§10). Later the same day: CI-only pull requests skip the scenario tests (§1). Revised 2026-12-17: the scenario tests can be paused (§1).
 - **Deciders:** Project owner
 
 ## Context
@@ -38,6 +38,7 @@ Problem [B3](../../product/discovery.md#b3) describes today's delivery:
 - **Everything runs on GitHub's Linux runners, in throwaway containers** ([ADR-0009](0009-local-development.md)). No test runs in Azure. GitHub's Windows runners can't run the Linux containers for SQL Server and the Service Bus emulator.
 - **Docs-only pull requests run only the link check.** A first job, `what-changed`, lists the pull request's files. If every file is under `docs/` or ends in `.md`, the build and test jobs are skipped.
 - **CI-only pull requests skip the scenario tests, but still build.** If every non-docs file is on a short list of CI files the scenario tests never use, the build runs (it runs the CI scripts' own tests) and the scenario tests don't. The list is `.github/scripts/`, `.github/CODEOWNERS`, `.github/labeler.yml`, `pull-request-details.yml` and `merge-checklist.yml`. It names what may skip rather than what must run, so the scenario tests' own workflow and setup action always run them, and so does a new CI file until it's added to the list.
+- **The scenario tests can be paused** with the repository variable `SCENARIO_TESTS_PAUSED` set to `true`, in pull requests and in the deploy. The build, unit tests and API tests still gate every merge. The owner paused them on 2026-12-17, so merges and deploys stay fast while telemetry is tuned; setting the variable to `false` turns them back on.
 - **CodeQL**, GitHub's free code-security scan for public repositories, is switched on in the repository settings. It reports findings in the Security tab without blocking a merge.
 
 ### 2. One required check: `all-checks-passed`

@@ -75,8 +75,11 @@ jobs:
       - run: python3 -m unittest discover -s .github/scripts
       - run: dotnet test --project order-plane/tests/OrderPlane.UnitTests --configuration Release --no-build
       - run: dotnet test --project ops-portal/tests/OpsPortal.ApiTests --configuration Release --no-build
+      # Skipped while the SCENARIO_TESTS_PAUSED repository variable is true (ADR-0025 §1).
       - uses: ./.github/actions/prepare-scenario-tests
+        if: vars.SCENARIO_TESTS_PAUSED != 'true'
       - run: dotnet test --project aspire/ScenarioTests --configuration Release --no-build
+        if: vars.SCENARIO_TESTS_PAUSED != 'true'
       # --no-build: the files deployed are the ones the tests ran.
       - name: Publish the three apps
         run: |
