@@ -156,6 +156,9 @@ resource orderPlane 'Microsoft.Web/sites@2024-11-01' = {
       Aspire__Azure__Messaging__ServiceBus__servicebus__FullyQualifiedNamespace: '${serviceBus.name}.servicebus.windows.net'
       // The live mock POS. The trailing slash keeps the client's relative 'orders' path (ADR-0003 §7).
       Pos__BaseAddress: 'https://${mockPos.properties.defaultHostName}/'
+      // Where the host and the worker send telemetry, and the app's role name there (ADR-0009, decision 3).
+      APPLICATIONINSIGHTS_CONNECTION_STRING: appInsights.properties.ConnectionString
+      OTEL_SERVICE_NAME: orderPlaneRoleName
     }
   }
 
@@ -354,6 +357,38 @@ resource relay 'Microsoft.Sql/servers/databases@2023-08-01' = {
 }
 
 // Where alerts are e-mailed. Created by infra/bootstrap.ps1, so no address is stored here.
+// --- Telemetry: one Application Insights for both apps, told apart by role name (ADR-0008, ADR-0009) ---
+
+// Application Insights is billed through this workspace. The cap spreads the 5 GB free a month over 31 days;
+// past it, telemetry stops until the next day instead of billing (https://learn.microsoft.com/azure/azure-monitor/logs/daily-cap).
+// Bicep has no decimal literal, so the cap is parsed from text.
+resource telemetryWorkspace 'Microsoft.OperationalInsights/workspaces@2025-02-01' = {
+  name: 'telemetry-${uniqueCode}'
+  location: location
+  properties: {
+    sku: {
+      name: 'PerGB2018'
+    }
+    retentionInDays: 90
+    workspaceCapping: {
+      dailyQuotaGb: json('0.16')
+    }
+  }
+}
+
+// The order plane's role name in Application Insights; its failure alert filters on it.
+var orderPlaneRoleName = 'order-plane'
+
+resource appInsights 'Microsoft.Insights/components@2020-02-02' = {
+  name: 'app-insights-${uniqueCode}'
+  location: location
+  kind: 'web'
+  properties: {
+    Application_Type: 'web'
+    WorkspaceResourceId: telemetryWorkspace.id
+  }
+}
+
 resource alerts 'Microsoft.Insights/actionGroups@2023-01-01' existing = {
   name: 'pos-order-relay-alerts'
 }
@@ -469,6 +504,51 @@ resource queueAlertRules 'Microsoft.Insights/metricAlerts@2018-03-01' = [
   }
 ]
 
+// Flex Consumption has no platform metric for failed executions, so this watches Application Insights'
+// failed requests for the order plane only: one time series, inside the free allowance (ADR-0003 §10)
+// (https://learn.microsoft.com/azure/azure-monitor/app/metrics-overview#failed-requests-requestsfailed).
+resource functionFailuresAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = {
+  name: 'order-plane-failures'
+  location: 'global'
+  properties: {
+    description: 'An order plane function failed, such as a sweep, the daily check or a processor run. Search Application Insights for the failed requests.'
+    severity: 2
+    enabled: true
+    scopes: [
+      appInsights.id
+    ]
+    evaluationFrequency: 'PT5M'
+    windowSize: 'PT5M'
+    criteria: {
+      'odata.type': 'Microsoft.Azure.Monitor.SingleResourceMultipleMetricCriteria'
+      allOf: [
+        {
+          criterionType: 'StaticThresholdCriterion'
+          name: 'failed-requests'
+          metricName: 'requests/failed'
+          dimensions: [
+            {
+              name: 'cloud/roleName'
+              operator: 'Include'
+              values: [
+                orderPlaneRoleName
+              ]
+            }
+          ]
+          operator: 'GreaterThan'
+          threshold: 0
+          timeAggregation: 'Count'
+        }
+      ]
+    }
+    actions: [
+      {
+        actionGroupId: alerts.id
+      }
+    ]
+  }
+}
+
 // --- Ops portal and mock POS: two web apps on one free F1 plan ---
 
 // This project's own F1 plan, so the apps don't share another project's CPU and memory limits.
@@ -523,6 +603,8 @@ resource opsPortal 'Microsoft.Web/sites@2024-11-01' = {
     properties: union(
       {
         ConnectionStrings__relay: 'Server=tcp:${sqlServer.properties.fullyQualifiedDomainName},1433;Database=${relay.name};Authentication=Active Directory Managed Identity;User Id=${opsPortalIdentity.properties.clientId};Encrypt=True;Connect Timeout=60'
+        APPLICATIONINSIGHTS_CONNECTION_STRING: appInsights.properties.ConnectionString
+        OTEL_SERVICE_NAME: 'ops-portal-api'
       },
       empty(opsPortalSignInClientId) ? {} : {
         MICROSOFT_PROVIDER_AUTHENTICATION_SECRET: '@Microsoft.KeyVault(VaultName=${vault.name};SecretName=OpsPortal--SignInSecret)'
