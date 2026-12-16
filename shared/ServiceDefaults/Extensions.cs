@@ -26,11 +26,13 @@ public static class Extensions
     private const string SentryDsnSetting = "Sentry:Dsn";
     private const string TokenLibraryLogs = "Azure.Identity";
     private const string SqlTextLogs = "Microsoft.EntityFrameworkCore.Database.Command";
+    private const string AzureSdkLogs = "Azure.Core";
+    private const string HttpClientLogs = "System.Net.Http.HttpClient";
 
-    /// <summary>Telemetry, health checks and service discovery; the order plane's host traces its requests itself (ADR-0009, decision 3).</summary>
-    public static TBuilder AddServiceDefaults<TBuilder>(this TBuilder builder, IncomingRequests incomingRequests = IncomingRequests.TracedHere) where TBuilder : IHostApplicationBuilder
+    /// <summary>Telemetry, health checks and service discovery (ADR-0009, decision 3).</summary>
+    public static TBuilder AddServiceDefaults<TBuilder>(this TBuilder builder) where TBuilder : IHostApplicationBuilder
     {
-        builder.ConfigureOpenTelemetry(incomingRequests);
+        builder.ConfigureOpenTelemetry();
 
         builder.AddDefaultHealthChecks();
 
@@ -55,7 +57,7 @@ public static class Extensions
         return builder;
     }
 
-    public static TBuilder ConfigureOpenTelemetry<TBuilder>(this TBuilder builder, IncomingRequests incomingRequests) where TBuilder : IHostApplicationBuilder
+    public static TBuilder ConfigureOpenTelemetry<TBuilder>(this TBuilder builder) where TBuilder : IHostApplicationBuilder
     {
         builder.Logging.AddOpenTelemetry(logging =>
         {
@@ -73,7 +75,7 @@ public static class Extensions
                     .AddHttpClientInstrumentation()
                     .AddRuntimeInstrumentation();
             })
-            .WithTracing(tracing => AddTracing(tracing, applicationName, incomingRequests));
+            .WithTracing(tracing => AddTracing(tracing, applicationName));
 
         builder.AddOpenTelemetryExporters();
 
@@ -81,27 +83,24 @@ public static class Extensions
     }
 
     /// <summary>
-    /// Token fetches and SQL text log at Information on every call; the SQL span already records the SQL.
+    /// Token fetches, SQL text, Azure SDK requests and HttpClient steps log at Information on every call; their spans already record them.
     /// </summary>
     private static void QuietNoisyLibraries(ILoggingBuilder logging)
     {
         logging.AddFilter(TokenLibraryLogs, LogLevel.Warning);
         logging.AddFilter(SqlTextLogs, LogLevel.Warning);
+        logging.AddFilter(AzureSdkLogs, LogLevel.Warning);
+        logging.AddFilter(HttpClientLogs, LogLevel.Warning);
     }
 
     /// <summary>
-    /// A host in front of the app already traces each request it forwards; tracing it here too would count it twice.
-    /// <see href="https://learn.microsoft.com/azure/azure-functions/opentelemetry-howto#duplicate-request-telemetry"/>
+    /// The app traces its own requests, also in the Functions worker, whose host sends nothing to Sentry (ADR-0009, decision 3).
     /// </summary>
-    private static void AddTracing(TracerProviderBuilder tracing, string applicationName, IncomingRequests incomingRequests)
+    private static void AddTracing(TracerProviderBuilder tracing, string applicationName)
     {
         tracing.AddSource(applicationName);
         tracing.AddHttpClientInstrumentation(SkipPlumbingCalls);
-
-        if (incomingRequests == IncomingRequests.TracedHere)
-        {
-            tracing.AddAspNetCoreInstrumentation(SkipHealthChecks);
-        }
+        tracing.AddAspNetCoreInstrumentation(SkipHealthChecks);
     }
 
     private static void SkipHealthChecks(AspNetCoreTraceInstrumentationOptions options)

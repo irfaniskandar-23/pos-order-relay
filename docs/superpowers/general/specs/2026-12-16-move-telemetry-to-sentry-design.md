@@ -13,7 +13,7 @@ Application Insights received every trace, but finding one order's journey in it
 
 - **Both apps send to Sentry**, one project each: `order-plane` and `ops-portal-api`. OpenTelemetry still makes every span; only the destination changes.
 - **`ServiceDefaults`** swaps the Azure Monitor exporter for Sentry's OTLP exporter and Sentry's SDK, switched on by `Sentry:Dsn`. Sentry's own calls aren't traced.
-- **The Functions host** sends its request spans and logs to the same project, through OTLP settings that Bicep builds from the DSN.
+- **The Functions host** sends nothing to Sentry: its noise stays out, and the worker traces each request itself.
 - **Bicep** drops Application Insights, its workspace and the function-failure alert. It takes each DSN as a parameter from a GitHub repository variable: `SENTRY_DSN_ORDER_PLANE` and `SENTRY_DSN_OPS_PORTAL`.
 - **Function failures alert through Sentry:** each project's default rule e-mails the owner on a high-priority Issue.
 

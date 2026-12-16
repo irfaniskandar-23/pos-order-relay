@@ -24,13 +24,6 @@ param sentryOpsPortalDsn string = ''
 // Site and storage names are global in Azure, so each ends with a code unique to this resource group.
 var uniqueCode = uniqueString(resourceGroup().id)
 
-// A DSN reads https://<key>@<host>/<project>; the Functions host's OTLP settings need its three parts
-// (https://docs.sentry.io/concepts/otlp/).
-var sentryOrderPlaneDsnParts = split(replace(sentryOrderPlaneDsn, 'https://', ''), '@')
-var sentryOrderPlaneKey = first(sentryOrderPlaneDsnParts)
-var sentryOrderPlaneHost = first(split(last(sentryOrderPlaneDsnParts), '/'))
-var sentryOrderPlaneProject = last(split(last(sentryOrderPlaneDsnParts), '/'))
-
 // The .NET version has one home, Directory.Build.props (ADR-0001 decision 3). Bicep reads it from
 // there, so the apps in Azure run the version they were built for: 'net10.0' gives '10.0'.
 var buildProps = loadTextContent('../Directory.Build.props')
@@ -174,13 +167,8 @@ resource orderPlane 'Microsoft.Web/sites@2024-11-01' = {
       // The app's name in Sentry (ADR-0009, decision 3).
       OTEL_SERVICE_NAME: 'order-plane'
     }, empty(sentryOrderPlaneDsn) ? {} : {
-      // The worker's errors, logs and spans (ADR-0009, decision 3).
+      // The worker's errors, logs and spans. The Functions host sends nothing, to keep its noise out (ADR-0009, decision 3).
       Sentry__Dsn: sentryOrderPlaneDsn
-      // The host's own request spans and logs, sent to Sentry's OTLP endpoint, built from the same DSN
-      // (https://learn.microsoft.com/azure/azure-functions/opentelemetry-howto#configure-application-settings).
-      OTEL_EXPORTER_OTLP_ENDPOINT: 'https://${sentryOrderPlaneHost}/api/${sentryOrderPlaneProject}/integration/otlp'
-      OTEL_EXPORTER_OTLP_HEADERS: 'x-sentry-auth=sentry sentry_key=${sentryOrderPlaneKey}'
-      OTEL_EXPORTER_OTLP_PROTOCOL: 'http/protobuf'
     })
   }
 
