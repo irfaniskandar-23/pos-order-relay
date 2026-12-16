@@ -259,7 +259,9 @@ Every arrow between our own resources uses **managed identity**. The mock POS's 
 
 ## 8. Observability
 
-- **Tracing.** Every function and the ops API use OpenTelemetry and export to Application Insights. Each order's key is attached to its spans. An outbox row carries its trace context, so a message the sweep sends later joins the original trace. Locally, the same telemetry appears in the Aspire dashboard.
+- **Tracing.** Every function and the ops API use OpenTelemetry and export to one shared Application Insights resource, where each app has its own role name ([ADR-0009](../adr/general/0009-local-development.md#decision) decision 3). Locally, the same telemetry appears in the Aspire dashboard.
+  - **One order is one trace.** Grab sends no `traceparent`, so the webhook's run starts the trace. An outbox row carries its trace context, and so does the Service Bus message, so the processor's run, its scheduled retries and a message the sweep sends later all join the original trace.
+  - **Each span that works on an order carries its key** as the `order.key` tag, for example `grab:123-CYNKLPCVRN5`, so a support question about one order leads to its trace. Each POS attempt also stores its trace ID in `ProcessingResults` ([data model](data-model.md#dboprocessingresults)).
 - **Logging platform calls**, following Grab's troubleshooting guide ("partners should log all API calls… at the very least… the X-Request-ID or X-Grabkit-Grab-RequestId values in the response headers", [GrabFood API v1.1.3](https://developer.grab.com/docs/grabfood/api/v1-1-3#tag/troubleshooting)).
   - **Incoming webhooks:** log the request headers, except `Authorization`, which holds our token.
   - **Calls we make to Grab's APIs**, which start after Phase 1 with accepting and rejecting orders: log `X-Request-ID` and `X-Grabkit-Grab-RequestId` from every response.
