@@ -6,6 +6,7 @@ FunctionsApplicationBuilder builder = FunctionsApplication.CreateBuilder(args);
 builder.ConfigureFunctionsWebApplication();
 builder.AddWorkerTelemetry();
 builder.AddKeyVaultSecrets();
+builder.UseTraceIdHeader();
 builder.UseHttpExceptionHandling();
 builder.UseGrabTokenCheck();
 builder.UseRequestShapeCheck();
