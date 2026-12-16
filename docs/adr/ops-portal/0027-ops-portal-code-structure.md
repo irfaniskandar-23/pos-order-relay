@@ -1,7 +1,7 @@
 # ADR-0027: Ops portal: code structure, data access, access checks and errors
 
 - **Status:** Accepted
-- **Date:** 2026-12-12. Revised 2026-12-12: how the API is tested (§7), and error bodies carry the trace ID (§4); the pattern folders and laptop sign-in (§1, §3); the DTO fields point to the API contract (§6). Revised 2026-12-13: the catalog lookup reads `shared/ErrorCatalog`. Revised 2026-12-14: middleware sets the signed-in user once per request (§1); the API's OpenAPI document (§6). Revised 2026-12-15: the React page's tests come after its code (§7).
+- **Date:** 2026-12-12. Revised 2026-12-12: how the API is tested (§7), and error bodies carry the trace ID (§4); the pattern folders and laptop sign-in (§1, §3); the DTO fields point to the API contract (§6). Revised 2026-12-13: the catalog lookup reads `shared/ErrorCatalog`. Revised 2026-12-14: middleware sets the signed-in user once per request (§1); the API's OpenAPI document (§6). Revised 2026-12-15: the React page's tests come after its code (§7). Revised 2026-12-16: every response carries the `Trace-Id` header (§4).
 - **Deciders:** Project owner
 
 ## Context
@@ -80,7 +80,7 @@ OpsPortal.Api/
 ### 4. Errors: Problem Details, never a stack trace
 
 - **`AddProblemDetails` and the built-in exception handler** turn any unhandled exception into a `500` in the standard Problem Details shape ([Learn](https://learn.microsoft.com/aspnet/core/fundamentals/error-handling-api)). The browser never gets a stack trace.
-- **The response carries no exception text outside Development.** The trace ID that ties a failure to its logs is already on every request ([ADR-0009](../general/0009-local-development.md)). ASP.NET Core's Problem Details already returns it as `traceId` in every error body, so support staff can quote it. Returning it on successful responses too is [Q19](../../open-questions.md).
+- **The response carries no exception text outside Development.** The trace ID that ties a failure to its logs is already on every request ([ADR-0009](../general/0009-local-development.md)). ASP.NET Core's Problem Details already returns it as `traceId` in every error body, so support staff can quote it. Every response, successful or not, also carries it in the `Trace-Id` header ([ADR-0009](../general/0009-local-development.md#decision) decision 3).
 
 ### 5. Wiring: dependency injection
 

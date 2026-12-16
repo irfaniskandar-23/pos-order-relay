@@ -13,6 +13,14 @@ param opsPortalSignInClientId string = ''
 @description('The owner\'s portal user ID, aad|<directory-id>|<object-id>, read from /api/me after signing in (ADR-0023 §2).')
 param opsPortalAdminUserId string = ''
 
+@secure()
+@description('The order plane\'s Sentry DSN, from the SENTRY_DSN_ORDER_PLANE repository variable. Empty: telemetry stays off (ADR-0009, decision 3).')
+param sentryOrderPlaneDsn string = ''
+
+@secure()
+@description('The ops portal\'s Sentry DSN, from the SENTRY_DSN_OPS_PORTAL repository variable. Empty: telemetry stays off (ADR-0009, decision 3).')
+param sentryOpsPortalDsn string = ''
+
 // Site and storage names are global in Azure, so each ends with a code unique to this resource group.
 var uniqueCode = uniqueString(resourceGroup().id)
 
@@ -127,7 +135,7 @@ resource orderPlane 'Microsoft.Web/sites@2024-11-01' = {
 
   resource settings 'config' = {
     name: 'appsettings'
-    properties: {
+    properties: union({
       // The Functions host signs in to its storage with the app's identity, with no key
       // (https://learn.microsoft.com/azure/azure-functions/manage-connections#define-connections).
       AzureWebJobsStorage__accountName: storage.name
@@ -156,7 +164,12 @@ resource orderPlane 'Microsoft.Web/sites@2024-11-01' = {
       Aspire__Azure__Messaging__ServiceBus__servicebus__FullyQualifiedNamespace: '${serviceBus.name}.servicebus.windows.net'
       // The live mock POS. The trailing slash keeps the client's relative 'orders' path (ADR-0003 §7).
       Pos__BaseAddress: 'https://${mockPos.properties.defaultHostName}/'
-    }
+      // The app's name in Sentry (ADR-0009, decision 3).
+      OTEL_SERVICE_NAME: 'order-plane'
+    }, empty(sentryOrderPlaneDsn) ? {} : {
+      // The worker's errors, logs and spans. The Functions host sends nothing, to keep its noise out (ADR-0009, decision 3).
+      Sentry__Dsn: sentryOrderPlaneDsn
+    })
   }
 
   // No publish profiles: deploys sign in through Entra ID (ADR-0025 §6).
@@ -523,6 +536,10 @@ resource opsPortal 'Microsoft.Web/sites@2024-11-01' = {
     properties: union(
       {
         ConnectionStrings__relay: 'Server=tcp:${sqlServer.properties.fullyQualifiedDomainName},1433;Database=${relay.name};Authentication=Active Directory Managed Identity;User Id=${opsPortalIdentity.properties.clientId};Encrypt=True;Connect Timeout=60'
+        OTEL_SERVICE_NAME: 'ops-portal-api'
+      },
+      empty(sentryOpsPortalDsn) ? {} : {
+        Sentry__Dsn: sentryOpsPortalDsn
       },
       empty(opsPortalSignInClientId) ? {} : {
         MICROSOFT_PROVIDER_AUTHENTICATION_SECRET: '@Microsoft.KeyVault(VaultName=${vault.name};SecretName=OpsPortal--SignInSecret)'

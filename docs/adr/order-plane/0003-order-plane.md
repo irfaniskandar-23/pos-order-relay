@@ -1,7 +1,7 @@
 # ADR-0003: Order plane: transactional outbox, latest version wins, automatic recovery
 
 - **Status:** Accepted
-- **Date:** 2026-11-30. Revised 2026-12-08: the mock POS action item and its test case follow the mock POS as built ([ADR-0021](0021-order-plane-testing.md)); a POS 400 is `REJECTED` like 422 (§7). Revised 2026-12-10: the sweep leaves just-written rows to their writer (§5); the daily check alerts through a queue, and the function-failure alert waits for Application Insights (§10) ([M2](../../superpowers/order-plane/specs/2026-12-10-m2-recovery-design.md)). Revised 2026-12-11: the owner adds the namespace lock by hand (§9). Revised 2026-12-13: a call that never connects is `POS_UNREACHABLE`, and a 404 stays `POS_ERROR` (§7). Revised 2026-12-16: the evidence pack is dropped from the ops portal, so the stored results serve the order panel only.
+- **Date:** 2026-11-30. Revised 2026-12-08: the mock POS action item and its test case follow the mock POS as built ([ADR-0021](0021-order-plane-testing.md)); a POS 400 is `REJECTED` like 422 (§7). Revised 2026-12-10: the sweep leaves just-written rows to their writer (§5); the daily check alerts through a queue, and the function-failure alert waits for Application Insights (§10) ([M2](../../superpowers/order-plane/specs/2026-12-10-m2-recovery-design.md)). Revised 2026-12-11: the owner adds the namespace lock by hand (§9). Revised 2026-12-13: a call that never connects is `POS_UNREACHABLE`, and a 404 stays `POS_ERROR` (§7). Revised 2026-12-16: the evidence pack is dropped from the ops portal, so the stored results serve the order panel only; the function-failure alert comes from Sentry (§10).
 - **Deciders:** Project owner
 - **Merges:** the former ADR-0003 (message queue, 2026-10-30), ADR-0011 (latest version wins, 2026-11-19), ADR-0019 (statuses, retries and recovery, 2026-11-28) and ADR-0020 (duplicates and concurrency, 2026-11-28). Their rejected alternatives are kept below.
 
@@ -308,7 +308,7 @@ All alerts are free metric alerts.
 | `ScheduledMessages` stays high for more than 5 minutes | Orders are waiting on retries or on a POS that's down. Active messages stay low during an outage, because the waiting orders are scheduled. |
 | `DeadletteredMessages` is above 0 | Our side is failing |
 | `ActiveMessages` on the `daily-check-alerts` queue is above 0 | The daily check found Stuck orders or a high failure rate |
-| Function failures | Includes failed sweeps and a failed daily check, so orders stuck in `RECEIVED` raise an alert within minutes. **Waits for Application Insights** ([Q17](../../open-questions.md#to-decide)): Flex Consumption has no platform metric for failed executions ([Learn](https://learn.microsoft.com/azure/azure-functions/monitor-functions#analyze-monitoring-data)). Until then, a stuck order is caught by the daily check. |
+| Function failures | Includes failed sweeps and a failed daily check, so orders stuck in `RECEIVED` raise an alert within minutes. Flex Consumption has no platform metric for failed executions ([Learn](https://learn.microsoft.com/azure/azure-functions/monitor-functions#analyze-monitoring-data)), so a failure logged as an error becomes a Sentry Issue, and the `order-plane` project's alert rule for new high-priority Issues e-mails the owner ([Sentry](https://docs.sentry.io/product/alerts/)). |
 
 There's no real-time alert for each `FAILED` or `REQUIRE_SETUP` order. The portal lists them, and the daily check alerts on Stuck orders and on high failure rates ([PRD ORD-6](../../product/prd.md#71-order-plane)).
 

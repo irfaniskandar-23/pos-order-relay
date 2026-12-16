@@ -1,7 +1,7 @@
 # ADR-0022: Order plane security: Grab's token, the store check, the POS key and admin access
 
 - **Status:** Accepted
-- **Date:** 2026-12-03. Split from [ADR-0010](../general/0010-security-boundaries.md), where these decisions were made between 2026-10-30 and 2026-11-30. Revised 2026-12-04, when the admin endpoints' checks moved here from ADR-0010. Revised 2026-12-06: how the token endpoint runs locally (§1), and the POS key confirmed (§3). Revised 2026-12-07: a client rotation ends by disabling the old hash, not deleting it (§1); the local OAuth clients without Aspire, the signing key became a Key Vault secret that `JsonWebTokenHandler` signs with, the `kid` became the key's thumbprint, and OpenIddict was weighed and rejected (§1); what the door refuses (§7). Revised 2026-12-08: how the mock POS gets the same keys (§3). Revised 2026-12-12: why on-behalf-of tokens were rejected, now that the portal signs in with Microsoft only.
+- **Date:** 2026-12-03. Split from [ADR-0010](../general/0010-security-boundaries.md), where these decisions were made between 2026-10-30 and 2026-11-30. Revised 2026-12-04, when the admin endpoints' checks moved here from ADR-0010. Revised 2026-12-06: how the token endpoint runs locally (§1), and the POS key confirmed (§3). Revised 2026-12-07: a client rotation ends by disabling the old hash, not deleting it (§1); the local OAuth clients without Aspire, the signing key became a Key Vault secret that `JsonWebTokenHandler` signs with, the `kid` became the key's thumbprint, and OpenIddict was weighed and rejected (§1); what the door refuses (§7). Revised 2026-12-08: how the mock POS gets the same keys (§3). Revised 2026-12-12: why on-behalf-of tokens were rejected, now that the portal signs in with Microsoft only. Revised 2026-12-16: the caller's object ID is logged to Sentry (§4).
 - **Deciders:** Project owner
 
 ## Context
@@ -180,7 +180,7 @@ The portal's steps (sign-in, CSRF and roles) are decided in [ADR-0023](../ops-po
 
 **The order plane stays free of people.** Its admin API and the relay database hold no user details.
 - Who clicked in the portal lives only in the ops audit log, which is written even when the call to the order plane fails ([PRD RUN-3](../../product/prd.md#73-re-run), [ADR-0014 §6](../ops-portal/0014-ops-portal.md#6-audit-log-in-its-own-free-database)).
-- A re-run from the laptop has no ops audit entry. The order plane logs the caller's object ID to Application Insights, and never writes it to the relay database.
+- A re-run from the laptop has no ops audit entry. The order plane logs the caller's object ID to Sentry, and never writes it to the relay database.
 
 ### 5. The simulator's secret
 

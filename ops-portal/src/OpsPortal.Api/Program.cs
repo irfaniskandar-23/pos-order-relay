@@ -40,6 +40,7 @@ AuthorizationBuilder authorization = builder.Services.AddAuthorizationBuilder();
 authorization.AddPolicy(PortalRoles.PolicyName, policy => policy.RequireRole(PortalRoles.Admin, PortalRoles.Reviewer));
 
 WebApplication app = builder.Build();
+app.UseTraceIdHeader();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseAuthentication();

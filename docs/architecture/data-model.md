@@ -77,7 +77,7 @@ Each kind of value has one type. The examples are real values from this system.
 - **Every time column is `datetimeoffset(3)`, written in UTC,** and a check enforces it: `CK_<Table>_<Column>_Utc CHECK (DATEPART(TZOFFSET, <Column>) = 0)`.
   - **Not `datetime`:** Microsoft says to avoid it for new work ([datetime](https://learn.microsoft.com/sql/t-sql/data-types/datetime-transact-sql)).
   - **Not `datetime2`:** it stores no offset, so C# reads a `DateTime` of unspecified kind, and one `.ToLocalTime()` shows an order 8 hours off in Malaysia. `datetimeoffset` carries `+00:00` in every value and maps to `DateTimeOffset`, which .NET recommends as the default date and time type ([choosing between DateTime and DateTimeOffset](https://learn.microsoft.com/dotnet/standard/datetime/choosing-between-datetime#the-datetimeoffset-structure)). It costs 2 bytes more.
-  - **UTC, not `+08:00`:** it's what Azure SQL, Functions, Service Bus, Application Insights and Grab's own timestamps (`2019-05-24T05:06:00Z`) use, so the same moment shows the same digits everywhere. The portal converts to its configured time zone, UTC+8 by default ([PRD OPS-2](../product/prd.md#72-ops-portal-page)).
+  - **UTC, not `+08:00`:** it's what Azure SQL, Functions, Service Bus, Sentry and Grab's own timestamps (`2019-05-24T05:06:00Z`) use, so the same moment shows the same digits everywhere. The portal converts to its configured time zone, UTC+8 by default ([PRD OPS-2](../product/prd.md#72-ops-portal-page)).
   - **To the millisecond:** the default precision, 100 nanoseconds, is finer than anything here needs.
 - **The database's clock writes them,** through `DEFAULT (TODATETIMEOFFSET(SYSUTCDATETIME(), '+00:00'))` on insert and the same expression in each `UPDATE`.
   - The order plane runs on several instances, each with its own clock. The database is one clock, so times written by different instances can be compared and put in order.
@@ -674,7 +674,7 @@ CREATE TABLE dbo.ProcessingResults (
   - A run that does nothing writes no row: a message for an order that isn't due or is already completed, or a processor that finds another's lease.
   - A health check writes no row either. It doesn't sync its order, and its outcome is the breaker's state.
 - **The name.** `Attempts` no longer fitted: some rows aren't POS attempts, and the name clashed with `Orders.AttemptCount`.
-- **Our own failures never produce a row.** An exception before a result (a bug, or SQL or Key Vault being down) commits nothing. Service Bus delivers the message again, and after the maximum it goes to the dead-letter queue, with alerts. The evidence is in Application Insights, where every trace carries the order key.
+- **Our own failures never produce a row.** An exception before a result (a bug, or SQL or Key Vault being down) commits nothing. Service Bus delivers the message again, and after the maximum it goes to the dead-letter queue, with alerts. The evidence is in Sentry, where every trace carries the order key.
   - Writing a row for our own bug was rejected: it would need a catch-all, it would fail exactly when SQL is the problem, and it would write a row per redelivery.
 - **`PosCall` removes an ambiguity.** On its own, an empty status code would mean both "timed out" and "never called". `CK_ProcessingResults_PosCall` defines which columns each of the three shapes has.
   - No status code is ever invented for `NOT_CALLED`, because that would make our failure look like the POS's. The reason is in `ReasonCode`.
@@ -685,7 +685,7 @@ CREATE TABLE dbo.ProcessingResults (
 - **`ResultStatus` is the status this result leads to.** If an edit arrived during the call, the order's own status is left for the edit's message, but this row still records what the run reached for its version.
 - **`AttemptNumber`, rather than a yes/no flag, shows which try this was:** "try 2", or empty if it didn't count. It's history: `Orders.AttemptCount` resets on a fresh start.
 - **`ErrorDetail` may hold customer data that the POS echoes back,** so it's treated like payload text. Admins see it raw, while everyone else gets it masked ([ADR-0014 §5](../adr/ops-portal/0014-ops-portal.md#5-masking-on-the-server-with-an-allow-list-per-platform)).
-- **`TraceId` takes an engineer from a row straight to its trace** in Application Insights.
+- **`TraceId` takes an engineer from a row straight to its trace** in Sentry.
 - **Two times, not three.** `PosCallDurationMs` tells support "the POS is slow" without opening the trace. There's no `StartedAt`, because it would be `CreatedAt` minus a few milliseconds.
 
 ### Indexes
@@ -927,7 +927,7 @@ GRANT SELECT, INSERT ON dbo.AuditEntries TO [app-ops-portal];   -- no UPDATE or 
   - At the 2,000 orders a day in the [discovery](../product/discovery.md), that's about 15 to 20 MB a day, or 5 to 7 GB a year, inside the free tier's 32 GB. Demo traffic is far smaller.
   - An alert on the database's "data space used percent" warns before storage gets tight.
 - **Retention.** Nothing is deleted today. If storage passes about half, the history tables can be trimmed by age. Their clustered keys grow with time, so "older than a date" is simply "`Id` below a number".
-- **Personal data.** `RawPayload` and `ProcessingResults.ErrorDetail` can contain customer names, phone numbers and addresses. They leave the database only through the `ops` read objects, and the portal masks them for everyone but admins ([ADR-0014 §5](../adr/ops-portal/0014-ops-portal.md#5-masking-on-the-server-with-an-allow-list-per-platform)). They're never logged.
+- **Personal data.** `RawPayload` and `ProcessingResults.ErrorDetail` can contain customer names, phone numbers and addresses. They leave the database only through the `ops` read objects, and the portal masks them for everyone but admins ([ADR-0014 §5](../adr/ops-portal/0014-ops-portal.md#5-masking-on-the-server-with-an-allow-list-per-platform)). They're never logged, except the webhook's incoming body ([architecture §8](architecture.md#8-observability)).
 - **Revisit when:**
   - payloads regularly pass about 1 MB, which would move large payloads to Blob Storage ([ADR-0003](../adr/order-plane/0003-order-plane.md#consequences));
   - storage passes about half the limit, which would start retention;

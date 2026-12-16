@@ -1,4 +1,5 @@
 using System.Text;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using OrderPlane.Functions.Core.Outbox;
 using OrderPlane.Functions.Core.Ports;
@@ -29,6 +30,8 @@ public sealed class IngestService(
             return IngestOutcome.UnknownPlatform;
         }
 
+        logger.LogInformation("Received a {Platform} order body: {Body}", adapter.Platform, rawBody);
+
         EnvelopeReading reading = adapter.ReadEnvelope(rawBody);
         if (reading.Envelope is null)
         {
@@ -37,6 +40,7 @@ public sealed class IngestService(
         }
 
         InboundEnvelope envelope = reading.Envelope;
+        OrderKeyTag.AddToCurrentSpan(adapter.Platform, envelope.PlatformOrderId);
         WarnIfLarge(adapter.Platform, envelope, rawBody);
 
         IngestOutcome outcome = await SaveAsync(adapter.Platform, envelope, rawBody, cancellationToken);

@@ -74,7 +74,7 @@ The one list of what the system uses. Versions and tiers change here, in place. 
 | Mock POS | ASP.NET Core minimal API | .NET 10, this project's free App Service F1 plan | [ADR-0001](../adr/general/0001-platform-and-runtime.md) |
 | Secrets and signing keys | Azure Key Vault | Standard, no automated rotation | [ADR-0010](../adr/general/0010-security-boundaries.md), [ADR-0008](../adr/general/0008-zero-cost-hosting.md#keeping-key-vault-at-cents) |
 | Identity | Managed identity, Microsoft Entra ID, App Service sign-in (Microsoft accounts) | Entra free tier | [ADR-0010](../adr/general/0010-security-boundaries.md), [ADR-0022](../adr/order-plane/0022-order-plane-security.md), [ADR-0023](../adr/ops-portal/0023-ops-portal-security.md) |
-| Telemetry | OpenTelemetry, exported to Application Insights (Azure) and the Aspire dashboard (local) | Free metric alerts; $1 budget alert | [ADR-0009](../adr/general/0009-local-development.md), [ADR-0008](../adr/general/0008-zero-cost-hosting.md) |
+| Telemetry | OpenTelemetry, exported to Sentry (Azure) and the Aspire dashboard (local) | Free Azure metric alerts and Sentry Issue alerts; $1 budget alert | [ADR-0009](../adr/general/0009-local-development.md), [ADR-0008](../adr/general/0008-zero-cost-hosting.md) |
 | Local development and tests | Aspire (local only), Docker: SQL Server, Service Bus emulator, Azurite; Testcontainers; xUnit | — | [ADR-0009](../adr/general/0009-local-development.md), [ADR-0021](../adr/order-plane/0021-order-plane-testing.md) |
 | Infrastructure and delivery | Bicep; GitHub Actions signing in to Azure with OIDC | On every merge to `main`, test again, then deploy only what changed | [ADR-0001](../adr/general/0001-platform-and-runtime.md), [ADR-0025](../adr/general/0025-ci-cd-and-deployment.md) |
 | Region | Azure Southeast Asia | — | [ADR-0001](../adr/general/0001-platform-and-runtime.md) |
@@ -101,7 +101,8 @@ flowchart LR
     SQ[["Queue Storage<br/>sweep-requests"]]
     KV["Key Vault<br/>signing key · client hashes · POS keys"]
     POS["Mock POS<br/>(orders in memory)"]
-    MON["Application Insights<br/>+ metric alerts"]
+    MON["Azure metric alerts"]
+    SEN["Sentry<br/>traces · logs · Issues"]
 
     G -- "1. client credentials" --> TE
     TE -- "sign" --> KV
@@ -118,7 +119,7 @@ flowchart LR
     PR -- "retry or health check (scheduled)" --> SB
     AD -- "re-run · re-queue · setup" --> SQL
     DC -- "Stuck / failure rate" --> MON
-    FA -. "OpenTelemetry" .-> MON
+    FA -. "OpenTelemetry" .-> SEN
 ```
 
 ### 4.2 Components
@@ -222,8 +223,9 @@ flowchart TB
             D3[("ops (free)")]
         end
         KVT["Key Vault (Standard)"]
-        AI["Application Insights<br/>+ Log Analytics"]
     end
+
+    SEN["Sentry (outside Azure)<br/>one project per app"]
 
     ENTRA["Microsoft Entra ID<br/>app registrations · Orders.Admin role"]
 
@@ -236,8 +238,8 @@ flowchart TB
     OAPP --> D3
     OAPP -- "admin API" --> FAPP
     PAPP --> D2
-    FAPP -.-> AI
-    OAPP -.-> AI
+    FAPP -.-> SEN
+    OAPP -.-> SEN
     OAPP -. "sign-in" .-> ENTRA
 ```
 
@@ -259,12 +261,14 @@ Every arrow between our own resources uses **managed identity**. The mock POS's 
 
 ## 8. Observability
 
-- **Tracing.** Every function and the ops API use OpenTelemetry and export to Application Insights. Each order's key is attached to its spans. An outbox row carries its trace context, so a message the sweep sends later joins the original trace. Locally, the same telemetry appears in the Aspire dashboard.
+- **Tracing.** Every function and the ops API use OpenTelemetry and export to Sentry, one project per app ([ADR-0009](../adr/general/0009-local-development.md#decision) decision 3). Locally, the same telemetry appears in the Aspire dashboard.
+  - **One order is one trace.** Grab sends no `traceparent`, so the webhook's run starts the trace. An outbox row carries its trace context, and so does the Service Bus message, so the processor's run, its scheduled retries and a message the sweep sends later all join the original trace.
+  - **Each span that works on an order carries its key** as the `order.key` tag, for example `grab:123-CYNKLPCVRN5`, so a support question about one order leads to its trace. Each POS attempt also stores its trace ID in `ProcessingResults` ([data model](data-model.md#dboprocessingresults)).
 - **Logging platform calls**, following Grab's troubleshooting guide ("partners should log all API calls… at the very least… the X-Request-ID or X-Grabkit-Grab-RequestId values in the response headers", [GrabFood API v1.1.3](https://developer.grab.com/docs/grabfood/api/v1-1-3#tag/troubleshooting)).
   - **Incoming webhooks:** log the request headers, except `Authorization`, which holds our token.
   - **Calls we make to Grab's APIs**, which start after Phase 1 with accepting and rejecting orders: log `X-Request-ID` and `X-Grabkit-Grab-RequestId` from every response.
-  - **Bodies are never logged**, because they hold customer personal data. The exact body is already kept in `OrderVersions.RawPayload` ([data model](data-model.md#dboorderversions)).
-- **Free metric alerts** watch scheduled messages staying high for more than 5 minutes, any dead-lettered message, function failures (including failed sweeps and a failed daily check), and each database's free amount remaining. Log-search alerts aren't used, because they aren't free ([ADR-0008](../adr/general/0008-zero-cost-hosting.md)).
+  - **The incoming order's body is logged, at Information**, so a payload that won't deserialize can be read in Sentry next to its warning. It's the one exception to keeping customer personal data out of logs, and it sends that data to Sentry's US servers. Every other body is never logged; a saved order's exact body is in `OrderVersions.RawPayload` ([data model](data-model.md#dboorderversions)).
+- **Free metric alerts** watch scheduled messages staying high for more than 5 minutes, any dead-lettered message, and each database's free amount remaining. Function failures, including failed sweeps and a failed daily check, alert as Sentry Issues ([ADR-0003 §10](../adr/order-plane/0003-order-plane.md#10-alerts)). Log-search alerts aren't used, because they aren't free ([ADR-0008](../adr/general/0008-zero-cost-hosting.md)).
 - **Spending.** An Azure budget alert fires at $1.
 
 ## 9. What to revisit as the system grows

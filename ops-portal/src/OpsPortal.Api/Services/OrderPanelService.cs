@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using ErrorCatalog;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using OpsPortal.Api.Middleware;
 using OpsPortal.Api.Models;
@@ -25,6 +26,7 @@ public sealed class OrderPanelService(
 
     public async Task<OrderPanelDto?> GetAsync(string platform, string platformOrderId, CancellationToken cancellationToken)
     {
+        OrderKeyTag.AddToCurrentSpan(platform, platformOrderId);
         PortalSettings portal = settings.Value;
         DateTimeOffset now = timeProvider.GetUtcNow();
         var lookup = new OrderLookup(platform, platformOrderId, now, portal.QueuedStuckMargin, portal.RetryStuckMargin);

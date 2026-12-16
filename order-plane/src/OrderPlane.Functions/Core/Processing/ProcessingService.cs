@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using OrderPlane.Functions.Config;
@@ -70,6 +71,7 @@ public sealed class ProcessingService(
 
     public async Task<Settlement> ProcessAsync(ProcessingRequest request, CancellationToken cancellationToken)
     {
+        OrderKeyTag.AddToCurrentSpan(request.Platform, request.PlatformOrderId);
         DateTimeOffset now = time.GetUtcNow();
         DateTimeOffset leaseUntil = now + options.Value.Lease;
         Claim claim = await repository.ClaimAsync(request, now, leaseUntil, cancellationToken);

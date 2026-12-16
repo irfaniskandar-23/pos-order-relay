@@ -105,6 +105,8 @@ internal sealed class CountingLogger<T> : ILogger<T>
 {
     public int Warnings { get; private set; }
 
+    public List<string> Information { get; } = [];
+
     public IDisposable? BeginScope<TState>(TState state)
         where TState : notnull
     {
@@ -121,6 +123,12 @@ internal sealed class CountingLogger<T> : ILogger<T>
         if (logLevel == LogLevel.Warning)
         {
             Warnings++;
+        }
+
+        if (logLevel == LogLevel.Information)
+        {
+            string message = formatter(state, exception);
+            Information.Add(message);
         }
     }
 }
