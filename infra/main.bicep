@@ -14,11 +14,11 @@ param opsPortalSignInClientId string = ''
 param opsPortalAdminUserId string = ''
 
 @secure()
-@description('The order plane\'s Sentry DSN, from the SENTRY_DSN_ORDER_PLANE secret. Empty: telemetry stays off (ADR-0009, decision 3).')
+@description('The order plane\'s Sentry DSN, from the SENTRY_DSN_ORDER_PLANE repository variable. Empty: telemetry stays off (ADR-0009, decision 3).')
 param sentryOrderPlaneDsn string = ''
 
 @secure()
-@description('The ops portal\'s Sentry DSN, from the SENTRY_DSN_OPS_PORTAL secret. Empty: telemetry stays off (ADR-0009, decision 3).')
+@description('The ops portal\'s Sentry DSN, from the SENTRY_DSN_OPS_PORTAL repository variable. Empty: telemetry stays off (ADR-0009, decision 3).')
 param sentryOpsPortalDsn string = ''
 
 // Site and storage names are global in Azure, so each ends with a code unique to this resource group.
