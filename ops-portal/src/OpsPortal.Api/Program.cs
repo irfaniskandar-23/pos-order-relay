@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using ErrorCatalog;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
+using OpsPortal.Api;
 using OpsPortal.Api.Middleware;
 using OpsPortal.Api.Repositories;
 using OpsPortal.Api.Services;
@@ -10,6 +11,7 @@ const string RelayConnection = "relay";
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults();
+builder.AddSentryWhenSet();
 builder.Services.AddControllers();
 builder.Services.AddProblemDetails();
 builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.NumberHandling = JsonNumberHandling.Strict);
