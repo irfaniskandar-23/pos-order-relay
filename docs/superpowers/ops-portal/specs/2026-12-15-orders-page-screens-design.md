@@ -128,6 +128,8 @@ The strip says "Not loaded". **Try again** shows the skeleton, then the result.
 
 The animation says "500 Server Error", so it's used for server errors only. It plays with [`@lottiefiles/dotlottie-react`](https://docs.lottiefiles.com/en/runtimes/distributions/react/v0.x); React stops it under "reduce motion" itself.
 
+**A crash in the page itself,** when our own code fails while drawing, replaces the whole page with "This page stopped working": "Something went wrong in the page itself. Reload the page to try again. If it keeps happening, tell engineering what you were doing when it stopped." One button, **Reload page**. No reference, because nothing reached the server and the page reports nothing yet ([PRD future considerations](../../../product/prd.md#future-considerations-p2)).
+
 ## No access
 
 Signed in, but not allowed in: not an admin while `AllowPublicReviewers` is `false` ([ADR-0023 §2](../../../adr/ops-portal/0023-ops-portal-security.md#2-roles-in-the-portal)).
