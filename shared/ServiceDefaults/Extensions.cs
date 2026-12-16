@@ -24,7 +24,6 @@ public static class Extensions
     private const string AlivenessEndpointPath = "/alive";
     private const string OtlpEndpointSetting = "OTEL_EXPORTER_OTLP_ENDPOINT";
     private const string SentryDsnSetting = "Sentry:Dsn";
-    private const string SentryHostSuffix = ".sentry.io";
     private const string TokenLibraryLogs = "Azure.Identity";
     private const string SqlTextLogs = "Microsoft.EntityFrameworkCore.Database.Command";
 
@@ -97,7 +96,7 @@ public static class Extensions
     private static void AddTracing(TracerProviderBuilder tracing, string applicationName, IncomingRequests incomingRequests)
     {
         tracing.AddSource(applicationName);
-        tracing.AddHttpClientInstrumentation(SkipSentrysOwnCalls);
+        tracing.AddHttpClientInstrumentation(SkipPlumbingCalls);
 
         if (incomingRequests == IncomingRequests.TracedHere)
         {
@@ -121,21 +120,10 @@ public static class Extensions
         return !path.StartsWithSegments(AlivenessEndpointPath);
     }
 
-    /// <summary>Sentry's SDK posts errors and logs with HttpClient; tracing those posts would fill Sentry with itself.</summary>
-    private static void SkipSentrysOwnCalls(HttpClientTraceInstrumentationOptions options)
+    /// <summary>Spans only for the app's own calls, not Sentry's uploads or the Functions host's plumbing.</summary>
+    private static void SkipPlumbingCalls(HttpClientTraceInstrumentationOptions options)
     {
-        options.FilterHttpRequestMessage = IsNotSentry;
-    }
-
-    private static bool IsNotSentry(HttpRequestMessage request)
-    {
-        Uri? address = request.RequestUri;
-        if (address is null)
-        {
-            return true;
-        }
-
-        return !address.Host.EndsWith(SentryHostSuffix, StringComparison.OrdinalIgnoreCase);
+        options.FilterHttpRequestMessage = TracedHttpCalls.IsTraced;
     }
 
     /// <summary>

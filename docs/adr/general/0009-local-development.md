@@ -1,7 +1,7 @@
 # ADR-0009: Local development: a throwaway copy of everything, run by Aspire
 
 - **Status:** Accepted
-- **Date:** 2026-10-30. Revised 2026-12-03: how the order plane is tested moved to [ADR-0021](../order-plane/0021-order-plane-testing.md). Revised 2026-12-16: how telemetry reaches Sentry, and the `Trace-Id` header (decision 3).
+- **Date:** 2026-10-30. Revised 2026-12-03: how the order plane is tested moved to [ADR-0021](../order-plane/0021-order-plane-testing.md). Revised 2026-12-16: how telemetry reaches Sentry, and the `Trace-Id` header (decision 3). Revised 2026-12-17: settlement calls aren't traced (decision 3).
 - **Deciders:** Project owner
 
 ## Context
@@ -20,7 +20,7 @@ Without a local copy of the queue, developers test against shared cloud queues, 
 3. **Telemetry is set up once, with OpenTelemetry, in `shared/ServiceDefaults`.** It shows in the Aspire dashboard locally and in [Sentry](https://sentry.io) in Azure, one Sentry project per app. Sentry replaced Application Insights, whose portal made finding one order's trace slow.
    - **ServiceDefaults decides what is measured; each environment only decides where it goes.** When `Sentry:Dsn` is set (Azure), spans go to Sentry through its OTLP exporter, and errors, warnings and logs through Sentry's SDK, linked by trace ID ([Sentry](https://docs.sentry.io/platforms/dotnet/guides/aspnetcore/tracing/instrumentation/opentelemetry-otlp/)). Otherwise the OTLP exporter is used when `OTEL_EXPORTER_OTLP_ENDPOINT` is set (Aspire).
    - **The DSN wins when both are set.** The Functions host needs `OTEL_EXPORTER_OTLP_ENDPOINT` to send its own request spans to Sentry ([Learn](https://learn.microsoft.com/azure/azure-functions/opentelemetry-howto#configure-application-settings)), and the worker inherits it. Sentry's exporter can't run beside `UseOtlpExporter`: startup fails.
-   - **OpenTelemetry stays the only source of spans.** Sentry's SDK makes none of its own (`UseOtlp()`), and its own calls to Sentry aren't traced.
+   - **OpenTelemetry stays the only source of spans.** Sentry's SDK makes none of its own (`UseOtlp()`). Sentry's own uploads aren't traced, nor the Functions worker settling a Service Bus message through its host (`/Settlement/` on 127.0.0.1).
    - **What Sentry doesn't keep:** OpenTelemetry metrics ([Sentry](https://docs.sentry.io/concepts/otlp/)), and the exceptions recorded on spans ([Sentry](https://docs.sentry.io/concepts/otlp/direct/traces/)). A span keeps its error status and `error.type`; the full exception arrives as an Issue from the log line that reported it.
    - **Each DSN is a Bicep parameter**, from a GitHub repository variable, because Bicep writes every app setting on each deploy. It needs no secret or Key Vault: a DSN only lets its holder send data to that project. It stays out of the public repo, so no one else fills the free quota ([Sentry](https://docs.sentry.io/concepts/key-terms/dsn-explainer/)).
    - **The Functions worker adds no request spans of its own.** It turns off ServiceDefaults' ASP.NET Core request instrumentation and calls `UseFunctionsWorkerDefaults()`, so its spans join the host's trace ([Learn](https://learn.microsoft.com/azure/azure-functions/opentelemetry-howto#enable-opentelemetry-in-your-app)).
