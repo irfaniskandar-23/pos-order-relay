@@ -42,11 +42,12 @@ public static class SentryExtensions
         return !string.IsNullOrWhiteSpace(endpoint);
     }
 
-    /// <summary>Warnings become Issues too; OpenTelemetry stays the only source of spans.</summary>
+    /// <summary>Warnings become Issues, every log line is kept, and OpenTelemetry stays the only source of spans.</summary>
     private static void UseOpenTelemetrySpans(SentryAspNetCoreOptions options, string dsn)
     {
         options.Dsn = dsn;
         options.MinimumEventLevel = LogLevel.Warning;
+        options.EnableLogs = true;
         options.UseOtlp();
     }
 }
