@@ -1,12 +1,14 @@
 using System.Net;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using Sentry;
 using Xunit;
 
 namespace OpsPortal.ApiTests;
 
-/// <summary>The Sentry trial never stops the portal starting, whatever else is set.</summary>
-public sealed class SentryTrialTests(PortalFactory portal) : IClassFixture<PortalFactory>
+/// <summary>A Sentry DSN sends logs to Sentry, and never stops the portal starting, whatever else is set.</summary>
+public sealed class SentryTests(PortalFactory portal) : IClassFixture<PortalFactory>
 {
     private const string SentryDsnSetting = "Sentry:Dsn";
 
@@ -36,6 +38,24 @@ public sealed class SentryTrialTests(PortalFactory portal) : IClassFixture<Porta
         HttpResponseMessage response = await client.GetAsync("/alive", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public void Sentry_starts_when_a_DSN_is_set()
+    {
+        WebApplicationFactory<Program> withSentry = portal.WithWebHostBuilder(AddSentryDsn);
+
+        IHub sentry = withSentry.Services.GetRequiredService<IHub>();
+
+        Assert.True(sentry.IsEnabled);
+    }
+
+    [Fact]
+    public void Sentry_stays_off_without_a_DSN()
+    {
+        IHub? sentry = portal.Services.GetService<IHub>();
+
+        Assert.Null(sentry);
     }
 
     private static void AddSentryDsn(IWebHostBuilder builder)

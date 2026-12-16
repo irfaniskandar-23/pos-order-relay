@@ -11,7 +11,7 @@ public static class TraceIdHeader
 {
     public const string Name = "Trace-Id";
 
-    /// <summary>The current trace's ID, which Application Insights calls <c>operation_Id</c>.</summary>
+    /// <summary>The current trace's ID, which Sentry searches by.</summary>
     private static string? Current()
     {
         Activity? activity = Activity.Current;

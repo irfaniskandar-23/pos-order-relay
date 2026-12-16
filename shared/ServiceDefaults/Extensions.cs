@@ -1,4 +1,3 @@
-using Azure.Monitor.OpenTelemetry.Exporter;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Http;
@@ -8,8 +7,11 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.ServiceDiscovery;
 using OpenTelemetry;
 using OpenTelemetry.Instrumentation.AspNetCore;
+using OpenTelemetry.Instrumentation.Http;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Trace;
+using Sentry;
+using Sentry.Extensions.Hosting;
 
 namespace Microsoft.Extensions.Hosting;
 
@@ -21,7 +23,8 @@ public static class Extensions
     private const string HealthEndpointPath = "/health";
     private const string AlivenessEndpointPath = "/alive";
     private const string OtlpEndpointSetting = "OTEL_EXPORTER_OTLP_ENDPOINT";
-    private const string AppInsightsSetting = "APPLICATIONINSIGHTS_CONNECTION_STRING";
+    private const string SentryDsnSetting = "Sentry:Dsn";
+    private const string SentryHostSuffix = ".sentry.io";
     private const string TokenLibraryLogs = "Azure.Identity";
     private const string SqlTextLogs = "Microsoft.EntityFrameworkCore.Database.Command";
 
@@ -94,7 +97,7 @@ public static class Extensions
     private static void AddTracing(TracerProviderBuilder tracing, string applicationName, IncomingRequests incomingRequests)
     {
         tracing.AddSource(applicationName);
-        tracing.AddHttpClientInstrumentation();
+        tracing.AddHttpClientInstrumentation(SkipSentrysOwnCalls);
 
         if (incomingRequests == IncomingRequests.TracedHere)
         {
@@ -118,25 +121,62 @@ public static class Extensions
         return !path.StartsWithSegments(AlivenessEndpointPath);
     }
 
+    /// <summary>Sentry's SDK posts errors and logs with HttpClient; tracing those posts would fill Sentry with itself.</summary>
+    private static void SkipSentrysOwnCalls(HttpClientTraceInstrumentationOptions options)
+    {
+        options.FilterHttpRequestMessage = IsNotSentry;
+    }
+
+    private static bool IsNotSentry(HttpRequestMessage request)
+    {
+        Uri? address = request.RequestUri;
+        if (address is null)
+        {
+            return true;
+        }
+
+        return !address.Host.EndsWith(SentryHostSuffix, StringComparison.OrdinalIgnoreCase);
+    }
+
     /// <summary>
-    /// What is measured is set above; each environment only picks where it goes: Aspire's dashboard or Application Insights.
-    /// The exporter, never the distro, which would add its own instrumentation (ADR-0009, decision 3).
+    /// What is measured is set above; each environment only picks where it goes: Sentry, or Aspire's dashboard locally.
+    /// Sentry wins when both are set, because the Functions host needs the OTLP setting for itself (ADR-0009, decision 3).
     /// </summary>
     private static TBuilder AddOpenTelemetryExporters<TBuilder>(this TBuilder builder) where TBuilder : IHostApplicationBuilder
     {
+        string? sentryDsn = builder.Configuration[SentryDsnSetting];
+        if (!string.IsNullOrWhiteSpace(sentryDsn))
+        {
+            builder.AddSentry(sentryDsn);
+            return builder;
+        }
+
         bool useOtlpExporter = !string.IsNullOrWhiteSpace(builder.Configuration[OtlpEndpointSetting]);
         if (useOtlpExporter)
         {
             builder.Services.AddOpenTelemetry().UseOtlpExporter();
         }
 
-        bool useAzureMonitorExporter = !string.IsNullOrWhiteSpace(builder.Configuration[AppInsightsSetting]);
-        if (useAzureMonitorExporter)
-        {
-            builder.Services.AddOpenTelemetry().UseAzureMonitorExporter();
-        }
-
         return builder;
+    }
+
+    /// <summary>
+    /// Spans go to Sentry through OpenTelemetry; exceptions, warnings and logs through Sentry's SDK.
+    /// <see href="https://docs.sentry.io/platforms/dotnet/guides/aspnetcore/tracing/instrumentation/opentelemetry-otlp/"/>
+    /// </summary>
+    private static void AddSentry<TBuilder>(this TBuilder builder, string dsn) where TBuilder : IHostApplicationBuilder
+    {
+        builder.Services.ConfigureOpenTelemetryTracerProvider(tracing => tracing.AddSentryOtlpExporter(dsn));
+        builder.UseSentry(options => UseOpenTelemetrySpans(options, dsn));
+    }
+
+    /// <summary>Warnings become Issues, every log line is kept, and OpenTelemetry stays the only source of spans.</summary>
+    private static void UseOpenTelemetrySpans(SentryGenericHostOptions options, string dsn)
+    {
+        options.Dsn = dsn;
+        options.MinimumEventLevel = LogLevel.Warning;
+        options.EnableLogs = true;
+        options.UseOtlp();
     }
 
     public static TBuilder AddDefaultHealthChecks<TBuilder>(this TBuilder builder) where TBuilder : IHostApplicationBuilder
