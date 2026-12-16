@@ -31,7 +31,7 @@ Every step except the alert e-mail is also an automated test, so on every commit
 
 ## Live environment
 
-The system runs in Azure all the time on free tiers ([ADR-0008](../adr/general/0008-zero-cost-hosting.md)). A short recording also shows what only real Azure can show: the alert e-mail, managed identity, and Application Insights traces.
+The system runs in Azure all the time on free tiers ([ADR-0008](../adr/general/0008-zero-cost-hosting.md)). A short recording also shows what only real Azure can show: the alert e-mail, managed identity, and one order's trace in Sentry.
 
 ## Honesty notes
 

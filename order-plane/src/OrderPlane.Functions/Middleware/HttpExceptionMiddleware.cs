@@ -36,7 +36,7 @@ internal sealed class HttpExceptionMiddleware(ILogger<HttpExceptionMiddleware> l
     }
 
     /// <summary>
-    /// The exception is caught here, so the span would otherwise look successful in Application Insights.
+    /// The exception is caught here, so the span would otherwise look successful in Sentry.
     /// <see href="https://opentelemetry.io/docs/specs/otel/trace/exceptions/"/>
     /// </summary>
     private static void MarkSpanFailed(Exception exception)

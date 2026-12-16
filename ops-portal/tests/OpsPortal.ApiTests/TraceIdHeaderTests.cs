@@ -5,7 +5,7 @@ using Xunit;
 namespace OpsPortal.ApiTests;
 
 /// <summary>
-/// Every response carries its trace ID, so any request can be found in Application Insights (ADR-0009, decision 3).
+/// Every response carries its trace ID, so any request can be found in Sentry (ADR-0009, decision 3).
 /// </summary>
 public sealed class TraceIdHeaderTests(PortalFactory portal) : IClassFixture<PortalFactory>
 {
