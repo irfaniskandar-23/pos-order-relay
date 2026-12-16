@@ -30,6 +30,8 @@ public sealed class IngestService(
             return IngestOutcome.UnknownPlatform;
         }
 
+        logger.LogInformation("Received a {Platform} order body: {Body}", adapter.Platform, rawBody);
+
         EnvelopeReading reading = adapter.ReadEnvelope(rawBody);
         if (reading.Envelope is null)
         {

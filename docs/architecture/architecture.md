@@ -267,7 +267,7 @@ Every arrow between our own resources uses **managed identity**. The mock POS's 
 - **Logging platform calls**, following Grab's troubleshooting guide ("partners should log all API calls… at the very least… the X-Request-ID or X-Grabkit-Grab-RequestId values in the response headers", [GrabFood API v1.1.3](https://developer.grab.com/docs/grabfood/api/v1-1-3#tag/troubleshooting)).
   - **Incoming webhooks:** log the request headers, except `Authorization`, which holds our token.
   - **Calls we make to Grab's APIs**, which start after Phase 1 with accepting and rejecting orders: log `X-Request-ID` and `X-Grabkit-Grab-RequestId` from every response.
-  - **Bodies are never logged**, because they hold customer personal data. The exact body is already kept in `OrderVersions.RawPayload` ([data model](data-model.md#dboorderversions)).
+  - **The incoming order's body is logged, at Information**, so a payload that won't deserialize can be read in Sentry next to its warning. It's the one exception to keeping customer personal data out of logs, and it sends that data to Sentry's US servers. Every other body is never logged; a saved order's exact body is in `OrderVersions.RawPayload` ([data model](data-model.md#dboorderversions)).
 - **Free metric alerts** watch scheduled messages staying high for more than 5 minutes, any dead-lettered message, and each database's free amount remaining. Function failures, including failed sweeps and a failed daily check, alert as Sentry Issues ([ADR-0003 §10](../adr/order-plane/0003-order-plane.md#10-alerts)). Log-search alerts aren't used, because they aren't free ([ADR-0008](../adr/general/0008-zero-cost-hosting.md)).
 - **Spending.** An Azure budget alert fires at $1.
 

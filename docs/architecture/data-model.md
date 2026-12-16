@@ -927,7 +927,7 @@ GRANT SELECT, INSERT ON dbo.AuditEntries TO [app-ops-portal];   -- no UPDATE or 
   - At the 2,000 orders a day in the [discovery](../product/discovery.md), that's about 15 to 20 MB a day, or 5 to 7 GB a year, inside the free tier's 32 GB. Demo traffic is far smaller.
   - An alert on the database's "data space used percent" warns before storage gets tight.
 - **Retention.** Nothing is deleted today. If storage passes about half, the history tables can be trimmed by age. Their clustered keys grow with time, so "older than a date" is simply "`Id` below a number".
-- **Personal data.** `RawPayload` and `ProcessingResults.ErrorDetail` can contain customer names, phone numbers and addresses. They leave the database only through the `ops` read objects, and the portal masks them for everyone but admins, and in every evidence pack ([ADR-0014 §5](../adr/ops-portal/0014-ops-portal.md#5-masking-on-the-server-with-an-allow-list-per-platform)). They're never logged.
+- **Personal data.** `RawPayload` and `ProcessingResults.ErrorDetail` can contain customer names, phone numbers and addresses. They leave the database only through the `ops` read objects, and the portal masks them for everyone but admins, and in every evidence pack ([ADR-0014 §5](../adr/ops-portal/0014-ops-portal.md#5-masking-on-the-server-with-an-allow-list-per-platform)). They're never logged, except the webhook's incoming body ([architecture §8](architecture.md#8-observability)).
 - **Revisit when:**
   - payloads regularly pass about 1 MB, which would move large payloads to Blob Storage ([ADR-0003](../adr/order-plane/0003-order-plane.md#consequences));
   - storage passes about half the limit, which would start retention;

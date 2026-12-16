@@ -4,6 +4,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using OrderPlane.Functions.Core.Ingest;
 using OrderPlane.Functions.Core.Outbox;
+using OrderPlane.UnitTests.Processing;
 using Xunit;
 
 namespace OrderPlane.UnitTests.Ingest;
@@ -43,6 +44,20 @@ public sealed class IngestServiceTests
 
         Assert.Equal(IngestOutcome.Unreadable, outcome);
         Assert.Equal(0, _unitOfWork.Runs);
+    }
+
+    /// <summary>
+    /// A body that won't deserialize can be read in Sentry, next to the warning (architecture §8).
+    /// </summary>
+    [Fact]
+    public async Task The_body_is_logged_even_when_unreadable()
+    {
+        CountingLogger<IngestService> logger = new();
+        IngestService service = new(new FakePlatformAdapters(), _orders, _outbox, _unitOfWork, _sender, logger);
+
+        await service.IngestAsync(Grab, "{not json", CancellationToken.None);
+
+        Assert.Contains(logger.Information, message => message.Contains("{not json", StringComparison.Ordinal));
     }
 
     /// <summary>
