@@ -1,0 +1,300 @@
+{
+  "info": {
+    "name": "pos-order-relay / ops-portal",
+    "description": "Ops portal API. Set the `session` variable to the AppServiceAuthSession cookie value from the browser after signing in at {{baseUrl}}/.auth/login/aad.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://ops-portal-ciy2s6ryc7tp4.azurewebsites.net"
+    },
+    {
+      "key": "session",
+      "value": ""
+    },
+    {
+      "key": "merchantId",
+      "value": "1"
+    },
+    {
+      "key": "storeId",
+      "value": "00000000-0000-0000-0000-000000000000"
+    },
+    {
+      "key": "platformStoreId",
+      "value": ""
+    },
+    {
+      "key": "countedAt",
+      "value": "2026-12-13T02:00:00%2B00:00"
+    }
+  ],
+  "auth": {
+    "type": "noauth"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "pm.request.headers.upsert({ key: 'Cookie', value: 'AppServiceAuthSession=' + pm.collectionVariables.get('session') });"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Account",
+      "item": [
+        {
+          "name": "Who am I",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/me"
+          }
+        }
+      ]
+    },
+    {
+      "name": "System",
+      "item": [
+        {
+          "name": "System status",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/system-status"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Merchants",
+      "item": [
+        {
+          "name": "Merchants and their stores",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/merchants"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reasons",
+      "item": [
+        {
+          "name": "Reasons for the filter",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/reasons",
+            "description": "Every error catalog reason with its title, sorted by title. Never wakes the database."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Orders",
+      "item": [
+        {
+          "name": "Period",
+          "item": [
+            {
+              "name": "Today (default)",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/api/orders"
+              }
+            },
+            {
+              "name": "Last hour",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/api/orders?period=lastHour"
+              }
+            },
+            {
+              "name": "Yesterday",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/api/orders?period=yesterday"
+              }
+            },
+            {
+              "name": "Last 7 days",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/api/orders?period=last7Days"
+              }
+            },
+            {
+              "name": "One date (replaces period)",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/api/orders?date=2026-12-12"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Status",
+          "item": [
+            {
+              "name": "Needs attention",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/api/orders?status=needsAttention"
+              }
+            },
+            {
+              "name": "Stuck",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/api/orders?status=stuck"
+              }
+            },
+            {
+              "name": "Retrying",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/api/orders?status=retrying"
+              }
+            },
+            {
+              "name": "Processing",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/api/orders?status=processing"
+              }
+            },
+            {
+              "name": "In POS",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/api/orders?status=inPos"
+              }
+            },
+            {
+              "name": "Several statuses (any of them)",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/api/orders?status=processing&status=FAILED"
+              }
+            },
+            {
+              "name": "Cause",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/api/orders?status=FAILED&cause=TIMEOUT"
+              }
+            },
+            {
+              "name": "Needs attention, one reason",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/api/orders?status=needsAttention&cause=POS_ERROR"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Merchant and store",
+          "item": [
+            {
+              "name": "One merchant",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/api/orders?merchant={{merchantId}}"
+              }
+            },
+            {
+              "name": "One store",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/api/orders?merchant={{merchantId}}&store={{storeId}}"
+              }
+            },
+            {
+              "name": "Merchant not set up",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/api/orders?merchant=notSetUp"
+              }
+            },
+            {
+              "name": "Merchant not set up, one Grab store",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/api/orders?merchant=notSetUp&platform=grab&platformStoreId={{platformStoreId}}"
+              }
+            },
+            {
+              "name": "One platform",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/api/orders?platform=grab"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Search and pages",
+          "item": [
+            {
+              "name": "Search by order ID (Grab or POS number)",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/api/orders?orderId=ORDER-1"
+              }
+            },
+            {
+              "name": "Next page from the same moment",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/api/orders?page=2&pageSize=25&countedAt={{countedAt}}"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Errors",
+          "item": [
+            {
+              "name": "Bad filter gets 400",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/api/orders?status=nope"
+              }
+            },
+            {
+              "name": "No cookie is refused",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.request.headers.remove('Cookie');"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/api/orders"
+              }
+            },
+            {
+              "name": "Grab store without notSetUp gets 400",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/api/orders?platform=grab&platformStoreId={{platformStoreId}}"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

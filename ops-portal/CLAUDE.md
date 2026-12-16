@@ -27,6 +27,7 @@ flowchart LR
 9. **`Program.cs` is the only place that names the real classes.** The `DbContext`, repositories and services live per request; the masker and the catalog lookup live for the whole app.
 10. **Every response body is a DTO in `Models/`**, named with `Dto`.
 11. **Tests:** services get unit tests with fakes. The API gets in-memory tests in `OpsPortal.ApiTests`, run as Production, through the real pipeline. The identity handler is never swapped out in a test.
+12. **A new or changed route updates [the Postman collection](postman/ops-portal.postman_collection.json)** in the same commit: one folder per controller, never a second collection.
 
 # The React page (`src/web`)
 

@@ -1,7 +1,7 @@
 # ADR-0024: Monorepo layout: folders by product, shared contracts, and a reference check
 
 - **Status:** Accepted
-- **Date:** 2026-12-03. Revised 2026-12-04: §4 gains rules for tests, `aspire/` and the other simulators. Revised 2026-12-05: §4 gains the rule for `infra/`. Revised 2026-12-11: the ops portal's code structure is decided in ADR-0027. Revised 2026-12-12: the ops portal's test project is named. Revised 2026-12-13: the error catalog is `shared/ErrorCatalog` (§1, §3). Revised 2026-12-14: the platform codes are `shared/Platforms` (§1, §3), and `SafeFields` keys its lists by them (§3). Revised 2026-12-15: the portal API may reference its React page (§4).
+- **Date:** 2026-12-03. Revised 2026-12-04: §4 gains rules for tests, `aspire/` and the other simulators. Revised 2026-12-05: §4 gains the rule for `infra/`. Revised 2026-12-11: the ops portal's code structure is decided in ADR-0027. Revised 2026-12-12: the ops portal's test project is named. Revised 2026-12-13: the error catalog is `shared/ErrorCatalog` (§1, §3). Revised 2026-12-14: the platform codes are `shared/Platforms` (§1, §3), and `SafeFields` keys its lists by them (§3). Revised 2026-12-15: the portal API may reference its React page (§4). Revised 2026-12-16: the portal API's Postman collection is `ops-portal/postman/` (§1).
 - **Deciders:** Project owner
 
 ## Context
@@ -37,7 +37,8 @@ pos-order-relay/
 ├── ops-portal/
 │   ├── src/OpsPortal.Api/             the BFF; also serves the page (deployed)
 │   ├── src/web/                       the React + TypeScript page
-│   └── tests/OpsPortal.ApiTests/      the API, run in memory (ADR-0027 §7)
+│   ├── tests/OpsPortal.ApiTests/      the API, run in memory (ADR-0027 §7)
+│   └── postman/                       the API's Postman collection, for calls by hand
 ├── simulators/
 │   ├── GrabSimulator/                 console tool, never deployed
 │   ├── GrabOrders/                    the one Grab order builder (library)
