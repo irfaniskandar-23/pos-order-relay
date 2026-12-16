@@ -22,6 +22,8 @@ public static class Extensions
     private const string AlivenessEndpointPath = "/alive";
     private const string OtlpEndpointSetting = "OTEL_EXPORTER_OTLP_ENDPOINT";
     private const string AppInsightsSetting = "APPLICATIONINSIGHTS_CONNECTION_STRING";
+    private const string TokenLibraryLogs = "Azure.Identity";
+    private const string SqlTextLogs = "Microsoft.EntityFrameworkCore.Database.Command";
 
     /// <summary>Telemetry, health checks and service discovery; the order plane's host traces its requests itself (ADR-0009, decision 3).</summary>
     public static TBuilder AddServiceDefaults<TBuilder>(this TBuilder builder, IncomingRequests incomingRequests = IncomingRequests.TracedHere) where TBuilder : IHostApplicationBuilder
@@ -58,6 +60,7 @@ public static class Extensions
             logging.IncludeFormattedMessage = true;
             logging.IncludeScopes = true;
         });
+        QuietNoisyLibraries(builder.Logging);
 
         string applicationName = builder.Environment.ApplicationName;
 
@@ -73,6 +76,15 @@ public static class Extensions
         builder.AddOpenTelemetryExporters();
 
         return builder;
+    }
+
+    /// <summary>
+    /// Token fetches and SQL text log at Information on every call; the SQL span already records the SQL.
+    /// </summary>
+    private static void QuietNoisyLibraries(ILoggingBuilder logging)
+    {
+        logging.AddFilter(TokenLibraryLogs, LogLevel.Warning);
+        logging.AddFilter(SqlTextLogs, LogLevel.Warning);
     }
 
     /// <summary>
