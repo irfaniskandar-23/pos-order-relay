@@ -1,6 +1,6 @@
 # Ops portal API contract
 
-The JSON between the ops portal's API and its React page: the contract step that [ADR-0027 §6](../../../adr/ops-portal/0027-ops-portal-code-structure.md#6-the-contract-with-the-react-page) leaves open. It covers the four reads the page makes. The [order panel](2026-12-14-order-panel-api-design.md) has its own spec, and re-runs and the evidence pack will too.
+The JSON between the ops portal's API and its React page: the contract step that [ADR-0027 §6](../../../adr/ops-portal/0027-ops-portal-code-structure.md#6-the-contract-with-the-react-page) leaves open. It covers the five reads the page makes. The [order panel](2026-12-14-order-panel-api-design.md) has its own spec, and re-runs and the evidence pack will too.
 
 ## General rules
 
@@ -24,7 +24,7 @@ The moment the numbers were counted. The service reads it once from `TimeProvide
 
 ## The calls on first load
 
-The page makes four calls. The first three don't depend on the filters. All four share one database wake.
+The page makes five calls. All but `/api/orders` don't depend on the filters. `/api/me` and `/api/reasons` never touch the database; the other three share one database wake.
 
 ### `GET /api/me`
 
@@ -61,6 +61,22 @@ Everything the merchant and store pickers need, loaded once. React searches it i
 ```
 
 - The picker shows a merchant as `1042 – Iskandar Chicken Wings`.
+
+### `GET /api/reasons`
+
+The reason filter's choices: every code in the error catalog with its title, loaded once.
+
+```json
+{
+  "reasons": [
+    { "code": "ALREADY_IN_POS", "title": "Already in the POS" },
+    { "code": "POS_ERROR", "title": "The POS returned an error" }
+  ]
+}
+```
+
+- **Read from the catalog in `shared/ErrorCatalog`, never the database**, so it costs no wake ([ADR-0008](../../../adr/general/0008-zero-cost-hosting.md)).
+- **Sorted by title**, as the filter lists them. A reason no order has yet still shows; picking it gives the "Filters match nothing" empty state ([screens](2026-12-15-orders-page-screens-design.md#table)).
 
 ### `GET /api/orders`
 

@@ -252,6 +252,35 @@
         }
       }
     },
+    "/api/reasons": {
+      "get": {
+        "tags": [
+          "Reasons"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReasonsDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReasonsDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReasonsDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/system-status": {
       "get": {
         "tags": [
@@ -922,6 +951,35 @@
           }
         }
       },
+      "ReasonDto": {
+        "required": [
+          "code",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "ReasonsDto": {
+        "required": [
+          "reasons"
+        ],
+        "type": "object",
+        "properties": {
+          "reasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReasonDto"
+            }
+          }
+        }
+      },
       "StoreDto": {
         "required": [
           "storeId",
@@ -1026,6 +1084,9 @@
     },
     {
       "name": "Orders"
+    },
+    {
+      "name": "Reasons"
     },
     {
       "name": "SystemStatus"

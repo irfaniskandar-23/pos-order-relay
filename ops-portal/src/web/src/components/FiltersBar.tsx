@@ -3,11 +3,16 @@ import { PeriodPicker } from "@/components/PeriodPicker";
 import { SearchBox } from "@/components/SearchBox";
 import { Button } from "@/components/ui/button";
 import type { Period } from "@/lib/period";
-import { statusChoices } from "@/lib/statuses";
+import { allowsReason, statusChoices } from "@/lib/statuses";
 
 export type FilterMerchant = {
   merchantId: number;
   stores: { storeId: string; name: string }[];
+};
+
+export type FilterReason = {
+  code: string;
+  title: string;
 };
 
 export type FiltersBarProps = {
@@ -19,12 +24,15 @@ export type FiltersBarProps = {
   store: string | undefined;
   platform: string | undefined;
   status: string[];
+  reasons: FilterReason[];
+  cause: string[];
   orderId: string | undefined;
   onPeriod: (period: Period) => void;
   onDate: (date: string) => void;
   onPlatform: (platform: string | undefined) => void;
   onStore: (store: string | undefined) => void;
   onStatus: (status: string[]) => void;
+  onCause: (cause: string[]) => void;
   onSearch: (orderId: string | undefined) => void;
   onClear: () => void;
 };
@@ -71,6 +79,19 @@ function storeChoices(
   return choices;
 }
 
+function reasonChoices(reasons: FilterReason[]): Choice[] {
+  const choices: Choice[] = [];
+  for (const reason of reasons) {
+    choices.push({
+      value: reason.code,
+      label: reason.title,
+      separatorBefore: false,
+      indented: false,
+    });
+  }
+  return choices;
+}
+
 /** Search and the filters, always visible, in the spec's order (screens spec, Filters and search). */
 export function FiltersBar(props: FiltersBarProps) {
   let storeDisabledText: string | undefined = undefined;
@@ -82,6 +103,23 @@ export function FiltersBar(props: FiltersBarProps) {
   let status: string | undefined = undefined;
   if (props.status.length > 0) {
     status = props.status[0];
+  }
+
+  let reasonDisabledText: string | undefined = undefined;
+  if (!allowsReason(props.status)) {
+    reasonDisabledText = "Pick Needs attention or Retrying first";
+  }
+  let cause: string | undefined = undefined;
+  if (props.cause.length > 0) {
+    cause = props.cause[0];
+  }
+
+  function pickCause(value: string | undefined) {
+    if (value === undefined) {
+      props.onCause([]);
+      return;
+    }
+    props.onCause([value]);
   }
 
   function pickStatus(value: string | undefined) {
@@ -130,6 +168,14 @@ export function FiltersBar(props: FiltersBarProps) {
           choices={statusChoiceList()}
           disabledText={undefined}
           onChange={pickStatus}
+        />
+        <ChoiceSelect
+          label="Reason"
+          allLabel="All reasons"
+          value={cause}
+          choices={reasonChoices(props.reasons)}
+          disabledText={reasonDisabledText}
+          onChange={pickCause}
         />
         <Button variant="ghost" onClick={props.onClear}>
           Clear filters

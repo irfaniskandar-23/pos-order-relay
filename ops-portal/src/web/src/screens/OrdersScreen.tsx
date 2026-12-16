@@ -1,6 +1,10 @@
 import type { ReactNode } from "react";
 import { AccountMenu } from "@/components/AccountMenu";
-import { FiltersBar, type FilterMerchant } from "@/components/FiltersBar";
+import {
+  FiltersBar,
+  type FilterMerchant,
+  type FilterReason,
+} from "@/components/FiltersBar";
 import { Header } from "@/components/Header";
 import {
   MerchantPicker,
@@ -38,6 +42,11 @@ export function OrdersScreen({ userId, name, role }: OrdersScreenProps) {
   let merchants: (PickerMerchant & ChipMerchant & FilterMerchant)[] = [];
   if (page.merchants.data !== undefined) {
     merchants = page.merchants.data.merchants;
+  }
+
+  let reasons: FilterReason[] = [];
+  if (page.reasons.data !== undefined) {
+    reasons = page.reasons.data.reasons;
   }
 
   const cards = page.orders.data?.cards;
@@ -151,12 +160,15 @@ export function OrdersScreen({ userId, name, role }: OrdersScreenProps) {
           store={filters.store}
           platform={filters.platform}
           status={filters.status}
+          reasons={reasons}
+          cause={filters.cause}
           orderId={filters.orderId}
           onPeriod={page.filters.setPeriod}
           onDate={page.filters.setDate}
           onPlatform={page.filters.setPlatform}
           onStore={page.filters.setStore}
           onStatus={page.filters.setStatus}
+          onCause={page.filters.setCause}
           onSearch={page.filters.search}
           onClear={page.filters.clearFilters}
         />
