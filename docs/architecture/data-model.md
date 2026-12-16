@@ -613,7 +613,7 @@ CREATE TABLE dbo.OutboxMessages (
   - The portal's timeline still shows "Queued", because the timeline is built from events, not statuses.
   - If the update never runs, the sweep sends a second copy, and the lease and duplicate rules make it harmless.
   - `QUEUED` doesn't promise that no row is left unsent. An edit can save its row while an earlier send is still marking the order `QUEUED`, and the edit's own send can fail. The sweep sends that row, and if it never goes out, the order shows as Stuck after the margin ([M2](../superpowers/order-plane/specs/2026-12-10-m2-recovery-design.md#the-outbox-sweep)).
-- **`SendFailureCount` and `LastSendError` explain an order stuck in `RECEIVED`**, for example "send failed 3 times: *The messaging entity could not be found*". This is the raw error that [PRD OPS-5 and OPS-6](../product/prd.md#72-ops-portal-page) show. Only the latest error is kept, because the logs hold the rest.
+- **`SendFailureCount` and `LastSendError` explain an order stuck in `RECEIVED`**, for example "send failed 3 times: *The messaging entity could not be found*". This is the raw error that [PRD OPS-5](../product/prd.md#72-ops-portal-page) shows. Only the latest error is kept, because the logs hold the rest.
 
 #### `dbo.ProcessingResults`
 
@@ -684,7 +684,7 @@ CREATE TABLE dbo.ProcessingResults (
 - **`IdempotencyKey` is stored rather than rebuilt,** because `Orders.RerunCount` moves on after later re-runs. It's exactly what was sent, so it can be matched against the POS's logs. It isn't unique, because every retry of a version sends the same key on purpose.
 - **`ResultStatus` is the status this result leads to.** If an edit arrived during the call, the order's own status is left for the edit's message, but this row still records what the run reached for its version.
 - **`AttemptNumber`, rather than a yes/no flag, shows which try this was:** "try 2", or empty if it didn't count. It's history: `Orders.AttemptCount` resets on a fresh start.
-- **`ErrorDetail` may hold customer data that the POS echoes back,** so it's treated like payload text. Admins see it raw, while everyone else and every evidence pack get it masked ([ADR-0014 §5](../adr/ops-portal/0014-ops-portal.md#5-masking-on-the-server-with-an-allow-list-per-platform)). The evidence pack still has the status code, the reason, the catalog's explanation and the trace ID.
+- **`ErrorDetail` may hold customer data that the POS echoes back,** so it's treated like payload text. Admins see it raw, while everyone else gets it masked ([ADR-0014 §5](../adr/ops-portal/0014-ops-portal.md#5-masking-on-the-server-with-an-allow-list-per-platform)).
 - **`TraceId` takes an engineer from a row straight to its trace** in Application Insights.
 - **Two times, not three.** `PosCallDurationMs` tells support "the POS is slow" without opening the trace. There's no `StartedAt`, because it would be `CreatedAt` minus a few milliseconds.
 
@@ -743,7 +743,7 @@ The portal reads only these objects, never the tables ([ADR-0014 §3](../adr/ops
 |---|---|---|---|
 | `ops.OrderList(@Now, @QueuedStuckSeconds, @RetryStuckSeconds)` | Inline table-valued function | Order | The page's table, cards and filters; choosing orders for a bulk re-run; the daily check's Stuck count |
 | `ops.OrderTimeline` | View | Event in an order's life: a version received, a message sent, a result | The order panel's timeline ([PRD OPS-5](../product/prd.md#72-ops-portal-page)) |
-| `ops.OrderPayloads` | View | Stored payload | The panel's payload and the evidence pack. The portal masks them before they leave the server. |
+| `ops.OrderPayloads` | View | Stored payload | The panel's payload. The portal masks it before it leaves the server. |
 | `ops.Stores` | View | POS store, with its merchant | The merchant and store filter list |
 | `ops.SystemStatus` | View | One row | The system strip: last order received (`MAX(Orders.CreatedAt)`), last result (the newest row by `Id`, see [indexes](#indexes)), and the number of POS stores whose breaker is open |
 
@@ -927,7 +927,7 @@ GRANT SELECT, INSERT ON dbo.AuditEntries TO [app-ops-portal];   -- no UPDATE or 
   - At the 2,000 orders a day in the [discovery](../product/discovery.md), that's about 15 to 20 MB a day, or 5 to 7 GB a year, inside the free tier's 32 GB. Demo traffic is far smaller.
   - An alert on the database's "data space used percent" warns before storage gets tight.
 - **Retention.** Nothing is deleted today. If storage passes about half, the history tables can be trimmed by age. Their clustered keys grow with time, so "older than a date" is simply "`Id` below a number".
-- **Personal data.** `RawPayload` and `ProcessingResults.ErrorDetail` can contain customer names, phone numbers and addresses. They leave the database only through the `ops` read objects, and the portal masks them for everyone but admins, and in every evidence pack ([ADR-0014 §5](../adr/ops-portal/0014-ops-portal.md#5-masking-on-the-server-with-an-allow-list-per-platform)). They're never logged.
+- **Personal data.** `RawPayload` and `ProcessingResults.ErrorDetail` can contain customer names, phone numbers and addresses. They leave the database only through the `ops` read objects, and the portal masks them for everyone but admins ([ADR-0014 §5](../adr/ops-portal/0014-ops-portal.md#5-masking-on-the-server-with-an-allow-list-per-platform)). They're never logged.
 - **Revisit when:**
   - payloads regularly pass about 1 MB, which would move large payloads to Blob Storage ([ADR-0003](../adr/order-plane/0003-order-plane.md#consequences));
   - storage passes about half the limit, which would start retention;

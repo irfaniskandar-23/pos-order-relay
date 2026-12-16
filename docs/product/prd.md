@@ -42,7 +42,7 @@ Everything runs live on Azure free tiers for about $0 a month. GrabFood is simul
 | [A1](discovery.md#a1) | Each platform has its own setup procedure, and routine setups escalate to engineers | Partly. Orders for a store with incomplete setup wait as `REQUIRE_SETUP` with the reason, and flow by themselves once it's fixed. A setup checklist comes later. |
 | [A2](discovery.md#a2) | Silent failures: nobody knows which orders are missing, or why | Every order has a status and a reason, and the ops portal shows them |
 | [A3](discovery.md#a3) | Merchants reconcile by hand every day | The portal counts each store's orders for any day, and a daily check alerts on stuck or failing orders |
-| [B1](discovery.md#b1) | One engineer is a single point of failure | Support answers "what happened to order X?" alone, and escalates with an evidence pack |
+| [B1](discovery.md#b1) | One engineer is a single point of failure | Support answers "what happened to order X?" alone, and escalates to an engineer with the order's payload |
 | [B2](discovery.md#b2) | Documentation is scattered and engineering-only | Partly. The error catalog explains every failure in plain language. A knowledge base comes with the Phase 2 assistant. |
 | [B3](discovery.md#b3) | Fragile code, silent regressions, manual tests and manual releases | The order plane's design, automated tests and CI/CD |
 
@@ -123,7 +123,7 @@ In Phase 1 only the owner is admin, and nobody holds the support role yet, so re
 - **US-1.** As a support agent, I want to find an order by its short order number, platform order ID or POS order number, so that I can tell a merchant what happened to it without asking an engineer. *(OPS-2, OPS-5)*
 - **US-2.** As a support agent, I want today's orders for a merchant, or one of its stores, grouped into Sending, Retrying, In POS and Needs attention, so that I can see at a glance whether a merchant has a problem. *(OPS-2, OPS-3)*
 - **US-3.** As a support agent, I want every failure explained in business language, with who can fix it, so that I know whether to act, tell the merchant, or escalate. *(CAT-1, OPS-5)*
-- **US-4.** As a support agent, I want to copy an evidence pack for an order, so that an escalation contains everything an engineer needs. *(OPS-6)*
+- **US-4.** As a support agent, I want to copy an order's payload, so that I can paste it into an escalation. *(OPS-7)*
 - **US-5.** As a support agent, I want orders for a store that isn't fully set up to wait rather than fail, so that finishing the setup is enough to deliver them. *(ORD-3, ORD-8)*
 - **US-6.** As a support agent, when a period has no orders, I want to be told and pointed to the latest day that has orders, so that I don't mistake an empty page for an outage. *(OPS-4)*
 
@@ -172,8 +172,8 @@ Orders  Today, Sunday 14 December 2026                                   [All me
  Failed  GrabFood  GF-1043    Kopitiam Bangsar  12:41 PM  POS kept…  ││ ✓ 12:41 PM Received  │
  Failed  GrabFood  GF-1051    Kopitiam Bangsar  12:44 PM  POS kept…  ││ ✗ Try 3: POS error   │
                     ‹ 1 2 › 10 per page                              ││ ▶ Safe to re-run     │
- [Re-run all 5 matching]*                                            ││ [Copy evidence pack] │
- * admin only                                                        ││ [Copy][Re-run]*      │
+ [Re-run all 5 matching]*                                            ││ [Copy payload]       │
+ * admin only                                                        ││ [Re-run]*            │
 ```
 
 | ID | Pri | Requirement | Acceptance |
@@ -183,9 +183,8 @@ Orders  Today, Sunday 14 December 2026                                   [All me
 | OPS-3 | P0 | **Summary cards** for the chosen time and merchant or store, in the order an order moves: `All orders = Sending + Retrying + In POS + Needs attention`. No order is in two groups, so the cards always add up. The API calls All orders `received` and Sending `processing`; the page shows the plain words, because "received" and "processed" already mean other things on the page. **Needs attention** is `FAILED`, `REJECTED`, `REQUIRE_SETUP` and Stuck, with the Stuck count in red. Under it are the stores with the most orders needing attention. Clicking a card or a store sets the filter. | Given any period, the four groups sum to All orders, and every merchant's All orders plus Not set up's sum to the unfiltered All orders. |
 | OPS-4 | P0 | **Table.** Paginated on the server, 10 rows per page. Columns: status, platform, short order number, platform order ID, store, time received, and reason (the catalog's title). Times are 12-hour, Malaysia time. WHEN the chosen period has no orders, THE SYSTEM SHALL say so and link to the latest day that has orders. | Given an empty period, the page names the latest day with orders. |
 | OPS-5 | P0 | **Order panel.** Clicking a row opens a side panel, and the URL gains `?order=` with the platform and its order ID, for example `?order=grab/123-CYNKLPCVRN5`. It shows a timeline: received, queued, each attempt (time, result, reason), each edit as a new version, and each re-run ("by an admin" for reviewers). While the order is still moving, it shows the next step ("Next try at 1:05 PM", "Waiting: POS down since 12:40 PM"). The broken step is highlighted with the catalog's explanation, who can fix it, and whether a re-run helps. HTTP status and raw error fold open under each step. | [S6](#s6) |
-| OPS-6 | P1 | **Evidence pack.** One click copies markdown with the order's timeline, attempts with their trace IDs, the POS's error, catalog entry and payload, ready to paste into an issue. The server builds it, and it's **always masked**, because it gets forwarded. | [S9](#s9) |
 | OPS-7 | P1 | **Copy payload** copies what the person can see: raw for admins, masked for everyone else. | [S9](#s9) |
-| OPS-8 | P0 | **Masking.** Customer personal data (name, phone, address, free-text notes) is masked on the server before it reaches a reviewer's browser or an evidence pack. Each platform has a list of the fields that are **safe** to show, and every other field is masked as `[masked: N chars]`, so a field the platform adds later is masked by default. | [S9](#s9) |
+| OPS-8 | P0 | **Masking.** Customer personal data (name, phone, address, free-text notes) is masked on the server before it reaches a reviewer's browser. Each platform has a list of the fields that are **safe** to show, and every other field is masked as `[masked: N chars]`, so a field the platform adds later is masked by default. | [S9](#s9) |
 
 ### 7.3 Re-run
 
@@ -248,7 +247,7 @@ Each scenario is written in EARS style ("WHEN … THE SYSTEM SHALL …"), so it 
 | <a id="s6"></a>S6 | **Order journey.** WHEN someone looks up an order by its GrabFood `orderID`, THE SYSTEM SHALL show its whole journey: received, queued, each attempt and the outcome. | OPS-5, [P4](#p4) |
 | <a id="s7"></a>S7 | **Nothing missed.** WHEN the daily check runs, THE SYSTEM SHALL count every order received the previous day that didn't reach the POS, and SHALL raise an alert if any order is Stuck or a store's failure rate is above the threshold. WHEN anyone filters the ops page to that day, THE SYSTEM SHALL list every such order with its reason. | ORD-6, [A2](discovery.md#a2), [A3](discovery.md#a3) |
 | <a id="s8"></a>S8 | **Confirmed bulk re-run.** WHEN an admin confirms "Re-run all N matching" for one cause of `FAILED` orders, THE SYSTEM SHALL re-run exactly the N orders shown, deliver each one to the POS exactly once, and write one audit entry per order. | ORD-5, RUN-2, RUN-3, [P1](#p1) |
-| <a id="s9"></a>S9 | **Masking.** WHEN a reviewer opens an order or copies its payload, and WHEN anyone creates an evidence pack, THE SYSTEM SHALL mask every payload field that isn't on the adapter's safe list, including fields it has never seen before. | OPS-6 to OPS-8 |
+| <a id="s9"></a>S9 | **Masking.** WHEN a reviewer opens an order or copies its payload, THE SYSTEM SHALL mask every payload field that isn't on the adapter's safe list, including fields it has never seen before. | OPS-7, OPS-8 |
 | <a id="s10"></a>S10 | **Isolation.** WHILE the ops portal is stopped, THE SYSTEM SHALL keep passing S1–S6. | NFR-1 |
 
 **Known exception.** The free Azure SQL tier pauses after 15 minutes without connections and takes about a minute to resume. So the first webhook after a quiet period can miss S1's 10-second window. GrabFood makes 4 attempts, the retries at most 5 seconds apart ([GrabFood FAQ](https://developer.grab.com/docs/grabfood/api/v1-1-3/#section/Order/What-is-the-retry-mechanism-if-the-Submit-Order-and-Push-Order-State-webhook-API-request-fails)), so it gives up after about 50 seconds. A resume that takes the full minute can outlast every attempt, and that order never arrives. When a retry does get through, S3 ensures that only one order is created. For this demo the risk is accepted ([ADR-0008](../adr/general/0008-zero-cost-hosting.md)). A missed order can still be fetched with GrabFood's List orders endpoint, which keeps 30 days ([GrabFood FAQ](https://developer.grab.com/docs/grabfood/api/v1-1-3/#section/Order/How-can-I-retrieve-the-order-received-throughout-a-specified-period)).
@@ -302,7 +301,7 @@ These are out of scope for Phase 1, but the design shouldn't block them:
 - Store health badges, sync rate and a 7-day trend
 - Ticking individual orders for a re-run, and marking an order "handled outside the system"
 - CSV export of a store's failed orders
-- Escalating an order to engineering from the page: one click posts its evidence pack to the engineering team's channel (for example Slack), so the whole team sees it, instead of support pasting it into a chat by hand
+- Escalating an order to engineering from the page: one click posts the order's details to the engineering team's channel (for example Slack), so the whole team sees it, instead of support pasting it into a chat by hand
 - Semantic versions, release notes and a releases page ([B3](discovery.md#b3))
 - A foodpanda adapter ([ADR-0007](../adr/order-plane/0007-platform-adapters.md)), order cancellations, and accepting or rejecting orders back to the platform
 - Merchant self-service

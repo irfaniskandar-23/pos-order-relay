@@ -70,15 +70,6 @@ The payload and the POS's error text may hold customer data ([ADR-0014 §5](../.
 - **A payload that isn't one JSON object,** or repeats a key, is masked whole as text.
 - **`rawError` is masked whole**, because it has no known shape. It's left out when the POS sent none.
 
-## `GET /api/orders/{platform}/{platformOrderId}/evidence-pack`
-
-The text behind "Copy evidence pack" ([PRD OPS-6](../../../product/prd.md#72-ops-portal-page)). The server builds it because it must **always be masked**, even for an Admin, whose panel data comes unmasked.
-
-- **Returns `text/markdown`**, ready to paste. React only puts it on the clipboard.
-- **It holds:** the order (short number, platform order ID, platform, store, status); the timeline; each try with its HTTP status, reason code, duration and **trace ID** (`ProcessingResults.TraceId`, which takes an engineer to the run in Application Insights); the catalog entry (explanation, who fixes it, re-run); the payload of every version; and the error text.
-- **Masked for every role,** by the same masker: the payload keeps only its safe fields, and the POS's error and the last send error are masked whole.
-- The same address and `404`s as the panel call.
-
 ## Not in this call yet
 
 - **Who re-ran the order** comes from the ops database's audit entries, with re-runs in M4.

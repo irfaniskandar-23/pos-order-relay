@@ -1,6 +1,6 @@
 # Ops portal API contract
 
-The JSON between the ops portal's API and its React page: the contract step that [ADR-0027 §6](../../../adr/ops-portal/0027-ops-portal-code-structure.md#6-the-contract-with-the-react-page) leaves open. It covers the five reads the page makes. The [order panel](2026-12-14-order-panel-api-design.md) has its own spec, and re-runs and the evidence pack will too.
+The JSON between the ops portal's API and its React page: the contract step that [ADR-0027 §6](../../../adr/ops-portal/0027-ops-portal-code-structure.md#6-the-contract-with-the-react-page) leaves open. It covers the five reads the page makes. The [order panel](2026-12-14-order-panel-api-design.md) has its own spec, and re-runs will too.
 
 ## General rules
 

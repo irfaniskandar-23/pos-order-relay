@@ -1,7 +1,7 @@
 # ADR-0003: Order plane: transactional outbox, latest version wins, automatic recovery
 
 - **Status:** Accepted
-- **Date:** 2026-11-30. Revised 2026-12-08: the mock POS action item and its test case follow the mock POS as built ([ADR-0021](0021-order-plane-testing.md)); a POS 400 is `REJECTED` like 422 (§7). Revised 2026-12-10: the sweep leaves just-written rows to their writer (§5); the daily check alerts through a queue, and the function-failure alert waits for Application Insights (§10) ([M2](../../superpowers/order-plane/specs/2026-12-10-m2-recovery-design.md)). Revised 2026-12-11: the owner adds the namespace lock by hand (§9). Revised 2026-12-13: a call that never connects is `POS_UNREACHABLE`, and a 404 stays `POS_ERROR` (§7).
+- **Date:** 2026-11-30. Revised 2026-12-08: the mock POS action item and its test case follow the mock POS as built ([ADR-0021](0021-order-plane-testing.md)); a POS 400 is `REJECTED` like 422 (§7). Revised 2026-12-10: the sweep leaves just-written rows to their writer (§5); the daily check alerts through a queue, and the function-failure alert waits for Application Insights (§10) ([M2](../../superpowers/order-plane/specs/2026-12-10-m2-recovery-design.md)). Revised 2026-12-11: the owner adds the namespace lock by hand (§9). Revised 2026-12-13: a call that never connects is `POS_UNREACHABLE`, and a 404 stays `POS_ERROR` (§7). Revised 2026-12-16: the evidence pack is dropped from the ops portal, so the stored results serve the order panel only.
 - **Deciders:** Project owner
 - **Merges:** the former ADR-0003 (message queue, 2026-10-30), ADR-0011 (latest version wins, 2026-11-19), ADR-0019 (statuses, retries and recovery, 2026-11-28) and ADR-0020 (duplicates and concurrency, 2026-11-28). Their rejected alternatives are kept below.
 
@@ -327,11 +327,11 @@ The relay database has eight tables, in two groups. Each one exists because its 
 | `Orders` | Order | Yes. It's the only order table whose rows change. | The current state: status, lease, next try, and the POS store and customer it was processed for |
 | `OrderVersions` | Payload the platform sent | Never | Catches duplicates and late edits, gives "latest version wins", and keeps the raw payload for re-runs |
 | `OutboxMessages` | Message to send | Only its send fields | The transactional outbox (§5). It also feeds the order panel's queued, retry and re-run entries. |
-| `ProcessingResults` | Processor run that reached a result | Never | The order panel's timeline and the evidence pack ([PRD OPS-5, OPS-6](../../product/prd.md#72-ops-portal-page)), including results reached without calling the POS |
+| `ProcessingResults` | Processor run that reached a result | Never | The order panel's timeline ([PRD OPS-5](../../product/prd.md#72-ops-portal-page)), including results reached without calling the POS |
 
 **Rules for the data model**
 
-- **Insert-only is enforced by permissions.** The order plane's identity has no `DELETE` anywhere and is denied `UPDATE` on `OrderVersions` and `ProcessingResults`, so a stray update fails instead of rewriting history. Duplicate detection and the evidence pack both depend on stored rows never changing.
+- **Insert-only is enforced by permissions.** The order plane's identity has no `DELETE` anywhere and is denied `UPDATE` on `OrderVersions` and `ProcessingResults`, so a stray update fails instead of rewriting history. Duplicate detection and the order panel's timeline both depend on stored rows never changing.
 - **No table stores people.** Who re-ran an order lives only in the ops database's audit entries ([ADR-0022 §4](0022-order-plane-security.md#4-ops-app-and-owners-laptop--admin-endpoints-and-healthready)).
 - **The portal reads these tables only through the read-only `ops` schema** ([ADR-0014 §3](../ops-portal/0014-ops-portal.md#3-reads-come-straight-from-the-relay-databases-ops-views)).
 - **Every number is configuration**: the backoff, the attempt limit, the breaker threshold, the health-check interval, the lease, the maximum delivery count and the Stuck margins. Tests and the demo can then compress hours into seconds.

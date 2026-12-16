@@ -1,7 +1,7 @@
 # ADR-0014: Ops portal: a separate app with one page, reading the relay database's views
 
 - **Status:** Accepted
-- **Date:** 2026-11-29. Revised 2026-11-30: template, flow diagrams and the audit-log shape added, and per-merchant counts became per-store counts. Revised 2026-12-03: sign-in moved to ADR-0023, and the safe-field lists to `shared/SafeFields`. Revised 2026-12-05: the F1 plan is this project's own ([ADR-0008](../general/0008-zero-cost-hosting.md#decision)). Revised 2026-12-08: two databases, not three, since the mock POS has none. Revised 2026-12-12: "as of" became "Counted at". Revised 2026-12-15: only admins see raw data, the server builds the evidence pack (§5), and the page's one animation package (§1).
+- **Date:** 2026-11-29. Revised 2026-11-30: template, flow diagrams and the audit-log shape added, and per-merchant counts became per-store counts. Revised 2026-12-03: sign-in moved to ADR-0023, and the safe-field lists to `shared/SafeFields`. Revised 2026-12-05: the F1 plan is this project's own ([ADR-0008](../general/0008-zero-cost-hosting.md#decision)). Revised 2026-12-08: two databases, not three, since the mock POS has none. Revised 2026-12-12: "as of" became "Counted at". Revised 2026-12-15: only admins see raw data, the server builds the evidence pack (§5), and the page's one animation package (§1). Revised 2026-12-16: the evidence pack is dropped; copying the payload is the only copy (§5).
 - **Deciders:** Project owner
 
 ## Context
@@ -105,8 +105,7 @@ sequenceDiagram
 - **Who sees what:**
   - only admins see raw data. Reviewers, support and any role added later get masked data, so a new role fails closed too;
   - copying the payload gives whatever the person can see;
-  - the evidence pack is always masked, because it gets forwarded. The server builds it ([order panel API](../../superpowers/ops-portal/specs/2026-12-14-order-panel-api-design.md#get-apiordersplatformplatformorderidevidence-pack)), so React never assembles it from raw data.
-- **The POS's error text is masked like payload text.** `ProcessingResults.ErrorDetail` can echo customer data, and it has no known structure, so everyone but admins, and every evidence pack, get it whole as `[masked: N chars]`. The evidence pack still has the status code, the reason code and the trace ID.
+- **The POS's error text is masked like payload text.** `ProcessingResults.ErrorDetail` can echo customer data, and it has no known structure, so everyone but admins gets it whole as `[masked: N chars]`. The status code and the reason code stay readable.
 - **The browser never receives what it isn't allowed to show.** Masking in React would leave the raw data readable in the browser's developer tools.
 
 ### 6. Audit log in its own free database
