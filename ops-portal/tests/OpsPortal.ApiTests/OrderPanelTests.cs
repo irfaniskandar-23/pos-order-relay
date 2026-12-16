@@ -107,6 +107,38 @@ public sealed class OrderPanelTests(PortalFactory portal) : IClassFixture<Portal
     }
 
     [Fact]
+    public async Task An_edited_order_says_which_version_the_POS_has()
+    {
+        var editedOrder = new OrderListRow
+        {
+            OrderId = 8,
+            Platform = "grab",
+            PlatformOrderId = "287038745-CVRQCUC2H57",
+            PlatformStoreId = "1-CYNGRUNGSBCCC",
+            Status = "QUEUED",
+            SyncedVersion = 2,
+            CreatedAt = _receivedAt,
+        };
+        var repository = new FakeRelayRepository { Order = editedOrder, Timeline = [_received] };
+
+        OrderPanelDto? order = await SignedInClient(repository).GetFromJsonAsync<OrderPanelDto>(OrderPath, Ct);
+
+        Assert.NotNull(order);
+        Assert.Equal((short)2, order.SyncedVersion);
+    }
+
+    [Fact]
+    public async Task An_order_the_POS_has_never_had_has_no_synced_version()
+    {
+        var repository = new FakeRelayRepository { Order = _failedOrder, Timeline = [_received] };
+
+        OrderPanelDto? order = await SignedInClient(repository).GetFromJsonAsync<OrderPanelDto>(OrderPath, Ct);
+
+        Assert.NotNull(order);
+        Assert.Null(order.SyncedVersion);
+    }
+
+    [Fact]
     public async Task Events_at_the_same_moment_keep_the_order_they_happened_in()
     {
         var repository = new FakeRelayRepository { Order = _failedOrder, Timeline = [_try, _queued, _received] };

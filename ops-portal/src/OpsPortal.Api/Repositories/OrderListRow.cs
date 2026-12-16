@@ -31,6 +31,8 @@ public sealed class OrderListRow
 
     public short RerunCount { get; set; }
 
+    public short? SyncedVersion { get; set; }
+
     public DateTimeOffset? NextTryAt { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }

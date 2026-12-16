@@ -10,6 +10,16 @@ import { statusWord, toneText } from "@/lib/statuses";
 import { formatTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
 
+function latestVersion(order: PanelOrder) {
+  let latest = 0;
+  for (const event of order.timeline) {
+    if (typeof event.version === "number" && event.version > latest) {
+      latest = event.version;
+    }
+  }
+  return latest;
+}
+
 function whatToDo(order: PanelOrder) {
   if (order.isStuck) {
     return "This order stopped moving. Escalate to engineering.";
@@ -74,6 +84,31 @@ export function OrderPanelBody({ order, now }: OrderPanelBodyProps) {
     posOrder = String(order.posOrderId);
   }
 
+  let versionDetail: ReactNode = null;
+  const latest = latestVersion(order);
+  if (latest > 1) {
+    let inPos = "None yet";
+    if (order.syncedVersion !== null) {
+      inPos = `Version ${order.syncedVersion} of ${latest}`;
+    }
+    let onItsWay: ReactNode = null;
+    const posIsBehind =
+      order.syncedVersion === null || order.syncedVersion < latest;
+    if (posIsBehind) {
+      onItsWay = (
+        <span className="block text-amber-700">
+          Version {latest} is on its way
+        </span>
+      );
+    }
+    versionDetail = (
+      <Detail label="In the POS">
+        {inPos}
+        {onItsWay}
+      </Detail>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-5 overflow-y-auto px-4 pb-6">
       {hasAction && (
@@ -94,6 +129,7 @@ export function OrderPanelBody({ order, now }: OrderPanelBodyProps) {
         {reasonDetails}
         <Detail label="Tries">{order.tryCount}</Detail>
         <Detail label="POS order no.">{posOrder}</Detail>
+        {versionDetail}
       </dl>
       <span className="sr-only">Order {shortNumber}</span>
       <Tabs value={tab} onValueChange={setTab}>

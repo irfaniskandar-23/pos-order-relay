@@ -26,6 +26,7 @@ export type PanelOrder = {
   nextTryAt: string | null;
   posOrderId: number | null;
   tryCount: number;
+  syncedVersion: number | null;
   reason: {
     title: string;
     explanation: string;

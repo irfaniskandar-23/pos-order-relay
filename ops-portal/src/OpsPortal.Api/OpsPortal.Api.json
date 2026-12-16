@@ -643,6 +643,7 @@
           "nextTryAt",
           "posOrderId",
           "tryCount",
+          "syncedVersion",
           "rerunCount",
           "reason",
           "isMasked",
@@ -702,6 +703,13 @@
           "tryCount": {
             "type": "integer",
             "format": "int32"
+          },
+          "syncedVersion": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int16"
           },
           "rerunCount": {
             "type": "integer",
