@@ -13,8 +13,23 @@ param opsPortalSignInClientId string = ''
 @description('The owner\'s portal user ID, aad|<directory-id>|<object-id>, read from /api/me after signing in (ADR-0023 §2).')
 param opsPortalAdminUserId string = ''
 
+@secure()
+@description('The order plane\'s Sentry DSN, from the SENTRY_DSN_ORDER_PLANE secret. Empty: telemetry stays off (ADR-0009, decision 3).')
+param sentryOrderPlaneDsn string = ''
+
+@secure()
+@description('The ops portal\'s Sentry DSN, from the SENTRY_DSN_OPS_PORTAL secret. Empty: telemetry stays off (ADR-0009, decision 3).')
+param sentryOpsPortalDsn string = ''
+
 // Site and storage names are global in Azure, so each ends with a code unique to this resource group.
 var uniqueCode = uniqueString(resourceGroup().id)
+
+// A DSN reads https://<key>@<host>/<project>; the Functions host's OTLP settings need its three parts
+// (https://docs.sentry.io/concepts/otlp/).
+var sentryOrderPlaneDsnParts = split(replace(sentryOrderPlaneDsn, 'https://', ''), '@')
+var sentryOrderPlaneKey = first(sentryOrderPlaneDsnParts)
+var sentryOrderPlaneHost = first(split(last(sentryOrderPlaneDsnParts), '/'))
+var sentryOrderPlaneProject = last(split(last(sentryOrderPlaneDsnParts), '/'))
 
 // The .NET version has one home, Directory.Build.props (ADR-0001 decision 3). Bicep reads it from
 // there, so the apps in Azure run the version they were built for: 'net10.0' gives '10.0'.
@@ -127,7 +142,7 @@ resource orderPlane 'Microsoft.Web/sites@2024-11-01' = {
 
   resource settings 'config' = {
     name: 'appsettings'
-    properties: {
+    properties: union({
       // The Functions host signs in to its storage with the app's identity, with no key
       // (https://learn.microsoft.com/azure/azure-functions/manage-connections#define-connections).
       AzureWebJobsStorage__accountName: storage.name
@@ -156,10 +171,17 @@ resource orderPlane 'Microsoft.Web/sites@2024-11-01' = {
       Aspire__Azure__Messaging__ServiceBus__servicebus__FullyQualifiedNamespace: '${serviceBus.name}.servicebus.windows.net'
       // The live mock POS. The trailing slash keeps the client's relative 'orders' path (ADR-0003 §7).
       Pos__BaseAddress: 'https://${mockPos.properties.defaultHostName}/'
-      // Where the host and the worker send telemetry, and the app's role name there (ADR-0009, decision 3).
-      APPLICATIONINSIGHTS_CONNECTION_STRING: appInsights.properties.ConnectionString
-      OTEL_SERVICE_NAME: orderPlaneRoleName
-    }
+      // The app's name in Sentry (ADR-0009, decision 3).
+      OTEL_SERVICE_NAME: 'order-plane'
+    }, empty(sentryOrderPlaneDsn) ? {} : {
+      // The worker's errors, logs and spans (ADR-0009, decision 3).
+      Sentry__Dsn: sentryOrderPlaneDsn
+      // The host's own request spans and logs, sent to Sentry's OTLP endpoint, built from the same DSN
+      // (https://learn.microsoft.com/azure/azure-functions/opentelemetry-howto#configure-application-settings).
+      OTEL_EXPORTER_OTLP_ENDPOINT: 'https://${sentryOrderPlaneHost}/api/${sentryOrderPlaneProject}/integration/otlp'
+      OTEL_EXPORTER_OTLP_HEADERS: 'x-sentry-auth=sentry sentry_key=${sentryOrderPlaneKey}'
+      OTEL_EXPORTER_OTLP_PROTOCOL: 'http/protobuf'
+    })
   }
 
   // No publish profiles: deploys sign in through Entra ID (ADR-0025 §6).
@@ -357,38 +379,6 @@ resource relay 'Microsoft.Sql/servers/databases@2023-08-01' = {
 }
 
 // Where alerts are e-mailed. Created by infra/bootstrap.ps1, so no address is stored here.
-// --- Telemetry: one Application Insights for both apps, told apart by role name (ADR-0008, ADR-0009) ---
-
-// Application Insights is billed through this workspace. The cap spreads the 5 GB free a month over 31 days;
-// past it, telemetry stops until the next day instead of billing (https://learn.microsoft.com/azure/azure-monitor/logs/daily-cap).
-// Bicep has no decimal literal, so the cap is parsed from text.
-resource telemetryWorkspace 'Microsoft.OperationalInsights/workspaces@2025-02-01' = {
-  name: 'telemetry-${uniqueCode}'
-  location: location
-  properties: {
-    sku: {
-      name: 'PerGB2018'
-    }
-    retentionInDays: 90
-    workspaceCapping: {
-      dailyQuotaGb: json('0.16')
-    }
-  }
-}
-
-// The order plane's role name in Application Insights; its failure alert filters on it.
-var orderPlaneRoleName = 'order-plane'
-
-resource appInsights 'Microsoft.Insights/components@2020-02-02' = {
-  name: 'app-insights-${uniqueCode}'
-  location: location
-  kind: 'web'
-  properties: {
-    Application_Type: 'web'
-    WorkspaceResourceId: telemetryWorkspace.id
-  }
-}
-
 resource alerts 'Microsoft.Insights/actionGroups@2023-01-01' existing = {
   name: 'pos-order-relay-alerts'
 }
@@ -504,51 +494,6 @@ resource queueAlertRules 'Microsoft.Insights/metricAlerts@2018-03-01' = [
   }
 ]
 
-// Flex Consumption has no platform metric for failed executions, so this watches Application Insights'
-// failed requests for the order plane only: one time series, inside the free allowance (ADR-0003 §10)
-// (https://learn.microsoft.com/azure/azure-monitor/app/metrics-overview#failed-requests-requestsfailed).
-resource functionFailuresAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = {
-  name: 'order-plane-failures'
-  location: 'global'
-  properties: {
-    description: 'An order plane function failed, such as a sweep, the daily check or a processor run. Search Application Insights for the failed requests.'
-    severity: 2
-    enabled: true
-    scopes: [
-      appInsights.id
-    ]
-    evaluationFrequency: 'PT5M'
-    windowSize: 'PT5M'
-    criteria: {
-      'odata.type': 'Microsoft.Azure.Monitor.SingleResourceMultipleMetricCriteria'
-      allOf: [
-        {
-          criterionType: 'StaticThresholdCriterion'
-          name: 'failed-requests'
-          metricName: 'requests/failed'
-          dimensions: [
-            {
-              name: 'cloud/roleName'
-              operator: 'Include'
-              values: [
-                orderPlaneRoleName
-              ]
-            }
-          ]
-          operator: 'GreaterThan'
-          threshold: 0
-          timeAggregation: 'Count'
-        }
-      ]
-    }
-    actions: [
-      {
-        actionGroupId: alerts.id
-      }
-    ]
-  }
-}
-
 // --- Ops portal and mock POS: two web apps on one free F1 plan ---
 
 // This project's own F1 plan, so the apps don't share another project's CPU and memory limits.
@@ -603,8 +548,10 @@ resource opsPortal 'Microsoft.Web/sites@2024-11-01' = {
     properties: union(
       {
         ConnectionStrings__relay: 'Server=tcp:${sqlServer.properties.fullyQualifiedDomainName},1433;Database=${relay.name};Authentication=Active Directory Managed Identity;User Id=${opsPortalIdentity.properties.clientId};Encrypt=True;Connect Timeout=60'
-        APPLICATIONINSIGHTS_CONNECTION_STRING: appInsights.properties.ConnectionString
         OTEL_SERVICE_NAME: 'ops-portal-api'
+      },
+      empty(sentryOpsPortalDsn) ? {} : {
+        Sentry__Dsn: sentryOpsPortalDsn
       },
       empty(opsPortalSignInClientId) ? {} : {
         MICROSOFT_PROVIDER_AUTHENTICATION_SECRET: '@Microsoft.KeyVault(VaultName=${vault.name};SecretName=OpsPortal--SignInSecret)'
