@@ -1,6 +1,6 @@
 # Ops portal API contract
 
-The JSON between the ops portal's API and its React page: the contract step that [ADR-0027 §6](../../../adr/ops-portal/0027-ops-portal-code-structure.md#6-the-contract-with-the-react-page) leaves open. It covers the four reads the page makes. The [order panel](2026-12-14-order-panel-api-design.md) has its own spec, and re-runs and the evidence pack will too.
+The JSON between the ops portal's API and its React page: the contract step that [ADR-0027 §6](../../../adr/ops-portal/0027-ops-portal-code-structure.md#6-the-contract-with-the-react-page) leaves open. It covers the five reads the page makes. The [order panel](2026-12-14-order-panel-api-design.md) has its own spec, and re-runs will too.
 
 ## General rules
 
@@ -24,11 +24,11 @@ The moment the numbers were counted. The service reads it once from `TimeProvide
 
 ## The calls on first load
 
-The page makes four calls. The first three don't depend on the filters. All four share one database wake.
+The page makes five calls. All but `/api/orders` don't depend on the filters. `/api/me` and `/api/reasons` never touch the database; the other three share one database wake.
 
 ### `GET /api/me`
 
-Built: `{ "userId", "role" }`. It also returns `name`: the display name App Service sends in `X-MS-CLIENT-PRINCIPAL-NAME`, shown in the account menu only ([screens](2026-12-15-orders-page-screens-design.md#header)). Roles never use it ([ADR-0023 §2](../../../adr/ops-portal/0023-ops-portal-security.md#2-roles-in-the-portal)). It's `null` when the header is missing, as on a laptop.
+Built: `{ "userId", "role", "name" }`. `name` is the readable name App Service sends in `X-MS-CLIENT-PRINCIPAL-NAME`, shown in the account menu only ([screens](2026-12-15-orders-page-screens-design.md#header)). Roles never use it ([ADR-0023 §2](../../../adr/ops-portal/0023-ops-portal-security.md#2-roles-in-the-portal)). It's `null` when the header is missing, as on a laptop.
 
 ### `GET /api/system-status`
 
@@ -61,6 +61,22 @@ Everything the merchant and store pickers need, loaded once. React searches it i
 ```
 
 - The picker shows a merchant as `1042 – Iskandar Chicken Wings`.
+
+### `GET /api/reasons`
+
+The reason filter's choices: every code in the error catalog with its title, loaded once.
+
+```json
+{
+  "reasons": [
+    { "code": "ALREADY_IN_POS", "title": "Already in the POS" },
+    { "code": "POS_ERROR", "title": "The POS returned an error" }
+  ]
+}
+```
+
+- **Read from the catalog in `shared/ErrorCatalog`, never the database**, so it costs no wake ([ADR-0008](../../../adr/general/0008-zero-cost-hosting.md)).
+- **Sorted by title**, as the filter lists them. A reason no order has yet still shows; picking it gives the "Filters match nothing" empty state ([screens](2026-12-15-orders-page-screens-design.md#table)).
 
 ### `GET /api/orders`
 

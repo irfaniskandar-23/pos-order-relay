@@ -27,6 +27,8 @@ public sealed record OrderPanelDto(
 
     int TryCount,
 
+    short? SyncedVersion,
+
     int RerunCount,
 
     OrderReasonDto? Reason,

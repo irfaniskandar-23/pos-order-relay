@@ -43,6 +43,7 @@
   <ItemGroup Label="Ops portal">
     <!-- Match the ASP.NET Core 10 runtime's patch, like Mvc.Testing below. -->
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.AspNetCore.SpaProxy" Version="10.0.16" />
     <PackageVersion Include="Microsoft.Extensions.ApiDescription.Server" Version="10.0.16" />
   </ItemGroup>
   <ItemGroup Label="Ops portal tests">

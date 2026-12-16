@@ -61,6 +61,7 @@ public sealed class OrderPanelService(
             order.NextTryAt,
             order.PosOrderId,
             order.AttemptCount,
+            order.SyncedVersion,
             order.RerunCount,
             ReasonOf(order.ReasonCode),
             shown.Masked,

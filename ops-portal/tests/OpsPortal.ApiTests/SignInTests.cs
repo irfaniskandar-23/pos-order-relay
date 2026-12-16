@@ -24,6 +24,8 @@ public sealed class SignInTests(PortalFactory portal) : IClassFixture<PortalFact
 
     private const string PretendPerson = "DevSignIn:UserId";
 
+    private const string LandingPage = "<!doctype html><title>Order Relay Ops</title>";
+
     [Fact]
     public async Task No_identity_gets_401()
     {
@@ -66,6 +68,32 @@ public sealed class SignInTests(PortalFactory portal) : IClassFixture<PortalFact
 
         Assert.Equal(Identity.AdminId, me.UserId);
         Assert.Equal("Admin", me.Role);
+    }
+
+    [Fact]
+    public async Task The_name_comes_from_the_principal_name_header()
+    {
+        HttpClient client = portal.CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Get, MePath);
+        string header = Identity.Header(Identity.AdminDirectoryId, Identity.AdminObjectId);
+        request.Headers.Add(Identity.HeaderName, header);
+        request.Headers.Add(Identity.NameHeaderName, "name@example.com");
+
+        HttpResponseMessage response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+        MeDto? me = await response.Content.ReadFromJsonAsync<MeDto>(TestContext.Current.CancellationToken);
+
+        Assert.NotNull(me);
+        Assert.Equal("name@example.com", me.Name);
+    }
+
+    [Fact]
+    public async Task Without_the_name_header_the_name_is_null()
+    {
+        string header = Identity.Header(Identity.AdminDirectoryId, Identity.AdminObjectId);
+
+        MeDto me = await GetMeAsync(portal, header);
+
+        Assert.Null(me.Name);
     }
 
     [Fact]
@@ -135,11 +163,18 @@ public sealed class SignInTests(PortalFactory portal) : IClassFixture<PortalFact
     [Fact]
     public async Task The_landing_page_stays_open()
     {
-        HttpClient client = portal.CreateClient();
+        DirectoryInfo webRoot = Directory.CreateTempSubdirectory();
+        string indexPath = Path.Combine(webRoot.FullName, "index.html");
+        await File.WriteAllTextAsync(indexPath, LandingPage, TestContext.Current.CancellationToken);
+        WebApplicationFactory<Program> withPage = portal.WithWebHostBuilder(builder => builder.UseWebRoot(webRoot.FullName));
+        HttpClient client = withPage.CreateClient();
 
         HttpResponseMessage response = await client.GetAsync("/", TestContext.Current.CancellationToken);
+        string body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(LandingPage, body);
+        webRoot.Delete(recursive: true);
     }
 
     private static void OnALaptop(IWebHostBuilder builder, string pretendPerson)

@@ -23,7 +23,7 @@ The demo is built around an outage, not the happy path. The POS goes down, yet n
 5. Send an invalid order. It's rejected immediately, with a reason ([S5](../product/prd.md#s5)).
 6. Switch the POS back on. The health check finds it answering, and waiting orders drain by themselves, with no re-run needed.
 7. Send orders with the item code `ZZERR1`, which the POS always fails while answering everything else. Those orders end as `FAILED`.
-8. **On the ops page:** filter to Needs attention. The cards add up, the `FAILED` orders share one cause, and the invalid order says "fix first". Open one order and copy its evidence pack ([S6](../product/prd.md#s6), [S7](../product/prd.md#s7)).
+8. **On the ops page:** filter to Needs attention. The cards add up, the `FAILED` orders share one cause, and the invalid order says "fix first". Open one order and copy its payload ([S6](../product/prd.md#s6), [S7](../product/prd.md#s7)).
 9. As admin, choose "Re-run all N matching" for the `FAILED` cause and confirm. After a refresh, every recoverable order is in the POS exactly once, with one audit entry each ([S8](../product/prd.md#s8)).
 10. A final tally prints how many orders were sent, how many are in the POS, how many are failed or waiting with a reason, and how many were lost: zero ([SM-2](../product/prd.md#9-success-metrics)).
 

@@ -5,6 +5,7 @@ SCRIPT = pathlib.Path(__file__).with_name("check_references.py")
 FUNCTIONS = "order-plane/src/OrderPlane.Functions/OrderPlane.Functions.csproj"
 UNIT_TESTS = "order-plane/tests/OrderPlane.UnitTests/OrderPlane.UnitTests.csproj"
 PORTAL = "ops-portal/src/OpsPortal.Api/OpsPortal.Api.csproj"
+PAGE = "ops-portal/src/web/OpsPortal.Web.esproj"
 ADMIN_API = "shared/AdminApi/AdminApi.csproj"
 POS_API = "shared/PosApi/PosApi.csproj"
 MOCK_POS = "simulators/MockPos/MockPos.csproj"
@@ -35,7 +36,8 @@ class AllowedReferences(unittest.TestCase):
     def test_references_the_rules_allow_pass(self):
         root = make_repo((PORTAL, ADMIN_API), (FUNCTIONS, POS_API), (MOCK_POS, POS_API),
                          (UNIT_TESTS, FUNCTIONS), (UNIT_TESTS, GRAB_ORDERS),
-                         (GRAB_SIMULATOR, GRAB_ORDERS), (APP_HOST, FUNCTIONS), (APP_HOST, PORTAL))
+                         (GRAB_SIMULATOR, GRAB_ORDERS), (APP_HOST, FUNCTIONS), (APP_HOST, PORTAL),
+                         (PORTAL, PAGE))
         self.assertEqual(check(root), [])
 
 class ForbiddenReferences(unittest.TestCase):
@@ -63,6 +65,12 @@ class ForbiddenReferences(unittest.TestCase):
     def test_infra_references_no_project(self):
         self.assert_problems(make_repo((INFRA, ADMIN_API)), 1, INFRA)
 
+    def test_the_react_page_references_no_project(self):
+        self.assert_problems(make_repo((PAGE, ADMIN_API)), 1, PAGE)
+
+    def test_only_the_portal_api_references_the_react_page(self):
+        self.assert_problems(make_repo((FUNCTIONS, PAGE)), 1, FUNCTIONS, PAGE)
+
 class ReviewFocus(unittest.TestCase):
     def one_problem(self, root):
         problems = check(root)
@@ -82,7 +90,7 @@ class ReviewFocus(unittest.TestCase):
         self.assertIn("no rule", problem)
 
     def test_a_folder_with_no_projects_fails(self):
-        self.assertIn("No .csproj", self.one_problem(pathlib.Path(tempfile.mkdtemp())))
+        self.assertIn("No project files", self.one_problem(pathlib.Path(tempfile.mkdtemp())))
 
     def test_a_reference_that_cannot_be_resolved_fails_with_a_message(self):
         root = pathlib.Path(tempfile.mkdtemp())

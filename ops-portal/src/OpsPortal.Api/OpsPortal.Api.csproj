@@ -4,10 +4,17 @@
     <OpenApiDocumentsDirectory>.</OpenApiDocumentsDirectory>
     <OpenApiGenerateDocumentsOnBuild>true</OpenApiGenerateDocumentsOnBuild>
   </PropertyGroup>
+  <!-- On a laptop, dotnet run also starts Vite's dev server; nothing of it is published (ADR-0028 §1). -->
+  <PropertyGroup>
+    <SpaRoot>..\web\</SpaRoot>
+    <SpaProxyLaunchCommand>npm run dev</SpaProxyLaunchCommand>
+    <SpaProxyServerUrl>http://localhost:5173</SpaProxyServerUrl>
+  </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Aspire.Microsoft.EntityFrameworkCore.SqlServer" />
     <PackageReference Include="Microsoft.Bcl.Cryptography" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Microsoft.AspNetCore.SpaProxy" />
     <PackageReference Include="Microsoft.Extensions.ApiDescription.Server">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
@@ -19,5 +26,11 @@
     <ProjectReference Include="..\..\..\shared\Platforms\Platforms.csproj" />
     <ProjectReference Include="..\..\..\shared\SafeFields\SafeFields.csproj" />
     <ProjectReference Include="..\..\..\shared\ServiceDefaults\ServiceDefaults.csproj" />
+  </ItemGroup>
+  <!-- Built first; publish puts the React page in wwwroot. No DLL to link (ADR-0028 §2). -->
+  <ItemGroup>
+    <ProjectReference Include="..\web\OpsPortal.Web.esproj">
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
   </ItemGroup>
 </Project>

@@ -252,6 +252,35 @@
         }
       }
     },
+    "/api/reasons": {
+      "get": {
+        "tags": [
+          "Reasons"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReasonsDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReasonsDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReasonsDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/system-status": {
       "get": {
         "tags": [
@@ -288,7 +317,8 @@
       "MeDto": {
         "required": [
           "userId",
-          "role"
+          "role",
+          "name"
         ],
         "type": "object",
         "properties": {
@@ -297,6 +327,12 @@
           },
           "role": {
             "type": "string"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -607,6 +643,7 @@
           "nextTryAt",
           "posOrderId",
           "tryCount",
+          "syncedVersion",
           "rerunCount",
           "reason",
           "isMasked",
@@ -667,6 +704,13 @@
             "type": "integer",
             "format": "int32"
           },
+          "syncedVersion": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int16"
+          },
           "rerunCount": {
             "type": "integer",
             "format": "int32"
@@ -693,7 +737,12 @@
         }
       },
       "OrderPeriod": {
-        "type": "integer"
+        "enum": [
+          "lastHour",
+          "today",
+          "yesterday",
+          "last7Days"
+        ]
       },
       "OrderReasonDto": {
         "required": [
@@ -910,6 +959,35 @@
           }
         }
       },
+      "ReasonDto": {
+        "required": [
+          "code",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "ReasonsDto": {
+        "required": [
+          "reasons"
+        ],
+        "type": "object",
+        "properties": {
+          "reasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReasonDto"
+            }
+          }
+        }
+      },
       "StoreDto": {
         "required": [
           "storeId",
@@ -1014,6 +1092,9 @@
     },
     {
       "name": "Orders"
+    },
+    {
+      "name": "Reasons"
     },
     {
       "name": "SystemStatus"

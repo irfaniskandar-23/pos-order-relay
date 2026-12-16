@@ -13,6 +13,6 @@ public sealed class MeController(SignedInUser signedInUser) : ControllerBase
     public ActionResult<MeDto> Get()
     {
         PortalUser user = signedInUser.User;
-        return new MeDto(user.UserId, user.Role);
+        return new MeDto(user.UserId, user.Role, user.Name);
     }
 }

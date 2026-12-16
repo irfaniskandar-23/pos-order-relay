@@ -57,7 +57,8 @@ public sealed class OrdersTests(PortalFactory portal) : IClassFixture<PortalFact
         Assert.Equal(new DateTimeOffset(2026, 12, 12, 16, 0, 0, TimeSpan.Zero), orders.Filters.To);
         Assert.Equal(new OrderCardsDto(23, 10, 8, 2, 4, 1, orders.Cards.StoresNeedingAttention), orders.Cards);
         Assert.Equal([new(_klStoreId, "Demo Store KL", 5), new(_penangStoreId, "Penang", 1)], orders.Cards.StoresNeedingAttention);
-        Assert.Equal(2, orders.Orders.TotalPages);
+        Assert.Equal(10, orders.Orders.PageSize);
+        Assert.Equal(4, orders.Orders.TotalPages);
         Assert.Equal("GF-571", orders.Orders.Items[0].ShortNumber);
         Assert.Equal("The POS returned an error", orders.Orders.Items[0].ReasonTitle);
         Assert.Null(orders.LatestDayWithOrders);
@@ -136,6 +137,18 @@ public sealed class OrdersTests(PortalFactory portal) : IClassFixture<PortalFact
         Assert.Equal(new DateOnly(2026, 12, 10), orders.LatestDayWithOrders);
     }
 
+    [Fact]
+    public async Task A_platform_filters_on_its_own()
+    {
+        var repository = new FakeRelayRepository();
+
+        HttpResponseMessage response = await SignedInClient(repository).GetAsync($"{OrdersPath}?platform=grab", Ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("grab", repository.LastOrderFilter?.Scope.Platform);
+        Assert.Null(repository.LastOrderFilter?.Scope.PlatformStoreId);
+    }
+
     [Theory]
     [InlineData("?pageSize=101")]
     [InlineData("?page=0")]
@@ -144,6 +157,7 @@ public sealed class OrdersTests(PortalFactory portal) : IClassFixture<PortalFact
     [InlineData("?merchant=abc")]
     [InlineData("?store=b1d5c0de-0000-0000-0000-000000000001")]
     [InlineData("?platform=grab&platformStoreId=ABC123")]
+    [InlineData("?merchant=notSetUp&platformStoreId=ABC123")]
     public async Task A_badly_formed_filter_gets_a_400(string query)
     {
         HttpResponseMessage response = await SignedInClient(new FakeRelayRepository()).GetAsync(OrdersPath + query, Ct);

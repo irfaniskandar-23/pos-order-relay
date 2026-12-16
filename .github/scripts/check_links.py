@@ -52,7 +52,9 @@ def anchors(path):
 
 
 errors, checked = [], 0
-for md in sorted(p for p in root.rglob("*.md") if ".git" not in p.parts):
+# node_modules holds other people's READMEs, installed by npm for the React page.
+SKIPPED_FOLDERS = {".git", "node_modules"}
+for md in sorted(p for p in root.rglob("*.md") if SKIPPED_FOLDERS.isdisjoint(p.parts)):
     for n, line in enumerate(strip_fences(md.read_text(encoding="utf-8").split("\n")), 1):
         for target in LINK.findall(line):
             if re.match(r"^[a-z]+:", target):

@@ -23,6 +23,12 @@ public sealed class EasyAuthHandler(
 
     private const string PrincipalHeader = "X-MS-CLIENT-PRINCIPAL";
 
+    /// <summary>
+    /// A readable name, such as an e-mail address; never used for roles (ADR-0023 §2).
+    /// <see href="https://learn.microsoft.com/azure/app-service/configure-authentication-user-identities#access-user-claims-in-app-code"/>
+    /// </summary>
+    private const string NameHeader = "X-MS-CLIENT-PRINCIPAL-NAME";
+
     private const string EasyAuthSwitch = "WEBSITE_AUTH_ENABLED";
 
     private const string PretendPerson = "DevSignIn:UserId";
@@ -46,7 +52,7 @@ public sealed class EasyAuthHandler(
         if (environment.IsDevelopment())
         {
             string? pretendPerson = configuration[PretendPerson];
-            return SignIn(pretendPerson);
+            return SignIn(pretendPerson, null);
         }
 
         if (!IsEasyAuthOn())
@@ -66,7 +72,8 @@ public sealed class EasyAuthHandler(
             return AuthenticateResult.Fail("The identity header couldn't be read.");
         }
 
-        return SignIn(userId);
+        string? name = Request.Headers[NameHeader];
+        return SignIn(userId, name);
     }
 
     /// <summary>
@@ -137,7 +144,7 @@ public sealed class EasyAuthHandler(
         return claim.Val;
     }
 
-    private AuthenticateResult SignIn(string? userId)
+    private AuthenticateResult SignIn(string? userId, string? name)
     {
         if (string.IsNullOrEmpty(userId))
         {
@@ -146,6 +153,11 @@ public sealed class EasyAuthHandler(
 
         var identity = new ClaimsIdentity(SchemeName);
         identity.AddClaim(new Claim(ClaimTypes.NameIdentifier, userId));
+
+        if (!string.IsNullOrEmpty(name))
+        {
+            identity.AddClaim(new Claim(ClaimTypes.Name, name));
+        }
 
         string? role = RoleFor(userId);
         if (role is not null)

@@ -133,7 +133,12 @@ public sealed class RelayRepository(RelayDbContext context) : IRelayRepository
 
         if (scope.Platform is not null)
         {
-            orders = orders.Where(order => order.Platform == scope.Platform && order.PlatformStoreId == scope.PlatformStoreId);
+            orders = orders.Where(order => order.Platform == scope.Platform);
+        }
+
+        if (scope.PlatformStoreId is not null)
+        {
+            orders = orders.Where(order => order.PlatformStoreId == scope.PlatformStoreId);
         }
 
         return orders;

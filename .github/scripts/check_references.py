@@ -1,7 +1,7 @@
 """Check that every project reference follows the rules in ADR-0024 §4.
 
 Usage: python .github/scripts/check_references.py <repository root>
-Each .csproj belongs to the first zone whose folder matches its path. A project in a
+Each .csproj and .esproj belongs to the first zone whose folder matches its path. A project in a
 folder with no zone fails, so a new folder can't slip past the rules unnoticed.
 """
 import os
@@ -13,11 +13,12 @@ SKIPPED_FOLDERS = {"bin", "obj", "node_modules", ".git"}
 EVERY_ZONE = "every zone"
 
 # (zone, folder, the zones it may reference). The first matching folder wins,
-# so the mock POS must come before the other simulators.
+# so the mock POS must come before the other simulators, and the React page before the portal app.
 ZONES = [
     ("order plane app", "order-plane/src/", ["shared"]),
     ("order plane tests", "order-plane/tests/", ["order plane app", "shared", "mock POS", "simulators"]),
-    ("ops portal app", "ops-portal/src/", ["shared"]),
+    ("ops portal page", "ops-portal/src/web/", []),
+    ("ops portal app", "ops-portal/src/", ["shared", "ops portal page"]),
     ("ops portal tests", "ops-portal/tests/", ["ops portal app", "shared", "mock POS", "simulators"]),
     ("mock POS", "simulators/MockPos/", ["shared"]),
     ("simulators", "simulators/", ["shared", "mock POS", "simulators"]),
@@ -40,7 +41,7 @@ def find_projects(root):
     projects = []
     for folder, subfolders, files in os.walk(root):
         subfolders[:] = [s for s in subfolders if s not in SKIPPED_FOLDERS]
-        projects += [pathlib.Path(folder, f) for f in files if f.endswith(".csproj")]
+        projects += [pathlib.Path(folder, f) for f in files if f.endswith((".csproj", ".esproj"))]
     return sorted(projects)
 
 
@@ -55,7 +56,7 @@ def check(root):
     root = pathlib.Path(root).resolve()
     projects = find_projects(root)
     if not projects:
-        return [f"No .csproj files found under {root}. Is that the repository root?"]
+        return [f"No project files found under {root}. Is that the repository root?"]
 
     problems = []
     for project in projects:

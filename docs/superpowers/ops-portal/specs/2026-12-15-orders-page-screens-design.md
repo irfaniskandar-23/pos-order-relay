@@ -37,7 +37,7 @@ React calls `GET /api/me` first. It reads app settings only, so it never wakes t
 ### Header
 
 - **Left:** the Order Relay mark and name, and an "Ops" tag.
-- **Right:** "Malaysia time (UTC+8)", the version, and the **account button**: initials, e-mail and a role badge.
+- **Right:** "Malaysia time (UTC+8)", the version (the deployed commit's short hash, [ADR-0028 §2](../../../adr/ops-portal/0028-ops-portal-react-page.md#2-the-page-is-a-javascript-project-in-the-solution-and-publish-puts-it-in-wwwroot)), and the **account button**: initials, e-mail and a role badge.
 - **The account menu** shows the e-mail, what the role means ("Reviewer: read only, personal data hidden" or "Admin: sees personal data in full") and **Sign out**, a link to `/.auth/logout?post_logout_redirect_uri=/`. Nothing is built for sign-out; App Service does it.
 - The name comes from `/api/me` ([contract](2026-12-12-ops-portal-api-contract-design.md)). Roles still come from the provider ID, never the e-mail.
 
@@ -99,7 +99,7 @@ Changing the merchant resets the store. **Clear filters** keeps the merchant. On
 
 Opens over the right of the page, **from the top of the window to the bottom**, 520 px wide. Escape closes it.
 
-- **Header:** the platform, order no. and status, the platform order ID, and **Copy evidence pack** with "Always masked, so it's safe to paste into an issue." The server builds the pack ([order panel API](2026-12-14-order-panel-api-design.md)); React only copies it.
+- **Header:** the platform, order no. and status, and the platform order ID.
 - **What to do:** a banner from the catalog: the action, or for a stuck order "This order stopped moving. Escalate to engineering."
 - **Details:** store, received at, reason with its explanation, who fixes it, re-run. When an order has more than one version: **In the POS: Version 2 of 3**, with "Version 3 is on its way" in amber while the POS is behind. The numbers come from the API's `syncedVersion` and `version`.
 - **Tabs:** Timeline │ Order data (arrow keys move between them).
@@ -128,6 +128,8 @@ The strip says "Not loaded". **Try again** shows the skeleton, then the result.
 
 The animation says "500 Server Error", so it's used for server errors only. It plays with [`@lottiefiles/dotlottie-react`](https://docs.lottiefiles.com/en/runtimes/distributions/react/v0.x); React stops it under "reduce motion" itself.
 
+**A crash in the page itself,** when our own code fails while drawing, replaces the whole page with "This page stopped working": "Something went wrong in the page itself. Reload the page to try again. If it keeps happening, tell engineering what you were doing when it stopped." One button, **Reload page**. No reference, because nothing reached the server and the page reports nothing yet ([PRD future considerations](../../../product/prd.md#future-considerations-p2)).
+
 ## No access
 
 Signed in, but not allowed in: not an admin while `AllowPublicReviewers` is `false` ([ADR-0023 §2](../../../adr/ops-portal/0023-ops-portal-security.md#2-roles-in-the-portal)).
@@ -149,5 +151,5 @@ What an anonymous visitor sees ([ACC-1](../../../product/prd.md#74-access-and-ro
 
 ## Not decided here
 
-- The API fields these screens need: `/api/me`'s name in the [API contract](2026-12-12-ops-portal-api-contract-design.md), and `syncedVersion` and the evidence pack in the [order panel API](2026-12-14-order-panel-api-design.md).
+- The API fields these screens need: `/api/me`'s name in the [API contract](2026-12-12-ops-portal-api-contract-design.md), and `syncedVersion` in the [order panel API](2026-12-14-order-panel-api-design.md).
 - How the React code is organised and tested: the React plan.
