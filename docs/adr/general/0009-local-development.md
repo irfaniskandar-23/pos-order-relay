@@ -1,7 +1,7 @@
 # ADR-0009: Local development: a throwaway copy of everything, run by Aspire
 
 - **Status:** Accepted
-- **Date:** 2026-10-30. Revised 2026-12-03: how the order plane is tested moved to [ADR-0021](../order-plane/0021-order-plane-testing.md). Revised 2026-12-16: how telemetry reaches Application Insights, and the `Trace-Id` header (decision 3).
+- **Date:** 2026-10-30. Revised 2026-12-03: how the order plane is tested moved to [ADR-0021](../order-plane/0021-order-plane-testing.md). Revised 2026-12-16: how telemetry reaches Sentry, and the `Trace-Id` header (decision 3).
 - **Deciders:** Project owner
 
 ## Context
@@ -17,12 +17,15 @@ Without a local copy of the queue, developers test against shared cloud queues, 
 
 1. **Every developer and every test run gets its own disposable copy of the queue and the database.** Real Azure is used only for the deployed environment.
 2. **Aspire runs the whole system locally** with one command and a dashboard. It's used **only locally, never to deploy**. Deployment uses Bicep ([ADR-0001](0001-platform-and-runtime.md)).
-3. **Telemetry is set up once, with OpenTelemetry, in `shared/ServiceDefaults`.** It shows in the Aspire dashboard locally and in Application Insights in Azure. Application Insights isn't also registered directly, because that fails at startup under Aspire.
-   - **ServiceDefaults decides what is measured; each environment only decides where it goes.** The OTLP exporter is used when `OTEL_EXPORTER_OTLP_ENDPOINT` is set (Aspire), and the Azure Monitor exporter when `APPLICATIONINSIGHTS_CONNECTION_STRING` is set (Azure).
-   - **The exporter, never the Azure Monitor distro.** The distro brings its own request and HTTP instrumentation, which ServiceDefaults already adds. In the Functions worker it would also report every request a second time, because the host already reports it ([Learn](https://learn.microsoft.com/azure/azure-functions/opentelemetry-howto#duplicate-request-telemetry)).
+3. **Telemetry is set up once, with OpenTelemetry, in `shared/ServiceDefaults`.** It shows in the Aspire dashboard locally and in [Sentry](https://sentry.io) in Azure, one Sentry project per app. Sentry replaced Application Insights, whose portal made finding one order's trace slow.
+   - **ServiceDefaults decides what is measured; each environment only decides where it goes.** When `Sentry:Dsn` is set (Azure), spans go to Sentry through its OTLP exporter, and errors, warnings and logs through Sentry's SDK, linked by trace ID ([Sentry](https://docs.sentry.io/platforms/dotnet/guides/aspnetcore/tracing/instrumentation/opentelemetry-otlp/)). Otherwise the OTLP exporter is used when `OTEL_EXPORTER_OTLP_ENDPOINT` is set (Aspire).
+   - **The DSN wins when both are set.** The Functions host needs `OTEL_EXPORTER_OTLP_ENDPOINT` to send its own request spans to Sentry ([Learn](https://learn.microsoft.com/azure/azure-functions/opentelemetry-howto#configure-application-settings)), and the worker inherits it. Sentry's exporter can't run beside `UseOtlpExporter`: startup fails.
+   - **OpenTelemetry stays the only source of spans.** Sentry's SDK makes none of its own (`UseOtlp()`), and its own calls to Sentry aren't traced.
+   - **What Sentry doesn't keep:** OpenTelemetry metrics ([Sentry](https://docs.sentry.io/concepts/otlp/)), and the exceptions recorded on spans ([Sentry](https://docs.sentry.io/concepts/otlp/direct/traces/)). A span keeps its error status and `error.type`; the full exception arrives as an Issue from the log line that reported it.
+   - **Each DSN is a Bicep parameter**, from a GitHub secret, because Bicep writes every app setting on each deploy. It needs no Key Vault: a DSN only lets its holder send data to that project ([Sentry](https://docs.sentry.io/concepts/key-terms/dsn-explainer/)).
    - **The Functions worker adds no request spans of its own.** It turns off ServiceDefaults' ASP.NET Core request instrumentation and calls `UseFunctionsWorkerDefaults()`, so its spans join the host's trace ([Learn](https://learn.microsoft.com/azure/azure-functions/opentelemetry-howto#enable-opentelemetry-in-your-app)).
-   - **Each app is named by `OTEL_SERVICE_NAME`**, which becomes its role name in Application Insights: `order-plane` and `ops-portal-api`.
-   - **Every HTTP response carries a `Trace-Id` header** with the 32-character trace ID, which Application Insights calls `operation_Id`, so a caller or support staff can quote it. W3C's `traceresponse` header is only a draft ([W3C Trace Context Level 2](https://www.w3.org/TR/trace-context-2/#traceresponse-header)).
+   - **Each app is named by `OTEL_SERVICE_NAME`**, which names it on its spans in Sentry: `order-plane` and `ops-portal-api`.
+   - **Every HTTP response carries a `Trace-Id` header** with the 32-character trace ID, which Sentry searches by, so a caller or support staff can quote it. W3C's `traceresponse` header is only a draft ([W3C Trace Context Level 2](https://www.w3.org/TR/trace-context-2/#traceresponse-header)).
 
 Each app decides how it's tested on top of this: the order plane in [ADR-0021](../order-plane/0021-order-plane-testing.md), and the ops portal in [ADR-0027 §7](../ops-portal/0027-ops-portal-code-structure.md#7-tests). How to run it all, and the emulators' limits, are in [developer-experience.md](../../engineering/developer-experience.md).
 
