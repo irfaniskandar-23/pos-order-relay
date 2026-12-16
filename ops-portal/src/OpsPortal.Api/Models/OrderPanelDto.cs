@@ -35,7 +35,9 @@ public sealed record OrderPanelDto(
 
     bool IsMasked,
 
-    IReadOnlyList<OrderEventDto> Timeline
+    IReadOnlyList<OrderEventDto> Timeline,
+
+    IReadOnlyList<RerunEntryDto> Reruns
 );
 
 public sealed record OrderMerchantDto(

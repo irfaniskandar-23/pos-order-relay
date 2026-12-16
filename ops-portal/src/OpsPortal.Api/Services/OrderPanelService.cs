@@ -12,6 +12,7 @@ namespace OpsPortal.Api.Services;
 /// <summary>One order's story: who it is, why it stopped, and its timeline (PRD OPS-5), masked by role (ADR-0014 §5).</summary>
 public sealed class OrderPanelService(
     IRelayRepository repository,
+    IAuditRepository audit,
     TimeProvider timeProvider,
     IOptions<PortalSettings> settings,
     Catalog catalog,
@@ -49,6 +50,8 @@ public sealed class OrderPanelService(
             .Select(item => ToEvent(item, shown))
             .ToList();
 
+        IReadOnlyList<RerunEntryDto> reruns = await RerunsOfAsync(order, cancellationToken);
+
         return new OrderPanelDto(
             order.Platform,
             order.PlatformOrderId,
@@ -65,7 +68,24 @@ public sealed class OrderPanelService(
             order.RerunCount,
             ReasonOf(order.ReasonCode),
             shown.Masked,
-            timeline);
+            timeline,
+            reruns);
+    }
+
+    /// <summary>The ops database is read only for re-run orders, so viewing orders rarely wakes it (ADR-0014 §6).</summary>
+    private async Task<IReadOnlyList<RerunEntryDto>> RerunsOfAsync(OrderListRow order, CancellationToken cancellationToken)
+    {
+        if (order.RerunCount == 0)
+        {
+            return [];
+        }
+
+        IReadOnlyList<AuditEntry> entries = await audit.GetOrderEntriesAsync(order.Platform, order.PlatformOrderId, cancellationToken);
+        var reruns = entries
+            .Select(entry => new RerunEntryDto(entry.CreatedAt, entry.Outcome, entry.RerunNumber, entry.OutcomeReason))
+            .ToList();
+
+        return reruns;
     }
 
     /// <summary>Only Admin sees personal data; any other role, even one added later, gets it masked (ADR-0014 §5).</summary>
@@ -102,11 +122,7 @@ public sealed class OrderPanelService(
             return null;
         }
 
-        CatalogEntry entry = catalog.Find(reasonCode);
-        string whoFixes = JsonNamingPolicy.CamelCase.ConvertName(entry.WhoFixes.ToString());
-        string rerun = JsonNamingPolicy.CamelCase.ConvertName(entry.Rerun.ToString());
-
-        return new OrderReasonDto(reasonCode, entry.Title, entry.Explanation, whoFixes, rerun, entry.Action);
+        return ReasonWords.For(catalog, reasonCode);
     }
 
     /// <summary>One transaction can write a version and its message in the same millisecond, so ties keep the order they happen in.</summary>

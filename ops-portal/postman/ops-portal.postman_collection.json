@@ -28,6 +28,10 @@
     {
       "key": "countedAt",
       "value": "2026-12-13T02:00:00%2B00:00"
+    },
+    {
+      "key": "platformOrderId",
+      "value": ""
     }
   ],
   "auth": {
@@ -293,6 +297,40 @@
               }
             }
           ]
+        }
+      ]
+    },
+    {
+      "name": "Reruns",
+      "description": "Admin only. A POST needs Sec-Fetch-Site: same-origin, which a browser always sends (ADR-0023 §1).",
+      "item": [
+        {
+          "name": "Selection: one status and one reason",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/orders/rerun-selection?status=FAILED&cause=POS_ERROR"
+          }
+        },
+        {
+          "name": "Re-run orders",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Sec-Fetch-Site",
+                "value": "same-origin"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"orders\": [\n    {\n      \"platform\": \"grab\",\n      \"platformOrderId\": \"{{platformOrderId}}\"\n    }\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/api/orders/rerun"
+          }
         }
       ]
     }

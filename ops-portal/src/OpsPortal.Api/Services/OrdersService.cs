@@ -19,8 +19,8 @@ public sealed class OrdersService(
         var businessDay = new BusinessDay(zone);
 
         DateTimeOffset countedAt = CountedAt(request);
-        PeriodEdges edges = Edges(request, countedAt, businessDay);
-        OrderScope scope = Scope(request, countedAt, edges, portal);
+        PeriodEdges edges = OrderScopes.EdgesOf(request, countedAt, businessDay);
+        OrderScope scope = OrderScopes.ScopeOf(request, countedAt, edges, portal);
 
         StatusFilter? status = StatusGroups.FilterFor(request.Status);
         int? posOrderId = PosOrderIdOf(request.OrderId);
@@ -44,44 +44,6 @@ public sealed class OrdersService(
         }
 
         return timeProvider.GetUtcNow();
-    }
-
-    private static PeriodEdges Edges(OrdersRequestDto request, DateTimeOffset countedAt, BusinessDay businessDay)
-    {
-        if (request.Date is not null)
-        {
-            return businessDay.EdgesOf(request.Date.Value);
-        }
-
-        return businessDay.EdgesOf(request.Period, countedAt);
-    }
-
-    private static OrderScope Scope(OrdersRequestDto request, DateTimeOffset countedAt, PeriodEdges edges, PortalSettings portal)
-    {
-        int? posCustomerId = MerchantIdOf(request.Merchant);
-        bool merchantNotSetUp = request.Merchant == OrdersRequestDto.NotSetUp;
-
-        return new OrderScope(
-            countedAt,
-            portal.QueuedStuckMargin,
-            portal.RetryStuckMargin,
-            edges.From,
-            edges.To,
-            posCustomerId,
-            merchantNotSetUp,
-            request.Store,
-            request.Platform,
-            request.PlatformStoreId);
-    }
-
-    private static int? MerchantIdOf(string? merchant)
-    {
-        if (int.TryParse(merchant, out int merchantId))
-        {
-            return merchantId;
-        }
-
-        return null;
     }
 
     private static int? PosOrderIdOf(string? orderId)
@@ -115,7 +77,7 @@ public sealed class OrdersService(
     {
         MerchantFilterDto? merchant = null;
         StoreFilterDto? store = null;
-        int? merchantId = MerchantIdOf(request.Merchant);
+        int? merchantId = OrderScopes.MerchantIdOf(request.Merchant);
 
         if (merchantId is not null)
         {
