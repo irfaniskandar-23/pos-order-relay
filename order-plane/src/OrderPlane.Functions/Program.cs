@@ -7,6 +7,7 @@ builder.ConfigureFunctionsWebApplication();
 builder.AddWorkerTelemetry();
 builder.AddKeyVaultSecrets();
 builder.UseTraceIdHeader();
+builder.UseResponseStatusOnSpan();
 builder.UseHttpExceptionHandling();
 builder.UseGrabTokenCheck();
 builder.UseRequestShapeCheck();
