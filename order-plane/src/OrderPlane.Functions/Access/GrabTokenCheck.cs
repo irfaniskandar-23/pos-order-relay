@@ -10,7 +10,6 @@ namespace OrderPlane.Functions.Access;
 /// </summary>
 public sealed class GrabTokenCheck
 {
-    private const string BearerPrefix = "Bearer ";
     private const string AccessTokenType = "at+jwt";
     private const string GrabPlatform = "grab";
     private const string GrabScope = "food.partner_api";
@@ -35,7 +34,7 @@ public sealed class GrabTokenCheck
 
     public async Task<AccessDecision> CheckAsync(string? authorizationHeader)
     {
-        string? token = ReadBearerToken(authorizationHeader);
+        string? token = BearerToken.Read(authorizationHeader);
         if (token is null)
         {
             return AccessDecision.MissingToken;
@@ -55,27 +54,6 @@ public sealed class GrabTokenCheck
         }
 
         return AccessDecision.Allowed;
-    }
-
-    private static string? ReadBearerToken(string? authorizationHeader)
-    {
-        if (string.IsNullOrWhiteSpace(authorizationHeader))
-        {
-            return null;
-        }
-
-        if (!authorizationHeader.StartsWith(BearerPrefix, StringComparison.OrdinalIgnoreCase))
-        {
-            return null;
-        }
-
-        string token = authorizationHeader.Substring(BearerPrefix.Length).Trim();
-        if (token.Length == 0)
-        {
-            return null;
-        }
-
-        return token;
     }
 
     private static bool IsForGrab(JsonWebToken token)

@@ -10,6 +10,7 @@ builder.UseTraceIdHeader();
 builder.UseResponseStatusOnSpan();
 builder.UseHttpExceptionHandling();
 builder.UseGrabTokenCheck();
+builder.UseAdminTokenCheck();
 builder.UseRequestShapeCheck();
 builder.AddOAuth();
 builder.AddRelayDatabase();
@@ -17,6 +18,7 @@ builder.AddOrderQueue();
 builder.AddIngest();
 builder.AddProcessing();
 builder.AddRecovery();
+builder.AddAdmin();
 
 IHost host = builder.Build();
 await host.MigrateRelayDatabaseInDevelopmentAsync();

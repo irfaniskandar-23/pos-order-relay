@@ -29,4 +29,9 @@ public sealed record AccessDecision(
     /// Names the scope the webhook needs, so the caller knows what to ask for.
     /// </summary>
     public static readonly AccessDecision InsufficientScope = new(false, StatusCodes.Status403Forbidden, "insufficient_scope", "Bearer error=\"insufficient_scope\", scope=\"food.partner_api\"");
+
+    /// <summary>
+    /// A valid token for the admin API, but without the <c>Orders.Admin</c> role (ADR-0022 §4).
+    /// </summary>
+    public static readonly AccessDecision MissingRole = new(false, StatusCodes.Status403Forbidden, "insufficient_scope", "Bearer error=\"insufficient_scope\"");
 }
