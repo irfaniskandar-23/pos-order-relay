@@ -103,7 +103,7 @@ export function OrderPanelBody({ order, now, onRerun }: OrderPanelBodyProps) {
   }
   let posOrder: ReactNode = "Not in the POS yet";
   if (order.posOrderId !== null) {
-    posOrder = <span className="type-id">{order.posOrderId}</span>;
+    posOrder = <span className="tabular-nums">{order.posOrderId}</span>;
   }
 
   let versionDetail: ReactNode = null;

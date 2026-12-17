@@ -83,19 +83,18 @@ Last order received 10:42 AM · 1 h ago  →  Last order processed 10:42 AM · 1
 - **Rejected:** ⓘ tooltips (hide essential meaning behind a hover); three stat tiles (a second row of cards above the order cards).
 - **Not decided here:** when "1 h ago" should look late. It becomes [Q26](../../../open-questions.md#to-decide), and the strip shows the plain "ago" until then.
 
-### 5. Type: Inter, with distinct letters in IDs
+### 5. Type: Inter, one look in every column
 
 - **Chosen:** Inter replaces Geist, from **Inter's official file**, `InterVariable.woff2` v4.1 from [rsms.me/inter](https://rsms.me/inter/).
   - It's 352,240 bytes, SHA-256 `693b77d4f32ee9b8bfc995589b5fad5e99adf2832738661f5402f9978429a8e3`, licensed OFL-1.1.
   - It's committed in `src/web/src/assets/fonts/` with its licence, and loaded by one `@font-face` rule with `font-display: swap`. `@fontsource-variable/geist` is removed.
-- **Why the official file:**
-  - Both npm packages are trimmed. `@fontsource-variable/inter` 5.3.2 and `@fontsource-variable/geist` keep `tnum` but drop `ss02` and `zero` (checked in their font files' feature lists).
-  - The official file has `ss02` "Disambiguation", `zero` and `tnum`.
+- **Why the official file:** it's checked by its hash and licence, bundled into the page, and needs no npm font package.
 - **Rules:**
-  - IDs (platform order ID, POS order no.) use a `type-id` utility: `font-feature-settings: "ss02", "tnum"`. It applies wherever an ID is shown as data (the table, the order panel's header and timeline, the re-run dialog) and in the search box, which takes IDs.
-  - Times and counts use `tabular-nums`.
-  - IDs are the same size as their neighbours. No `font-mono` anywhere.
-- **Rejected:** Geist alone (ambiguous 0/O and 1/l/I); Geist with Geist Mono for IDs (two typefaces in one row).
+  - **Every column reads as one font.** IDs, times and counts use Tailwind's `tabular-nums` (even-width digits, so a column of numbers lines up) and no other font feature. That covers the table, the order panel's header and timeline, the re-run dialog, the error reference and the search box, which takes IDs.
+  - IDs are the same size as their neighbours. The order no. is semi-bold because it's what you click. No `font-mono` anywhere.
+- **Rejected:**
+  - Geist alone (ambiguous 0/O and 1/l/I); Geist with Geist Mono for IDs (two typefaces in one row).
+  - Inter's `ss02` letter shapes for IDs (slashed 0, I and 1 with feet): next to plain text they read as a second font, which is the inconsistency this section fixes. Inter's normal 0 is narrower than its O, and a pasted ID still finds its order.
 
 ### 6. Filters, scope and the table's title
 

@@ -107,7 +107,7 @@ export function OrderPanel({
     title = (
       <>
         {platformName(order.platform)}{" "}
-        <span className="type-id">{shortNumber}</span>
+        <span className="tabular-nums">{shortNumber}</span>
       </>
     );
     description = `Platform order ID ${order.platformOrderId}`;
@@ -136,7 +136,9 @@ export function OrderPanel({
             {title}
             {badge}
           </SheetTitle>
-          <SheetDescription className="type-id">{description}</SheetDescription>
+          <SheetDescription className="tabular-nums">
+            {description}
+          </SheetDescription>
         </SheetHeader>
         {body}
       </SheetContent>

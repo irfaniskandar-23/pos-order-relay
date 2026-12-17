@@ -2,18 +2,13 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-/* Inter's official file keeps "ss02" and "zero", which the npm packages drop (redesign spec, Type). */
+/* Inter's official file, bundled into the page (ADR-0028 §9). */
 @font-face {
   font-family: "Inter";
   src: url("./assets/fonts/InterVariable.woff2") format("woff2");
   font-weight: 100 900;
   font-style: normal;
   font-display: swap;
-}
-
-/* IDs: distinct 0/O and 1/l/I, and aligned figures. */
-@utility type-id {
-  font-feature-settings: "ss02", "tnum";
 }
 
 @custom-variant dark (&:is(.dark *));

@@ -94,12 +94,12 @@ export function OrdersTable({
         <TableCell>
           <button
             type="button"
-            className="type-id font-semibold hover:underline focus-visible:underline"
+            className="tabular-nums font-semibold hover:underline focus-visible:underline"
           >
             {shortNumber}
           </button>
         </TableCell>
-        <TableCell className="type-id">{row.platformOrderId}</TableCell>
+        <TableCell className="tabular-nums">{row.platformOrderId}</TableCell>
         <TableCell>{store}</TableCell>
         <TableCell className="tabular-nums">
           {formatTime(row.receivedAt, countedAt)}

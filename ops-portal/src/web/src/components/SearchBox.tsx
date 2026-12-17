@@ -33,7 +33,7 @@ export function SearchBox({ orderId, onSearch }: SearchBoxProps) {
       className="flex w-full max-w-[34rem] shrink-0 gap-2"
     >
       <Input
-        className="type-id"
+        className="tabular-nums"
         aria-label="Search orders"
         placeholder="Order no. (GF-720), platform order ID or POS order no."
         value={text}
