@@ -15,7 +15,8 @@ export function useOrdersPage() {
   const filters = useFilters();
   const orders = useOrders(filters.filters);
   const panel = useOrderPanel(filters.filters.order);
-  const wakingUp = useSlowLoad(orders.loading);
+  const ordersWaiting = orders.loading || orders.updating;
+  const wakingUp = useSlowLoad(ordersWaiting);
 
   function refresh() {
     status.refresh();

@@ -1,10 +1,15 @@
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import { api } from "@/api/client";
 import type { components, paths } from "@/api/schema";
-import { useApi } from "@/hooks/useApi";
+import { useApi, type ApiState } from "@/hooks/useApi";
 import type { Filters } from "@/hooks/useFilters";
 
 type OrdersDto = components["schemas"]["OrdersDto"];
+
+/** The list's state, plus whether a change is loading behind the cards and rows on screen. */
+export type OrdersState = ApiState<OrdersDto> & {
+  updating: boolean;
+};
 
 type OrdersQuery = NonNullable<
   paths["/api/orders"]["get"]["parameters"]["query"]
@@ -33,8 +38,8 @@ export function ordersQueryOf(filters: Filters): OrdersQuery {
   return query;
 }
 
-/** The cards and one page of the table, sent again only when a filter changes or on Refresh. */
-export function useOrders(filters: Filters) {
+/** The cards and one page of the table; while a change loads, the last ones stay on screen (ADR-0028 §4). */
+export function useOrders(filters: Filters): OrdersState {
   const key = JSON.stringify(ordersQueryOf(filters));
 
   const readOrders = useCallback(
@@ -45,5 +50,16 @@ export function useOrders(filters: Filters) {
     [key],
   );
 
-  return useApi<OrdersDto>(readOrders);
+  const orders = useApi<OrdersDto>(readOrders);
+
+  const [lastShown, setLastShown] = useState<OrdersDto>();
+  if (orders.data !== undefined && orders.data !== lastShown) {
+    setLastShown(orders.data);
+  }
+
+  const loadingBehind = orders.loading && lastShown !== undefined;
+  if (loadingBehind) {
+    return { ...orders, loading: false, data: lastShown, updating: true };
+  }
+  return { ...orders, updating: false };
 }

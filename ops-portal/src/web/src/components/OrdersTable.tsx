@@ -28,6 +28,7 @@ export type OrderRow = {
 export type OrdersTableProps = {
   rows: OrderRow[];
   loading: boolean;
+  updating: boolean;
   countedAt: string;
   openOrder: string | undefined;
   totalCount: number | undefined;
@@ -51,6 +52,7 @@ function titleText(totalCount: number, search: string | undefined) {
 export function OrdersTable({
   rows,
   loading,
+  updating,
   countedAt,
   openOrder,
   totalCount,
@@ -133,7 +135,11 @@ export function OrdersTable({
   }
 
   return (
-    <section className="bg-card overflow-hidden rounded-xl border">
+    <section
+      aria-busy={updating}
+      data-busy={updating}
+      className="bg-card overflow-hidden rounded-xl border transition-opacity data-[busy=true]:opacity-60 data-[busy=true]:delay-300"
+    >
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-3">
         {heading}
         <p className="text-muted-foreground text-sm">

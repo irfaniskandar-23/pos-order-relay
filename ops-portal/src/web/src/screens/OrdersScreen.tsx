@@ -74,6 +74,7 @@ export function OrdersScreen({ userId, name, role }: OrdersScreenProps) {
       <OrdersTable
         rows={[]}
         loading
+        updating={false}
         countedAt=""
         openOrder={undefined}
         totalCount={undefined}
@@ -111,6 +112,7 @@ export function OrdersScreen({ userId, name, role }: OrdersScreenProps) {
       <OrdersTable
         rows={orders.orders.items}
         loading={false}
+        updating={page.orders.updating}
         countedAt={listCountedAt}
         openOrder={filters.order}
         totalCount={orders.orders.totalCount}

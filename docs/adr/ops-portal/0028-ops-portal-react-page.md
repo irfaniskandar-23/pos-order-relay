@@ -1,7 +1,7 @@
 # ADR-0028: Ops portal: the React page's build, code layout and calls to the API
 
 - **Status:** Accepted
-- **Date:** 2026-12-15. Revised 2026-12-15: the look and the parts come from shadcn/ui (§9), and the header's version is the commit (§2). Revised 2026-12-17: shadcn/ui's CLI runs from its pinned version, Claude Code gets shadcn/ui's skill, the look follows the design canvas, and the font is Inter, with one look in every column (§9).
+- **Date:** 2026-12-15. Revised 2026-12-15: the look and the parts come from shadcn/ui (§9), and the header's version is the commit (§2). Revised 2026-12-17: shadcn/ui's CLI runs from its pinned version, Claude Code gets shadcn/ui's skill, the look follows the design canvas, the font is Inter, with one look in every column (§9), and a new list loads behind the old one (§4).
 - **Deciders:** Project owner
 
 ## Context
@@ -52,6 +52,7 @@ Microsoft's React and ASP.NET Core template does this ([Learn](https://learn.mic
 - **`useApi`, built on React's `useEffect`, makes a call once after the screen first draws**, and again only when its input changes or Refresh is pressed. It holds loading, error and data, and cancels the call when the screen goes away.
 - **A call gives up after 2 minutes** (`AbortSignal.timeout`), so the page can show the timeout error ([screens](../../superpowers/ops-portal/specs/2026-12-15-orders-page-screens-design.md#errors)).
 - **Nothing is cached.** Closing an order panel keeps the list already on screen. Opening one fetches it fresh. Refresh fetches the cards and rows again and replaces them.
+- **A new list loads behind the old one.** When a filter, the page or its size changes, `useOrders` keeps the last cards and rows on screen until the new ones arrive, and the table dims if that takes longer than 0.3 s. Grey bars are for the first load only, so the page never blanks out between pages ([screens](../../superpowers/ops-portal/specs/2026-12-15-orders-page-screens-design.md#table)).
 - **No retries and no refetch on returning to the tab.** In development, React's Strict Mode runs the first call twice on purpose. That doesn't happen in the production build ([React](https://react.dev/reference/react/StrictMode)).
 
 ### 5. Filters and the open order live in the URL, through a small hook
