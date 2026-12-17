@@ -1,9 +1,11 @@
+import { RotateCcw } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Detail } from "@/components/Detail";
 import { OrderData } from "@/components/OrderData";
-import type { PanelOrder } from "@/components/OrderPanel";
+import type { PanelOrder, PanelRerun } from "@/components/OrderPanel";
 import { OrderTimeline } from "@/components/OrderTimeline";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { rerunWord, whoFixesWord } from "@/lib/catalogWords";
 import { statusWord, toneText } from "@/lib/statuses";
@@ -30,13 +32,33 @@ function whatToDo(order: PanelOrder) {
   return undefined;
 }
 
+function rerunLine(rerun: PanelRerun, now: string) {
+  const at = formatTime(rerun.at, now);
+  if (rerun.outcome === "QUEUED") {
+    return `${at}: re-run ${rerun.rerunNumber} by an admin`;
+  }
+  if (rerun.outcome === "SKIPPED") {
+    return `${at}: an admin asked for a re-run, not done: ${rerun.reason}`;
+  }
+  return `${at}: an admin's re-run didn't reach the order plane`;
+}
+
+/** Admins re-run FAILED or REJECTED orders; never a Stuck one (PRD RUN-1, RUN-4). */
+function canRerun(order: PanelOrder) {
+  if (order.isStuck) {
+    return false;
+  }
+  return order.status === "FAILED" || order.status === "REJECTED";
+}
+
 export type OrderPanelBodyProps = {
   order: PanelOrder;
   now: string;
+  onRerun: ((order: PanelOrder) => void) | undefined;
 };
 
 /** The open order: what to do, its details, and its timeline and data tabs (screens spec, Order panel). */
-export function OrderPanelBody({ order, now }: OrderPanelBodyProps) {
+export function OrderPanelBody({ order, now, onRerun }: OrderPanelBodyProps) {
   const [tab, setTab] = useState("timeline");
   const [version, setVersion] = useState<number | undefined>(undefined);
 
@@ -109,6 +131,33 @@ export function OrderPanelBody({ order, now }: OrderPanelBodyProps) {
     );
   }
 
+  let rerunButton: ReactNode = null;
+  if (onRerun !== undefined && canRerun(order)) {
+    rerunButton = (
+      <Button
+        variant="outline"
+        className="self-start"
+        onClick={() => onRerun(order)}
+      >
+        <RotateCcw />
+        Re-run
+      </Button>
+    );
+  }
+
+  let rerunDetail: ReactNode = null;
+  if (order.reruns.length > 0) {
+    rerunDetail = (
+      <Detail label="Re-runs">
+        {order.reruns.map((rerun) => (
+          <span key={rerun.at} className="block">
+            {rerunLine(rerun, now)}
+          </span>
+        ))}
+      </Detail>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-5 overflow-y-auto px-4 pb-6">
       {hasAction && (
@@ -130,7 +179,9 @@ export function OrderPanelBody({ order, now }: OrderPanelBodyProps) {
         <Detail label="Tries">{order.tryCount}</Detail>
         <Detail label="POS order no.">{posOrder}</Detail>
         {versionDetail}
+        {rerunDetail}
       </dl>
+      {rerunButton}
       <span className="sr-only">Order {shortNumber}</span>
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList>

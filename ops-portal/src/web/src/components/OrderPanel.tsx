@@ -36,6 +36,15 @@ export type PanelOrder = {
   } | null;
   isMasked: boolean;
   timeline: TimelineEvent[];
+  reruns: PanelRerun[];
+};
+
+/** One re-run from the audit log; who did it is never shown (M4 design, The portal). */
+export type PanelRerun = {
+  at: string;
+  outcome: string;
+  rerunNumber: number | null;
+  reason: string | null;
 };
 
 export type OrderPanelProps = {
@@ -44,6 +53,7 @@ export type OrderPanelProps = {
   order: PanelOrder | undefined;
   notFound: boolean;
   now: string | undefined;
+  onRerun: ((order: PanelOrder) => void) | undefined;
   onClose: () => void;
   onTryAgain: () => void;
 };
@@ -55,6 +65,7 @@ export function OrderPanel({
   order,
   notFound,
   now,
+  onRerun,
   onClose,
   onTryAgain,
 }: OrderPanelProps) {
@@ -105,6 +116,7 @@ export function OrderPanel({
         key={`${order.platform}/${order.platformOrderId}`}
         order={order}
         now={bodyNow}
+        onRerun={onRerun}
       />
     );
   }
