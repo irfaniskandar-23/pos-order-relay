@@ -69,7 +69,7 @@ export function OrderPanel({
   onClose,
   onTryAgain,
 }: OrderPanelProps) {
-  let title = "Order";
+  let title: ReactNode = "Order";
   let description = "";
   let badge: ReactNode = null;
   let body: ReactNode = (
@@ -104,7 +104,12 @@ export function OrderPanel({
     if (now !== undefined) {
       bodyNow = now;
     }
-    title = `${platformName(order.platform)} ${shortNumber}`;
+    title = (
+      <>
+        {platformName(order.platform)}{" "}
+        <span className="type-id">{shortNumber}</span>
+      </>
+    );
     description = `Platform order ID ${order.platformOrderId}`;
     badge = <Badge variant={word.tone}>{word.word}</Badge>;
     body = (

@@ -94,7 +94,7 @@ export function OrdersTable({
         <TableCell>
           <button
             type="button"
-            className="font-semibold hover:underline focus-visible:underline"
+            className="type-id font-semibold hover:underline focus-visible:underline"
           >
             {shortNumber}
           </button>
