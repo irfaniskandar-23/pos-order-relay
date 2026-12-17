@@ -24,7 +24,7 @@ export function OrdersPager({
   return (
     <nav
       aria-label="Pages"
-      className="flex items-center justify-between gap-4 text-sm"
+      className="flex items-center justify-between gap-4 border-t px-4 py-3 text-sm"
     >
       <span className="text-muted-foreground">
         Page {page} of {totalPages}, {totalCount.toLocaleString("en-MY")} orders

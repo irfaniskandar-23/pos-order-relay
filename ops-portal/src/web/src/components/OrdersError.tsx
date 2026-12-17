@@ -40,7 +40,7 @@ export function OrdersError({
   return (
     <div
       role="alert"
-      className="flex flex-col items-start gap-3 rounded-lg border p-8"
+      className="bg-card flex flex-col items-start gap-3 rounded-xl border p-8"
     >
       <span className="text-muted-foreground">{icon}</span>
       <h2 className="font-semibold">{title}</h2>

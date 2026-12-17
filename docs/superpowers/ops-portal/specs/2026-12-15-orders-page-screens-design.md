@@ -86,7 +86,8 @@ Changing the merchant resets the store. **Clear filters** keeps the merchant. On
 
 - **Columns:** Status (leftmost, for scanning) │ Platform │ Order no. (bold, not a link colour) │ Platform order ID │ Store │ Received at │ Reason.
 - **Status words:** Sending, Retrying, In POS for moving and done; Failed, Rejected, Waiting for setup, Stuck for stopped.
-- "Newest first. Select an order to view its details." Ten rows per page.
+- **The list sits in a white panel with a title** that counts what it shows: "23 orders", "1 order", or `5 orders matching "GF-720"` during a search. Beside it: "Newest first. Select an order to view its details." Ten rows per page, and the pager sits inside the panel, under the rows.
+- The open order's row has the selected look: the light blue fill and a blue bar on its left edge.
 
 **Empty states** always offer the next step:
 

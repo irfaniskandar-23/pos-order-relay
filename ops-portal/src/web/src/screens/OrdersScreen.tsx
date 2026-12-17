@@ -76,6 +76,9 @@ export function OrdersScreen({ userId, name, role }: OrdersScreenProps) {
         loading
         countedAt=""
         openOrder={undefined}
+        totalCount={undefined}
+        search={filters.orderId}
+        pager={null}
         onOpen={page.filters.openOrder}
       />
     );
@@ -94,22 +97,25 @@ export function OrdersScreen({ userId, name, role }: OrdersScreenProps) {
   }
   if (orders !== undefined && orders.orders.items.length > 0) {
     const listCountedAt = orders.countedAt;
+    const pager = (
+      <OrdersPager
+        page={orders.orders.page}
+        totalPages={orders.orders.totalPages}
+        totalCount={orders.orders.totalCount}
+        onPage={(next) => page.filters.goToPage(next, listCountedAt)}
+      />
+    );
     list = (
-      <>
-        <OrdersTable
-          rows={orders.orders.items}
-          loading={false}
-          countedAt={listCountedAt}
-          openOrder={filters.order}
-          onOpen={page.filters.openOrder}
-        />
-        <OrdersPager
-          page={orders.orders.page}
-          totalPages={orders.orders.totalPages}
-          totalCount={orders.orders.totalCount}
-          onPage={(next) => page.filters.goToPage(next, listCountedAt)}
-        />
-      </>
+      <OrdersTable
+        rows={orders.orders.items}
+        loading={false}
+        countedAt={listCountedAt}
+        openOrder={filters.order}
+        totalCount={orders.orders.totalCount}
+        search={filters.orderId}
+        pager={pager}
+        onOpen={page.filters.openOrder}
+      />
     );
   }
 
