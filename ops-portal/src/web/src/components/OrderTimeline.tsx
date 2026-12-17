@@ -1,22 +1,9 @@
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { hasText, isNumber, type TimelineEvent } from "@/lib/journey";
 import { platformName } from "@/lib/platforms";
 import { statusWord } from "@/lib/statuses";
 import { formatTime } from "@/lib/time";
-
-export type TimelineEvent = {
-  at: string;
-  type: string;
-  version: number | null;
-  isEdit: boolean | null;
-  tryNumber: number | null;
-  httpStatus: number | null;
-  durationMs: number | null;
-  resultStatus: string | null;
-  reasonTitle: string | null;
-  payload: unknown;
-  rawError: string | null;
-};
 
 export type OrderTimelineProps = {
   platform: string;
@@ -25,15 +12,6 @@ export type OrderTimelineProps = {
   now: string;
   onViewVersion: (version: number) => void;
 };
-
-/** A field the API leaves out arrives as undefined, not null (order panel API). */
-function isNumber(value: unknown): value is number {
-  return typeof value === "number";
-}
-
-function hasText(value: unknown): value is string {
-  return typeof value === "string" && value !== "";
-}
 
 function tryHeading(event: TimelineEvent) {
   let heading = "Sent to the POS, not counted as a try";

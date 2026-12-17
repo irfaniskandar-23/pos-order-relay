@@ -1,7 +1,5 @@
 import type { ReactNode } from "react";
 import { OrderPanelBody } from "@/components/OrderPanelBody";
-import type { TimelineEvent } from "@/components/OrderTimeline";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -11,8 +9,8 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
+import type { TimelineEvent } from "@/lib/journey";
 import { platformName } from "@/lib/platforms";
-import { statusWord } from "@/lib/statuses";
 
 export type PanelOrder = {
   platform: string;
@@ -28,6 +26,7 @@ export type PanelOrder = {
   tryCount: number;
   syncedVersion: number | null;
   reason: {
+    code: string;
     title: string;
     explanation: string;
     whoFixes: string;
@@ -71,7 +70,6 @@ export function OrderPanel({
 }: OrderPanelProps) {
   let title: ReactNode = "Order";
   let description = "";
-  let badge: ReactNode = null;
   let body: ReactNode = (
     <div className="flex flex-col gap-3 px-4">
       <Skeleton className="h-16 w-full" />
@@ -95,7 +93,6 @@ export function OrderPanel({
     );
   }
   if (!loading && order !== undefined) {
-    const word = statusWord(order.status, order.isStuck);
     let shortNumber = order.platformOrderId;
     if (order.shortNumber !== null) {
       shortNumber = order.shortNumber;
@@ -111,7 +108,6 @@ export function OrderPanel({
       </>
     );
     description = `Platform order ID ${order.platformOrderId}`;
-    badge = <Badge variant={word.tone}>{word.word}</Badge>;
     body = (
       <OrderPanelBody
         key={`${order.platform}/${order.platformOrderId}`}
@@ -135,10 +131,7 @@ export function OrderPanel({
         className="gap-4 data-[side=right]:sm:max-w-[520px]"
       >
         <SheetHeader>
-          <SheetTitle className="flex items-center gap-2">
-            {title}
-            {badge}
-          </SheetTitle>
+          <SheetTitle>{title}</SheetTitle>
           <SheetDescription className="tabular-nums">
             {description}
           </SheetDescription>

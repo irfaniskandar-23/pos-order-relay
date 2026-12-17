@@ -7,7 +7,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import type { TimelineEvent } from "@/components/OrderTimeline";
+import type { TimelineEvent } from "@/lib/journey";
 import { formatTime } from "@/lib/time";
 
 export type OrderDataProps = {

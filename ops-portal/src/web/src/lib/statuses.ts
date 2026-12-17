@@ -76,6 +76,15 @@ export const toneDot: Record<Tone, string> = {
   stuck: "bg-status-stuck",
 };
 
+/** The status tile's fill and icon colour, as on the Badge (screens spec, Statuses). */
+export const toneFill: Record<Tone, string> = {
+  sending: "bg-status-sending text-status-sending-foreground",
+  retrying: "bg-status-retrying text-status-retrying-foreground",
+  synced: "bg-status-synced text-status-synced-foreground",
+  stopped: "bg-status-stopped text-status-stopped-foreground",
+  stuck: "bg-status-stuck text-status-stuck-foreground",
+};
+
 export const toneText: Record<Tone, string> = {
   sending: "text-status-sending-foreground",
   retrying: "text-status-retrying-foreground",

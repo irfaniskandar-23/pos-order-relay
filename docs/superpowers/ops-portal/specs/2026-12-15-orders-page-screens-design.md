@@ -141,7 +141,7 @@ Top to bottom, in the order a support agent asks: what state is it in, why, what
      With more than one version, "Received" becomes "Version 2 received", the latest version's time. Duration is the time between the first two fields. Nothing is counted from now: the page doesn't poll ([ADR-0028 §4](../../../adr/ops-portal/0028-ops-portal-react-page.md#4-one-small-hook-makes-every-call)), so such a number would be stale.
 3. **Action box,** in red, only when a person must act: Failed, Rejected, Setup required and Stuck, and Retrying when the catalog says to fix the cause first.
    - The catalog's explanation. Under it, the latest result's `ErrorDetail` when there is one: "Message from the POS" when the POS answered, "Detail" when it wasn't called.
-   - **Recommended action:** the catalog's action. For Stuck: "Escalate to engineering. The order stopped moving."
+   - **Recommended action:** the catalog's action. A Stuck order says "The order stopped moving. Its next step is overdue." and "Escalate to engineering."
    - **Responsible team:** Engineering, Support or Merchant, from the catalog.
    - **Re-run order,** for admins, on Failed and Rejected orders ([RUN-1](../../../product/prd.md#73-re-run)): filled when the catalog says the order can be re-run now, outlined when the cause must be fixed first.
 4. **Tabs:** Journey │ Order data (arrow keys move between them), with a **Technical details** switch on the right. The switch starts off each time the panel opens.
