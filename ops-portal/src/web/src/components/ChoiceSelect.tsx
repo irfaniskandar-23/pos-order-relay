@@ -44,6 +44,7 @@ export function ChoiceSelect({
   if (disabled) {
     selected = "";
   }
+  const isSet = value !== undefined && !disabled;
 
   function change(next: string) {
     if (next === all) {
@@ -71,8 +72,13 @@ export function ChoiceSelect({
 
   return (
     <Select value={selected} onValueChange={change} disabled={disabled}>
-      <SelectTrigger aria-label={label} title={disabledText} className="w-52">
-        <SelectValue placeholder={disabledText} />
+      <SelectTrigger aria-label={label} data-set={isSet} className="w-auto">
+        <span className="text-muted-foreground" aria-hidden="true">
+          {label} ·
+        </span>
+        <span className="font-semibold">
+          <SelectValue placeholder={disabledText} />
+        </span>
       </SelectTrigger>
       <SelectContent>
         <SelectItem value={all}>{allLabel}</SelectItem>
