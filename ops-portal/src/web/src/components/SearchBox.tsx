@@ -30,7 +30,7 @@ export function SearchBox({ orderId, onSearch }: SearchBoxProps) {
     <form
       role="search"
       onSubmit={submit}
-      className="flex w-full max-w-[30rem] gap-2"
+      className="flex w-full max-w-[34rem] shrink-0 gap-2"
     >
       <Input
         className="type-id"
