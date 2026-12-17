@@ -9,7 +9,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { TimelineEvent } from "@/lib/journey";
+import type { PanelRerun, TimelineEvent } from "@/lib/journey";
 import { platformName } from "@/lib/platforms";
 
 export type PanelOrder = {
@@ -36,14 +36,6 @@ export type PanelOrder = {
   isMasked: boolean;
   timeline: TimelineEvent[];
   reruns: PanelRerun[];
-};
-
-/** One re-run from the audit log; who did it is never shown (M4 design, The portal). */
-export type PanelRerun = {
-  at: string;
-  outcome: string;
-  rerunNumber: number | null;
-  reason: string | null;
 };
 
 export type OrderPanelProps = {

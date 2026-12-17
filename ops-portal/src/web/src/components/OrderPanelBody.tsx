@@ -1,26 +1,15 @@
-import { useId, useState, type ReactNode } from "react";
+import { useId, useState } from "react";
 import { Detail } from "@/components/Detail";
 import { OrderAction } from "@/components/OrderAction";
 import { OrderData } from "@/components/OrderData";
-import type { PanelOrder, PanelRerun } from "@/components/OrderPanel";
+import { OrderJourney } from "@/components/OrderJourney";
+import type { PanelOrder } from "@/components/OrderPanel";
 import { OrderSummary } from "@/components/OrderSummary";
-import { OrderTimeline } from "@/components/OrderTimeline";
+import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { platformName } from "@/lib/platforms";
-import { formatTime } from "@/lib/time";
 
 const empty = "—";
-
-function rerunLine(rerun: PanelRerun, now: string) {
-  const at = formatTime(rerun.at, now);
-  if (rerun.outcome === "QUEUED") {
-    return `${at}: re-run ${rerun.rerunNumber} by an admin`;
-  }
-  if (rerun.outcome === "SKIPPED") {
-    return `${at}: an admin asked for a re-run, not done: ${rerun.reason}`;
-  }
-  return `${at}: an admin's re-run didn't reach the order plane`;
-}
 
 function merchantWords(order: PanelOrder) {
   if (order.merchant === null) {
@@ -52,9 +41,11 @@ export type OrderPanelBodyProps = {
 
 /** The open order: its status, what to do, its journey and data, then its details (screens spec, Order panel). */
 export function OrderPanelBody({ order, now, onRerun }: OrderPanelBodyProps) {
-  const [tab, setTab] = useState("timeline");
+  const [tab, setTab] = useState("journey");
   const [version, setVersion] = useState<number | undefined>(undefined);
+  const [showTechnical, setShowTechnical] = useState(false);
   const detailsId = useId();
+  const technicalId = useId();
 
   function viewVersion(picked: number) {
     setVersion(picked);
@@ -70,35 +61,33 @@ export function OrderPanelBody({ order, now, onRerun }: OrderPanelBodyProps) {
     posOrder = `${order.posOrderId}`;
   }
 
-  let rerunDetail: ReactNode = null;
-  if (order.reruns.length > 0) {
-    rerunDetail = (
-      <Detail label="Re-runs">
-        {order.reruns.map((rerun) => (
-          <span key={rerun.at} className="block">
-            {rerunLine(rerun, now)}
-          </span>
-        ))}
-      </Detail>
-    );
-  }
-
   return (
     <div className="flex flex-col gap-5 overflow-y-auto px-4 pb-6">
       <span className="sr-only">Order {shortNumber}</span>
       <OrderSummary order={order} />
       <OrderAction order={order} onRerun={onRerun} />
       <Tabs value={tab} onValueChange={setTab}>
-        <TabsList>
-          <TabsTrigger value="timeline">Timeline</TabsTrigger>
-          <TabsTrigger value="data">Order data</TabsTrigger>
-        </TabsList>
-        <TabsContent value="timeline" className="pt-3">
-          <OrderTimeline
-            platform={order.platform}
-            events={order.timeline}
-            nextTryAt={order.nextTryAt}
-            now={now}
+        <div className="flex items-center justify-between gap-3">
+          <TabsList>
+            <TabsTrigger value="journey">Journey</TabsTrigger>
+            <TabsTrigger value="data">Order data</TabsTrigger>
+          </TabsList>
+          <label
+            htmlFor={technicalId}
+            className="flex items-center gap-2 font-medium"
+          >
+            <Switch
+              id={technicalId}
+              checked={showTechnical}
+              onCheckedChange={setShowTechnical}
+            />
+            Technical details
+          </label>
+        </div>
+        <TabsContent value="journey" className="pt-3">
+          <OrderJourney
+            order={order}
+            showTechnical={showTechnical}
             onViewVersion={viewVersion}
           />
         </TabsContent>
@@ -106,6 +95,7 @@ export function OrderPanelBody({ order, now, onRerun }: OrderPanelBodyProps) {
           <OrderData
             events={order.timeline}
             version={version}
+            syncedVersion={order.syncedVersion}
             isMasked={order.isMasked}
             now={now}
             onVersion={setVersion}
@@ -125,7 +115,6 @@ export function OrderPanelBody({ order, now, onRerun }: OrderPanelBodyProps) {
           <Detail label="POS order number">
             <span className="tabular-nums">{posOrder}</span>
           </Detail>
-          {rerunDetail}
         </dl>
       </section>
     </div>

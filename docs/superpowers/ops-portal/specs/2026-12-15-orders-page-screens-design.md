@@ -151,7 +151,7 @@ Top to bottom, in the order a support agent asks: what state is it in, why, what
      - "Automatic retries stopped" and "3 attempts made." after the attempt that failed the order.
      - When the POS wasn't called: "Rejected by order validation" or "On hold", with the reason's title and "No attempt made."
      - Each re-run, at its time: "Re-run requested by an admin", or why it wasn't done.
-     - The next step, last: "Attempt 2 scheduled" at `nextTryAt`, "Attempt 2 overdue" when Stuck, or "Sending to the POS" and "Sends automatically after store setup" with "—" for the time.
+     - The next step, last: "Attempt 2 scheduled" at `nextTryAt`, "Attempt 2 overdue" when Stuck, or "Sending to the POS" and "Sends automatically after setup" with "—" for the time.
      - A row on a later day than the first shows its date under the time.
      - **More than one version:** each earlier version folds into one row, such as "Version 1 (original order) synced", with its last time, how long it took, and "Show 2 events" to open it. The latest version is open under "Version 2 (latest)".
    - **Technical details** adds the HTTP status, the call's milliseconds and the raw error under each attempt, and shows each queued message with its type (`NEW_ORDER`, `RETRY`, …). It's for engineers; every role can turn it on.

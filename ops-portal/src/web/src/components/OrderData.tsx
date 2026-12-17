@@ -13,6 +13,7 @@ import { formatTime } from "@/lib/time";
 export type OrderDataProps = {
   events: TimelineEvent[];
   version: number | undefined;
+  syncedVersion: number | null;
   isMasked: boolean;
   now: string;
   onVersion: (version: number) => void;
@@ -22,6 +23,7 @@ export type OrderDataProps = {
 export function OrderData({
   events,
   version,
+  syncedVersion,
   isMasked,
   now,
   onVersion,
@@ -54,10 +56,15 @@ export function OrderData({
   const choices: ReactNode[] = [];
   for (const event of newestFirst) {
     const number = Number(event.version);
-    let label = `${number} of ${latestVersion}, ${formatTime(event.at, now)}`;
+    const parts = [`${number} of ${latestVersion}`];
     if (number === latestVersion) {
-      label = `${number} of ${latestVersion}, latest, ${formatTime(event.at, now)}`;
+      parts.push("latest");
     }
+    if (number === syncedVersion) {
+      parts.push("synced");
+    }
+    parts.push(formatTime(event.at, now));
+    const label = parts.join(", ");
     choices.push(
       <SelectItem key={number} value={String(number)}>
         {label}
