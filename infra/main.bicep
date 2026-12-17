@@ -1,6 +1,6 @@
 // The project's Azure resources (architecture §6), all on free tiers (ADR-0008).
 // The deploy workflow runs this file after a merge that changes infra/ (ADR-0025 §4).
-// The ops database arrives later, with the portal. The mock POS keeps its orders in memory (ADR-0021).
+// The ops portal's audit log lives in its own ops database. The mock POS keeps its orders in memory (ADR-0021).
 
 param location string = resourceGroup().location
 
@@ -20,6 +20,9 @@ param sentryOrderPlaneDsn string = ''
 @secure()
 @description('The ops portal\'s Sentry DSN, from the SENTRY_DSN_OPS_PORTAL repository variable. Empty: telemetry stays off (ADR-0009, decision 3).')
 param sentryOpsPortalDsn string = ''
+
+@description('The order plane admin API\'s client ID, from infra/secrets.ps1 -Action AdminApi. Empty: the admin door refuses every call (ADR-0022 §4).')
+param adminApiClientId string = ''
 
 // Site and storage names are global in Azure, so each ends with a code unique to this resource group.
 var uniqueCode = uniqueString(resourceGroup().id)
@@ -169,6 +172,10 @@ resource orderPlane 'Microsoft.Web/sites@2024-11-01' = {
     }, empty(sentryOrderPlaneDsn) ? {} : {
       // The worker's errors, logs and spans. The Functions host sends nothing, to keep its noise out (ADR-0009, decision 3).
       Sentry__Dsn: sentryOrderPlaneDsn
+    }, empty(adminApiClientId) ? {} : {
+      // The admin door accepts Entra v2.0 tokens for the admin API that carry Orders.Admin (ADR-0022 §4).
+      AdminApi__TenantId: tenant().tenantId
+      AdminApi__Audience: adminApiClientId
     })
   }
 
@@ -366,6 +373,25 @@ resource relay 'Microsoft.Sql/servers/databases@2023-08-01' = {
   }
 }
 
+// The ops portal's own database, for its audit log (data model, Databases). A second free database,
+// with its own monthly free amount; a subscription may have 10
+// (https://learn.microsoft.com/azure/azure-sql/database/free-tier-faq#free-tier-and-eligibility).
+resource ops 'Microsoft.Sql/servers/databases@2023-08-01' = {
+  parent: sqlServer
+  name: 'ops'
+  location: location
+  sku: {
+    name: 'GP_S_Gen5_2'
+    tier: 'GeneralPurpose'
+    family: 'Gen5'
+    capacity: 2
+  }
+  properties: {
+    useFreeLimit: true
+    freeLimitExhaustionBehavior: 'AutoPause'
+  }
+}
+
 // Where alerts are e-mailed. Created by infra/bootstrap.ps1, so no address is stored here.
 resource alerts 'Microsoft.Insights/actionGroups@2023-01-01' existing = {
   name: 'pos-order-relay-alerts'
@@ -536,6 +562,13 @@ resource opsPortal 'Microsoft.Web/sites@2024-11-01' = {
     properties: union(
       {
         ConnectionStrings__relay: 'Server=tcp:${sqlServer.properties.fullyQualifiedDomainName},1433;Database=${relay.name};Authentication=Active Directory Managed Identity;User Id=${opsPortalIdentity.properties.clientId};Encrypt=True;Connect Timeout=60'
+        // The audit log, written with the same identity (ADR-0014 §6).
+        ConnectionStrings__ops: 'Server=tcp:${sqlServer.properties.fullyQualifiedDomainName},1433;Database=${ops.name};Authentication=Active Directory Managed Identity;User Id=${opsPortalIdentity.properties.clientId};Encrypt=True;Connect Timeout=60'
+        // The order plane's admin door, called with a token for the admin API from this identity (ADR-0022 §4).
+        // An empty client ID makes every re-run fail and be audited as FAILED, so nothing moves.
+        OrderPlane__BaseUrl: 'https://${orderPlane.properties.defaultHostName}/'
+        OrderPlane__AdminApiClientId: adminApiClientId
+        OrderPlane__IdentityClientId: opsPortalIdentity.properties.clientId
         OTEL_SERVICE_NAME: 'ops-portal-api'
       },
       empty(sentryOpsPortalDsn) ? {} : {
