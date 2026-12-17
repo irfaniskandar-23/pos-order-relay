@@ -36,7 +36,7 @@ export function OrderCard({
   if (loading) {
     countText = <Skeleton className="my-1 h-7 w-16" />;
   }
-  let look = "bg-card hover:bg-muted border p-4";
+  let look = "bg-card hover:bg-muted border-border border p-4";
   if (alarm) {
     look =
       "bg-status-stopped hover:bg-status-stopped border-status-stopped-border border p-4";

@@ -86,7 +86,7 @@ export function MerchantPicker({
   const allSelected = selected === undefined;
   const notSetUpSelected = selected === notSetUp;
   const label = selectedLabel(merchants, selected);
-  let look = "border-input";
+  let look = "";
   if (!allSelected) {
     look = "border-primary bg-selection hover:bg-selection border-2 px-[9px]";
   }

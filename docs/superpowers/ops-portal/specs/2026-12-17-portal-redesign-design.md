@@ -44,9 +44,11 @@ Done in commit `08203c5`, and recorded in [ADR-0028 §9](../../../adr/ops-portal
 | `--secondary`, `--muted`, `--accent` | `#F3F4F6` | Hover, disabled fills, ghost buttons |
 | `--destructive` | `#B42318` | The stopped red, so the page has one red |
 | `--border` | `#EEF0F3` | Panel edges, which only group content |
-| `--input` | `#878E9A` | Borders of controls you type into or pick from: 3.3:1 on white, 3.13:1 on the selection fill (WCAG 1.4.11 asks 3:1) |
+| `--input` | `#878E9A` | Edges of every control: what you type into, pick from or press. 3.08:1 on the floor, 3.3:1 on white, 3.13:1 on the selection fill (WCAG 1.4.11 asks 3:1) |
 
 `--chart-*` and `--sidebar-*` stay as they are: the page uses neither.
+
+shadcn's `outline` Button drew its edge in `--border` on the light page (it already takes `--input` in dark), which almost vanishes on the floor (1.07:1). Its variant takes `--input` instead, so Refresh, Search, the store chips, the pager and the merchant button show their edges. The cards are outline Buttons that read as panels, so they keep `--border`.
 
 **Status colours** are new variables, registered in `@theme inline` and used through new `Badge` variants. Every one passes 4.5:1:
 
@@ -126,7 +128,7 @@ Stacked above the title, the merchant button had the least weight at the top of 
 
 - **Chosen:** one row. On the left, "Orders" and the merchant button; on the right edge, the period's name. The hint sits under the row.
   - The merchant button is shadcn's `lg` Button with 16px text, larger than a filter's, so it isn't read as one. A picked merchant keeps the selected look.
-  - Its edge takes the filters' `--input` colour. shadcn's `outline` Button draws its edge in the panels' `--border`, which almost vanishes on the page's floor (`#EEF0F3` on `#F6F7F9`, 1.05:1).
+  - Its edge is a control's `--input` edge, like every outline button's (decision 2).
   - On a narrow screen the period's name wraps under "Orders".
   - "At the top" stays true for the Store filter's hint: the merchant still sits above everything it scopes.
 - **Rejected:** the merchant button as the page's heading (a heading you click is unfamiliar, "Orders" stops being the title, and a long merchant name wraps at 24px); the merchant in the dark header (the status strip under it covers every merchant, so it would look merchant-only).
