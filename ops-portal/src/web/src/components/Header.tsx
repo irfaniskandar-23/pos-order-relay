@@ -20,9 +20,13 @@ export function Header({ account }: HeaderProps) {
         <span className="font-semibold">Order Relay</span>
         <Badge variant="outline">Ops</Badge>
       </div>
-      <div className="text-muted-foreground flex items-center gap-4 text-sm">
-        <span className="hidden md:inline">Malaysia time (UTC+8)</span>
-        <span className="hidden md:inline">{version}</span>
+      <div className="flex items-center gap-4 text-sm">
+        <span className="text-muted-foreground hidden md:inline">
+          Malaysia time (UTC+8)
+        </span>
+        <span className="text-muted-foreground hidden md:inline">
+          {version}
+        </span>
         {account}
       </div>
     </header>

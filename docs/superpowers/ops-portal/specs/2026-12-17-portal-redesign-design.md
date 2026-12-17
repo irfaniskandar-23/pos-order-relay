@@ -60,7 +60,7 @@ Done in commit `08203c5`, and recorded in [ADR-0028 §9](../../../adr/ops-portal
 
 ### 3. Hierarchy: a dark frame, a light content area
 
-- **Chosen:** the header is ink `#111827`, the landing band's ink. It uses `className="dark"`, so every part in it takes the dark variables. The `.dark` block maps to the ink palette: background `#111827`, text `#FFFFFF`, secondary text `#C9CED6` (11.22:1), borders `#374151`. The landing band uses the same variables instead of its raw `bg-[#111827]`. The brand mark sits on a white tile. The role badge stays neutral, because colour means status. Menus that open from the header (the account menu) render outside it and stay light, as the canvas drew them. On the landing page, the route's status words use the status colours, and the rest of its colours use the dark variables.
+- **Chosen:** the header is ink `#111827`, the landing band's ink. It uses `className="dark"`, so every part in it takes the dark variables. The `.dark` block maps to the ink palette: background `#111827`, text `#FFFFFF`, secondary text `#C9CED6` (11.22:1), borders `#374151`. The landing band uses the same variables instead of its raw `bg-[#111827]`. The brand mark sits on a white tile. The account button is decision 7. Menus that open from the header (the account menu) render outside it and stay light, as the canvas drew them. On the landing page, the route's status words use the status colours, and the rest of its colours use the dark variables.
 - **The same for both options:**
   - The strip leaves the header and becomes a white panel on the floor.
   - **Needs attention is the loudest card when it has orders:** stopped tint, red "3 stuck" pill, and its count in the stopped colour. At 0 it looks like the other cards.
@@ -111,10 +111,19 @@ Last order received 10:42 AM · 1 h ago  →  Last order processed 10:42 AM · 1
   - **Table title** with the API's `totalCount` for the current filters: "23 orders", "1 order", and "4 orders matching 'GF-720'" only when a search is on. The "Newest first…" line sits beside it, and the pager moves inside the table's panel. While loading, the number is a grey bar. The empty and error states take the table panel's place, inside a panel of their own. The Admin's "Re-run all" bar sits between the filters and the table.
   - **Store chips label:** "Stores with the most orders needing attention".
 
+### 7. The account button: a menu that looks like one
+
+The canvas drew the account as a borderless name with a tiny role badge. On ink, that hides three things: that it's a button, that Sign out is behind it, and the role itself (the badge is `#1F2937` on `#111827`, 1.21:1).
+
+- **Chosen:** an outlined pill, like the page's other menus. It holds the initials, the e-mail, the role as an outline chip ("Admin" or "Reviewer", white text, a `--input` border at 3.67:1) and a chevron. It uses shadcn's `outline` Button, which takes the dark variables in the header.
+  - **The menu** shows the full e-mail, the role's name under it, and **Sign out** with its icon.
+  - **The menu doesn't explain roles.** A limit is explained where someone meets it, as the order data's "Customer details are hidden for your role" note already does.
+- **Rejected:** a separate Sign out button beside the account (one more control, and it repeats the menu); everything inline with no menu (too crowded for the header on a 1366px laptop).
+
 ## Page order
 
 ```
-┏ header (ink): mark · Order Relay · Ops ··········· Malaysia time (UTC+8) · version · account ┓
+┏ header (ink): mark · Order Relay · Ops ··········· Malaysia time (UTC+8) · version · ((NA) e-mail [Admin] ⌄) ┓
   floor #F6F7F9
   ┌ strip panel: received → processed → ● POS ········· Counted at … [⟳ Refresh] ┐
   Merchant · All merchants
@@ -135,6 +144,7 @@ The order panel, the empty states, waking up, the errors and the no-access scree
 - **[ADR-0028 §9](../../../adr/ops-portal/0028-ops-portal-react-page.md#9-the-look-and-every-part-come-from-shadcnui):** "The look is shadcn/ui's" becomes "the canvas's colours on shadcn/ui's parts". The bullet saying Nova brings the Geist font becomes the self-hosted Inter file, with its hash and licence.
 - **[Screens spec](2026-12-15-orders-page-screens-design.md):**
   - Add the hint, the table's title, the chips' label, the strip's order and the filter toolbar.
+  - The account button and its menu follow decision 7, and the menu no longer explains the role.
   - Its rule "Colour means status, nowhere else" becomes, as the owner decided: "A filled colour means status: blue Sending, amber Retrying, green In POS, red Needs attention. A blue outline means selected or focused."
 - **[Open questions](../../../open-questions.md):** add Q26, when a "last order" time looks late.
 
