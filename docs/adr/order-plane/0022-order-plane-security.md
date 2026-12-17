@@ -1,7 +1,7 @@
 # ADR-0022: Order plane security: Grab's token, the store check, the POS key and admin access
 
 - **Status:** Accepted
-- **Date:** 2026-12-03. Split from [ADR-0010](../general/0010-security-boundaries.md), where these decisions were made between 2026-10-30 and 2026-11-30. Revised 2026-12-04, when the admin endpoints' checks moved here from ADR-0010. Revised 2026-12-06: how the token endpoint runs locally (§1), and the POS key confirmed (§3). Revised 2026-12-07: a client rotation ends by disabling the old hash, not deleting it (§1); the local OAuth clients without Aspire, the signing key became a Key Vault secret that `JsonWebTokenHandler` signs with, the `kid` became the key's thumbprint, and OpenIddict was weighed and rejected (§1); what the door refuses (§7). Revised 2026-12-08: how the mock POS gets the same keys (§3). Revised 2026-12-12: why on-behalf-of tokens were rejected, now that the portal signs in with Microsoft only. Revised 2026-12-16: the caller's object ID is logged to Sentry (§4).
+- **Date:** 2026-12-03. Split from [ADR-0010](../general/0010-security-boundaries.md), where these decisions were made between 2026-10-30 and 2026-11-30. Revised 2026-12-04, when the admin endpoints' checks moved here from ADR-0010. Revised 2026-12-06: how the token endpoint runs locally (§1), and the POS key confirmed (§3). Revised 2026-12-07: a client rotation ends by disabling the old hash, not deleting it (§1); the local OAuth clients without Aspire, the signing key became a Key Vault secret that `JsonWebTokenHandler` signs with, the `kid` became the key's thumbprint, and OpenIddict was weighed and rejected (§1); what the door refuses (§7). Revised 2026-12-08: how the mock POS gets the same keys (§3). Revised 2026-12-12: why on-behalf-of tokens were rejected, now that the portal signs in with Microsoft only. Revised 2026-12-16: the caller's object ID is logged to Sentry (§4). Revised 2026-12-17: the admin endpoints live under `/ops/`, because the Functions host keeps `/admin` (§4). Later the same day: the admin API's Entra setup moved to `infra/secrets.ps1`, because it needs the portal's identity, which the deploy creates.
 - **Deciders:** Project owner
 
 ## Context
@@ -131,6 +131,8 @@ The token proves "this is Grab", not which store an order is for. **The store co
 
 The admin endpoints (re-run, dead-letter re-queue, store setup) and `/health/ready` have two callers: the ops app and the owner's laptop. Both send a Microsoft Entra ID access token, and the order plane checks both the same way.
 
+The admin endpoints live under `/ops/`, such as `/ops/orders/rerun`. The Functions host keeps `/admin` for its own API, and our app serves functions from the root, so a function under `/admin` would never be reached ([Learn](https://learn.microsoft.com/azure/azure-functions/functions-bindings-http-webhook-trigger#usage)).
+
 **Flow B: the admin re-runs an order from the portal.**
 
 ```mermaid
@@ -149,7 +151,7 @@ sequenceDiagram
     OA->>OA: Sec-Fetch-Site is same-origin? (CSRF layer 3)<br/>Role is admin? (Access:AdminUserIds)
     OA->>ME: Token for the admin API (managed identity, no secret)
     ME-->>OA: Access token: iss our directory, aud admin API, roles Orders.Admin
-    OA->>OP: POST /admin/orders/rerun, Authorization: Bearer token
+    OA->>OP: POST /ops/orders/rerun, Authorization: Bearer token
     OP->>OP: Signature, exp, iss is our directory, aud is the admin API (else 401)<br/>roles includes Orders.Admin (else 403)
     OP->>OP: Re-run each order through the outbox (ADR-0003)
     OP-->>OA: Per order: queued with re-run number, or skipped with why
@@ -262,14 +264,14 @@ Grab's JSON body, its 32-character client IDs and its optional scope rule out of
   - One mechanism guards the admin endpoints, for the portal and the owner alike.
 - **Harder:**
   - JWT validation is our own code and needs careful tests.
-  - The admin API's Entra setup (its app registration, the app role and the CLI scope) is manual one-time work, to be scripted.
+  - The admin API's Entra setup (its app registration, the app role and the CLI scope) is one-time work the owner runs: `infra/secrets.ps1 -Action AdminApi`.
 - **Revisit when:** a real Grab connection goes live (the IP allow-list, §6), or a second platform's authentication can't fit the token endpoint ([ADR-0007](0007-platform-adapters.md)).
 
 ## Action items
 
 1. [ ] Script secret generation and rotation for OAuth clients and the signing key.
 2. [ ] Write the token endpoint and the JWT checks, with tests for each failure row above.
-3. [ ] Script the admin API's Entra setup: its app registration, the `Orders.Admin` role and the CLI scope. It's part of `infra/bootstrap.ps1` ([ADR-0025 §6](../general/0025-ci-cd-and-deployment.md#6-signing-in-to-azure-two-robot-identities-no-secrets)).
+3. [x] Script the admin API's Entra setup: its app registration, the `Orders.Admin` role and the CLI scope. It's `infra/secrets.ps1 -Action AdminApi`, not `infra/bootstrap.ps1` ([ADR-0025 §6](../general/0025-ci-cd-and-deployment.md#6-signing-in-to-azure-two-robot-identities-no-secrets)): the role goes to the portal's managed identity, which only exists after the first deploy.
 
 ## Sources
 

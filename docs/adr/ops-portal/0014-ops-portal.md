@@ -1,7 +1,7 @@
 # ADR-0014: Ops portal: a separate app with one page, reading the relay database's views
 
 - **Status:** Accepted
-- **Date:** 2026-11-29. Revised 2026-11-30: template, flow diagrams and the audit-log shape added, and per-merchant counts became per-store counts. Revised 2026-12-03: sign-in moved to ADR-0023, and the safe-field lists to `shared/SafeFields`. Revised 2026-12-05: the F1 plan is this project's own ([ADR-0008](../general/0008-zero-cost-hosting.md#decision)). Revised 2026-12-08: two databases, not three, since the mock POS has none. Revised 2026-12-12: "as of" became "Counted at". Revised 2026-12-15: only admins see raw data, the server builds the evidence pack (§5), and the page's one animation package (§1). Revised 2026-12-16: the evidence pack is dropped; copying the payload is the only copy (§5).
+- **Date:** 2026-11-29. Revised 2026-11-30: template, flow diagrams and the audit-log shape added, and per-merchant counts became per-store counts. Revised 2026-12-03: sign-in moved to ADR-0023, and the safe-field lists to `shared/SafeFields`. Revised 2026-12-05: the F1 plan is this project's own ([ADR-0008](../general/0008-zero-cost-hosting.md#decision)). Revised 2026-12-08: two databases, not three, since the mock POS has none. Revised 2026-12-12: "as of" became "Counted at". Revised 2026-12-15: only admins see raw data, the server builds the evidence pack (§5), and the page's one animation package (§1). Revised 2026-12-16: the evidence pack is dropped; copying the payload is the only copy (§5). Revised 2026-12-17: the re-run endpoint is `/ops/orders/rerun` ([ADR-0022 §4](../order-plane/0022-order-plane-security.md#4-ops-app-and-owners-laptop--admin-endpoints-and-healthready)).
 - **Deciders:** Project owner
 
 ## Context
@@ -90,7 +90,7 @@ sequenceDiagram
     API->>V: Run the filter, keep the exact order IDs
     API-->>A: Confirm: 5 orders, cause POS_ERROR, "re-run helps"
     A->>API: Confirm (POST, same-origin)
-    API->>OP: POST /admin/orders/rerun [5 order keys] (Entra token)
+    API->>OP: POST /ops/orders/rerun [5 order keys] (Entra token)
     OP->>OP: Per order: still FAILED? outbox row + QUEUED, else skip
     OP-->>API: 4 queued (re-run numbers), 1 skipped (already COMPLETED)
     API->>ODB: One audit entry per order, even if the call failed
@@ -211,5 +211,5 @@ Option A keeps the portal small and current, at the cost of one accepted risk: r
 
 1. [x] Define the `ops` read objects with the schema, in the [data model](../../architecture/data-model.md#portal-reads-the-ops-schema).
 2. [ ] Build the masker with the fail-closed test before any page shows a payload.
-3. [ ] Build the batch re-run endpoint in the order plane, with the per-order result contract above.
-4. [ ] Create the ops database and the `AuditEntries` table.
+3. [x] Build the batch re-run endpoint in the order plane, with the per-order result contract above.
+4. [x] Create the ops database and the `AuditEntries` table.

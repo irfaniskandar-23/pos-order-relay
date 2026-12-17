@@ -11,7 +11,7 @@ type OrdersQuery = NonNullable<
 >;
 
 /** The list call's query: every filter but the open order, so opening a panel never reloads the list (ADR-0028 §5). */
-function queryOf(filters: Filters): OrdersQuery {
+export function ordersQueryOf(filters: Filters): OrdersQuery {
   const query: OrdersQuery = {
     Merchant: filters.merchant,
     Store: filters.store,
@@ -34,7 +34,7 @@ function queryOf(filters: Filters): OrdersQuery {
 
 /** The cards and one page of the table, sent again only when a filter changes or on Refresh. */
 export function useOrders(filters: Filters) {
-  const key = JSON.stringify(queryOf(filters));
+  const key = JSON.stringify(ordersQueryOf(filters));
 
   const readOrders = useCallback(
     function readOrders(signal: AbortSignal) {

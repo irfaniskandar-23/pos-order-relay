@@ -3,6 +3,7 @@ import { useMerchants } from "@/hooks/useMerchants";
 import { useOrderPanel } from "@/hooks/useOrderPanel";
 import { useOrders } from "@/hooks/useOrders";
 import { useReasons } from "@/hooks/useReasons";
+import { useRerun } from "@/hooks/useRerun";
 import { useSlowLoad } from "@/hooks/useSlowLoad";
 import { useSystemStatus } from "@/hooks/useSystemStatus";
 
@@ -22,6 +23,13 @@ export function useOrdersPage() {
     filters.forgetCountedAt();
   }
 
+  function refreshAfterRerun() {
+    refresh();
+    panel.refresh();
+  }
+
+  const rerun = useRerun(filters.filters, refreshAfterRerun);
+
   return {
     status,
     merchants,
@@ -31,5 +39,6 @@ export function useOrdersPage() {
     panel,
     wakingUp,
     refresh,
+    rerun,
   };
 }

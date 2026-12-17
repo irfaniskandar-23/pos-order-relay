@@ -5,7 +5,7 @@ IDistributedApplicationBuilder builder = DistributedApplication.CreateBuilder(ar
 
 IResourceBuilder<SqlServerServerResource> sqlServer = builder.AddSqlServer("sql-server");
 IResourceBuilder<SqlServerDatabaseResource> relay = sqlServer.AddDatabase("relay");
-sqlServer.AddDatabase("ops");
+IResourceBuilder<SqlServerDatabaseResource> ops = sqlServer.AddDatabase("ops");
 
 IResourceBuilder<AzureServiceBusResource> serviceBus = builder.AddAzureServiceBus("servicebus")
     .RunAsEmulator(emulator => emulator.WithSqlServer(sqlServer));
@@ -18,7 +18,7 @@ IResourceBuilder<DotnetProjectResource> mockPos = builder.AddDotnetProject("mock
     .WithHttpHealthCheck("/health")
     .WithLocalPos(builder.Configuration);
 
-builder.AddAzureFunctionsProject("order-plane", "../../order-plane/src/OrderPlane.Functions/OrderPlane.Functions.csproj")
+IResourceBuilder<AzureFunctionsProjectResource> orderPlane = builder.AddAzureFunctionsProject("order-plane", "../../order-plane/src/OrderPlane.Functions/OrderPlane.Functions.csproj")
     .WithHttpHealthCheck("/alive")
     .WithLocalOAuth(builder.Configuration)
     .WithReference(relay)
@@ -27,12 +27,16 @@ builder.AddAzureFunctionsProject("order-plane", "../../order-plane/src/OrderPlan
     .WaitFor(serviceBus)
     .WithReference(mockPos)
     .WaitFor(mockPos)
-    .WithLocalPosKey(builder.Configuration);
+    .WithLocalPosKey(builder.Configuration)
+    .WithLocalAdminDoor(builder.Configuration);
 
 builder.AddDotnetProject("ops-portal", "../../ops-portal/src/OpsPortal.Api/OpsPortal.Api.csproj")
     .WithHttpHealthCheck("/health")
     .WithReference(relay)
-    .WaitFor(relay);
+    .WaitFor(relay)
+    .WithReference(ops)
+    .WaitFor(ops)
+    .WithLocalOrderPlane(orderPlane, builder.Configuration);
 
 builder.Build().Run();
 

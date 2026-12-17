@@ -100,6 +100,8 @@ jobs:
           dotnet tool restore
           dotnet ef migrations bundle --project order-plane/src/OrderPlane.Functions --configuration Release --no-build \
             --target-runtime linux-x64 --self-contained --output published/relay-bundle
+          dotnet ef migrations bundle --project ops-portal/src/OpsPortal.Api --context OpsDbContext --configuration Release --no-build \
+            --target-runtime linux-x64 --self-contained --output published/ops-bundle
       - uses: actions/upload-artifact@v7
         with:
           name: published
@@ -147,6 +149,7 @@ jobs:
           opsPortalAdminUserId="${{ vars.OPS_PORTAL_ADMIN_USER_ID }}"
           sentryOrderPlaneDsn="${{ vars.SENTRY_DSN_ORDER_PLANE }}"
           sentryOpsPortalDsn="${{ vars.SENTRY_DSN_OPS_PORTAL }}"
+          adminApiClientId="${{ vars.ADMIN_API_CLIENT_ID }}"
           --output none
 
       # The names end with a code Bicep makes unique to the resource group (infra/main.bicep).
@@ -178,16 +181,16 @@ jobs:
       # Signs in again: GitHub's sign-in token is short-lived, and the database steps ask for a new
       # Azure token after Bicep, which can take minutes on the first deploy.
       - uses: azure/login@v3
-        if: needs.what-changed.outputs.order_plane == 'true'
+        if: needs.what-changed.outputs.order_plane == 'true' || needs.what-changed.outputs.ops_portal == 'true'
         with:
           client-id: ${{ secrets.AZURE_DEPLOYER_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
-      # The relay database comes before the order plane's code: a failed migration stops the deploy
-      # while the old code still runs (ADR-0026 §3). Every step signs in as the deployer, the server's admin.
+      # Each database comes before its app's code: a failed migration stops the deploy while the old
+      # code still runs (ADR-0026 §3). Every step signs in as the deployer, the server's admin.
       - name: Find the database
-        if: needs.what-changed.outputs.order_plane == 'true'
+        if: needs.what-changed.outputs.order_plane == 'true' || needs.what-changed.outputs.ops_portal == 'true'
         run: |
           read -r name host <<< "$(az sql server list --resource-group "$RESOURCE_GROUP" \
             --query "[?starts_with(name, 'posrelay-')] | [0].{name: name, host: fullyQualifiedDomainName}" --output tsv)"
@@ -200,7 +203,7 @@ jobs:
       # Microsoft's apt repository has no sqlcmd for Ubuntu 24.04, so Learn's direct download:
       # https://learn.microsoft.com/sql/tools/sqlcmd/sqlcmd-download-install#download-and-install-sqlcmd-go
       - name: Install sqlcmd
-        if: needs.what-changed.outputs.order_plane == 'true'
+        if: needs.what-changed.outputs.order_plane == 'true' || needs.what-changed.outputs.ops_portal == 'true'
         run: |
           curl -fsSL https://github.com/microsoft/go-sqlcmd/releases/download/v1.11.0/sqlcmd-linux-amd64.tar.bz2 \
             | sudo tar -xj -C /usr/local/bin sqlcmd
@@ -210,7 +213,7 @@ jobs:
       # and the last of them lets it out, even when one fails (ADR-0026 action item 3).
       - name: Let the runner in
         id: runner_in
-        if: needs.what-changed.outputs.order_plane == 'true'
+        if: needs.what-changed.outputs.order_plane == 'true' || needs.what-changed.outputs.ops_portal == 'true'
         run: |
           ip=$(curl -fsS https://api.ipify.org)
           echo "ip=$ip" >> "$GITHUB_OUTPUT"
@@ -241,6 +244,21 @@ jobs:
         run: >
           sqlcmd -S "$SQL_HOST" -d relay --authentication-method ActiveDirectoryAzCli -b
           -i order-plane/src/OrderPlane.Functions/Adapters/Sql/relay-check.sql
+
+      # The ops database: the portal's audit log, and its user (data model, Databases).
+      - name: Apply the ops migrations
+        if: needs.what-changed.outputs.ops_portal == 'true'
+        run: |
+          chmod +x published/ops-bundle
+          published/ops-bundle --connection \
+            "Server=tcp:$SQL_HOST,1433;Database=ops;Authentication=Active Directory Default;Encrypt=True;Connect Timeout=60"
+
+      - name: Create the ops database user
+        if: needs.what-changed.outputs.ops_portal == 'true'
+        run: >
+          sqlcmd -S "$SQL_HOST" -d ops --authentication-method ActiveDirectoryAzCli -b
+          -v OpsPortalClientId="$OPS_PORTAL_CLIENT_ID"
+          -i ops-portal/src/OpsPortal.Api/Repositories/ops-users.sql
 
       - name: Let the runner out
         if: always() && steps.runner_in.outputs.ip != ''

@@ -306,6 +306,7 @@ public sealed class OrderPanelTests(PortalFactory portal) : IClassFixture<Portal
     private static void AddFakes(IServiceCollection services, FakeRelayRepository repository)
     {
         services.AddSingleton<IRelayRepository>(repository);
+        services.AddSingleton<IAuditRepository>(new FakeAuditRepository());
         services.AddSingleton<TimeProvider>(new FixedTimeProvider(_now));
     }
 

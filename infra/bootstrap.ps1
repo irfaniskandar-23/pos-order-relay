@@ -16,7 +16,8 @@
     5. Creates the SQL admin group, with the deployer and the signed-in owner in it (ADR-0010 §1).
     6. Saves the IDs the workflows sign in with, and the SQL admin group's ID, as GitHub secrets.
 
-    The admin API's Entra setup (ADR-0022 action item 3) joins this script in M4, with the admin API.
+    The admin API's Entra setup (ADR-0022 action item 3) is infra/secrets.ps1 -Action AdminApi: it needs the
+    portal's identity, which the first deploy creates.
 #>
 param(
     [string] $ResourceGroup = 'pos-order-relay',

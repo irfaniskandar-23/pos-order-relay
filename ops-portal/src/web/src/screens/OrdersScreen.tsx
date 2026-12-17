@@ -16,7 +16,10 @@ import { OrdersEmpty } from "@/components/OrdersEmpty";
 import { OrdersError } from "@/components/OrdersError";
 import { OrdersPager } from "@/components/OrdersPager";
 import { OrdersTable } from "@/components/OrdersTable";
+import type { PanelOrder } from "@/components/OrderPanel";
 import { PageTitle } from "@/components/PageTitle";
+import { RerunAllBar } from "@/components/RerunAllBar";
+import { RerunDialog } from "@/components/RerunDialog";
 import { StatusStrip } from "@/components/StatusStrip";
 import { StoreChips, type ChipMerchant } from "@/components/StoreChips";
 import { WakingUpNote } from "@/components/WakingUpNote";
@@ -110,6 +113,29 @@ export function OrdersScreen({ userId, name, role }: OrdersScreenProps) {
     );
   }
 
+  const isAdmin = role === "Admin";
+  const oneRerunnableStatus =
+    filters.status.length === 1 &&
+    (filters.status[0] === "FAILED" || filters.status[0] === "REJECTED");
+  const oneCause = filters.cause.length === 1;
+  let matching = 0;
+  if (orders !== undefined) {
+    matching = orders.orders.totalCount;
+  }
+  const showRerunAll =
+    isAdmin && oneRerunnableStatus && oneCause && matching > 0;
+
+  let rerunOrder: ((order: PanelOrder) => void) | undefined = undefined;
+  if (isAdmin) {
+    rerunOrder = function rerunOrder(order: PanelOrder) {
+      const key = {
+        platform: order.platform,
+        platformOrderId: order.platformOrderId,
+      };
+      page.rerun.openOne(key, order.reason);
+    };
+  }
+
   let now = countedAt;
   if (orders !== undefined) {
     now = orders.countedAt;
@@ -172,6 +198,9 @@ export function OrdersScreen({ userId, name, role }: OrdersScreenProps) {
           onSearch={page.filters.search}
           onClear={page.filters.clearFilters}
         />
+        {showRerunAll && (
+          <RerunAllBar count={matching} onRerun={page.rerun.openCause} />
+        )}
         {list}
       </main>
       <OrderPanel
@@ -180,9 +209,11 @@ export function OrdersScreen({ userId, name, role }: OrdersScreenProps) {
         order={page.panel.data}
         notFound={page.panel.status === 404}
         now={now}
+        onRerun={rerunOrder}
         onClose={page.filters.closeOrder}
         onTryAgain={page.panel.refresh}
       />
+      <RerunDialog {...page.rerun.dialog} />
     </div>
   );
 }

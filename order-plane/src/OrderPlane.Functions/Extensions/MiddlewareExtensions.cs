@@ -1,5 +1,6 @@
 using Microsoft.Azure.Functions.Worker;
 using Microsoft.Azure.Functions.Worker.Builder;
+using OrderPlane.Functions.Functions.Admin;
 using OrderPlane.Functions.Functions.Ingest;
 using OrderPlane.Functions.Middleware;
 
@@ -53,6 +54,20 @@ public static class MiddlewareExtensions
     {
         builder.UseWhen<GrabTokenMiddleware>(IsWebhook);
         return builder;
+    }
+
+    /// <summary>
+    /// Checks the Entra token and <c>Orders.Admin</c> role on every admin function (ADR-0022 §4).
+    /// </summary>
+    public static FunctionsApplicationBuilder UseAdminTokenCheck(this FunctionsApplicationBuilder builder)
+    {
+        builder.UseWhen<AdminTokenMiddleware>(IsAdmin);
+        return builder;
+    }
+
+    private static bool IsAdmin(FunctionContext context)
+    {
+        return context.FunctionDefinition.Name.StartsWith(RerunFunction.NamePrefix, StringComparison.Ordinal);
     }
 
     private static bool IsWebhook(FunctionContext context)

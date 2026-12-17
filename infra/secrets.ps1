@@ -21,6 +21,9 @@
     -Action SignIn          Creates the ops portal's sign-in app registration, for any Microsoft account, and keeps
                             its client secret as OpsPortal--SignInSecret, if there is none (ADR-0023 §1). It shows
                             the client ID, to save as the GitHub variable OPS_PORTAL_SIGN_IN_CLIENT_ID.
+    -Action AdminApi        Creates the order plane's admin API registration with the app role Orders.Admin, and
+                            gives that role to the ops portal's identity and to you (ADR-0022 §4). It shows the
+                            client ID, to save as the GitHub variable ADMIN_API_CLIENT_ID. Writes no secret.
 
     Rotating the signing key isn't scripted yet: see docs/open-questions.md.
 
@@ -30,11 +33,12 @@
     ./infra/secrets.ps1 -Action PosKey -PosCustomerId 1042
     ./infra/secrets.ps1 -Action SwitchKey
     ./infra/secrets.ps1 -Action SignIn
+    ./infra/secrets.ps1 -Action AdminApi
 #>
 #Requires -Version 7.4
 param(
     [Parameter(Mandatory)]
-    [ValidateSet('SigningKey', 'NewClient', 'RotateSecret', 'FinishRotation', 'PosKey', 'SwitchKey', 'SignIn')]
+    [ValidateSet('SigningKey', 'NewClient', 'RotateSecret', 'FinishRotation', 'PosKey', 'SwitchKey', 'SignIn', 'AdminApi')]
     [string] $Action,
 
     # Grab allows at most 32 characters. Key Vault names allow only letters, digits and dashes.
@@ -60,7 +64,7 @@ if ($Action -eq 'PosKey' -and -not $PosCustomerId) {
     throw '-Action PosKey needs -PosCustomerId.'
 }
 
-if ($Action -notin 'SigningKey', 'PosKey', 'SwitchKey', 'SignIn' -and -not $ClientId) {
+if ($Action -notin 'SigningKey', 'PosKey', 'SwitchKey', 'SignIn', 'AdminApi' -and -not $ClientId) {
     throw "-Action $Action needs -ClientId."
 }
 
@@ -148,7 +152,39 @@ function Publish-NewSecret([string] $secret) {
     }
 }
 
-Grant-SecretsOfficer
+# Graph takes a JSON body through a file, as -Action SignIn does, so PowerShell's quoting can't break it.
+function Invoke-Graph([string] $method, [string] $url, $body) {
+    if ($null -eq $body) {
+        return az rest --method $method --url $url --output json | ConvertFrom-Json
+    }
+    $file = New-TemporaryFile
+    try {
+        Set-Content -Path $file -Value ($body | ConvertTo-Json -Depth 10 -Compress) -NoNewline
+        return az rest --method $method --url $url --body "@$file" --headers 'Content-Type=application/json' --output json |
+            ConvertFrom-Json
+    }
+    finally {
+        Remove-Item $file
+    }
+}
+
+# Gives the API's app role to one principal, unless it has it already.
+# https://learn.microsoft.com/graph/api/serviceprincipal-post-approleassignedto
+function Grant-AppRole([string] $apiSpId, [string] $roleId, [string] $principalId, [string] $who) {
+    $assigned = Invoke-Graph GET "https://graph.microsoft.com/v1.0/servicePrincipals/$apiSpId/appRoleAssignedTo" $null
+    $existing = $assigned.value | Where-Object { $_.principalId -eq $principalId -and $_.appRoleId -eq $roleId }
+    if ($existing) {
+        Write-Host "Orders.Admin: $who has it already."
+        return
+    }
+    $assignment = @{ principalId = $principalId; resourceId = $apiSpId; appRoleId = $roleId }
+    Invoke-Graph POST "https://graph.microsoft.com/v1.0/servicePrincipals/$apiSpId/appRoleAssignedTo" $assignment | Out-Null
+    Write-Host "Orders.Admin: given to $who."
+}
+
+if ($Action -ne 'AdminApi') {
+    Grant-SecretsOfficer
+}
 $clientPrefix = "OAuthClients--$ClientId"
 
 switch ($Action) {
@@ -263,5 +299,77 @@ switch ($Action) {
         }
         Write-Host "Client ID: $appId"
         Write-Host 'Save it as the GitHub variable OPS_PORTAL_SIGN_IN_CLIENT_ID, then run the Deploy workflow.'
+    }
+
+    'AdminApi' {
+        # The Azure CLI's own client ID, so the owner can ask for a token with az account get-access-token (M4 design).
+        $azureCli = '04b07795-8ddb-461a-bbee-02f9e1bf7b46'
+        $displayName = 'order-plane-admin-api'
+        $appId = az ad app list --display-name $displayName --query '[0].appId' --output tsv
+        if (-not $appId) {
+            $appId = az ad app create --display-name $displayName --sign-in-audience AzureADMyOrg --query appId --output tsv
+            Write-Host "App registration $displayName created."
+        }
+        $app = Invoke-Graph GET "https://graph.microsoft.com/v1.0/applications(appId='$appId')" $null
+
+        # An enabled role or scope can't change its ID, so a rerun keeps the ones already there.
+        $role = $app.appRoles | Where-Object { $_.value -eq 'Orders.Admin' }
+        $roleId = [guid]::NewGuid().ToString()
+        if ($role) {
+            $roleId = $role.id
+        }
+        $rerunScope = $app.api.oauth2PermissionScopes | Where-Object { $_.value -eq 'Orders.Rerun' }
+        $scopeId = [guid]::NewGuid().ToString()
+        if ($rerunScope) {
+            $scopeId = $rerunScope.id
+        }
+
+        # Version 2 tokens, the role for people and apps, and a scope so the Azure CLI may ask for a token.
+        # https://learn.microsoft.com/entra/identity-platform/howto-add-app-roles-in-apps
+        $api = @{
+            identifierUris = @("api://$appId")
+            appRoles       = @(@{
+                    id                 = $roleId
+                    value              = 'Orders.Admin'
+                    displayName        = 'Orders admin'
+                    description        = 'Re-run failed orders through the order plane''s admin endpoints.'
+                    allowedMemberTypes = @('User', 'Application')
+                    isEnabled          = $true
+                })
+            api            = @{
+                requestedAccessTokenVersion = 2
+                oauth2PermissionScopes      = @(@{
+                        id                      = $scopeId
+                        value                   = 'Orders.Rerun'
+                        type                    = 'Admin'
+                        adminConsentDisplayName = 'Re-run orders'
+                        adminConsentDescription = 'Call the order plane''s admin endpoints as the signed-in person.'
+                        isEnabled               = $true
+                    })
+            }
+        }
+        Invoke-Graph PATCH "https://graph.microsoft.com/v1.0/applications/$($app.id)" $api | Out-Null
+
+        # Pre-authorizing needs the scope saved first, so it's a second call.
+        $preAuthorized = @{
+            api = @{
+                preAuthorizedApplications = @(@{ appId = $azureCli; delegatedPermissionIds = @($scopeId) })
+            }
+        }
+        Invoke-Graph PATCH "https://graph.microsoft.com/v1.0/applications/$($app.id)" $preAuthorized | Out-Null
+
+        # Roles are given on the API's service principal, made here if missing.
+        $apiSpId = az ad sp list --filter "appId eq '$appId'" --query '[0].id' --output tsv
+        if (-not $apiSpId) {
+            $apiSpId = az ad sp create --id $appId --query id --output tsv
+        }
+
+        $portalIdentity = az identity show --resource-group $ResourceGroup --name ops-portal-identity --query principalId --output tsv
+        Grant-AppRole $apiSpId $roleId $portalIdentity 'the ops portal''s identity'
+        $ownerId = az ad signed-in-user show --query id --output tsv
+        Grant-AppRole $apiSpId $roleId $ownerId 'you'
+
+        Write-Host "Client ID: $appId"
+        Write-Host 'Save it as the GitHub variable ADMIN_API_CLIENT_ID, then run the Deploy workflow.'
     }
 }

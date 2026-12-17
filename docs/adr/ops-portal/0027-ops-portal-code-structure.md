@@ -1,7 +1,7 @@
 # ADR-0027: Ops portal: code structure, data access, access checks and errors
 
 - **Status:** Accepted
-- **Date:** 2026-12-12. Revised 2026-12-12: how the API is tested (§7), and error bodies carry the trace ID (§4); the pattern folders and laptop sign-in (§1, §3); the DTO fields point to the API contract (§6). Revised 2026-12-13: the catalog lookup reads `shared/ErrorCatalog`. Revised 2026-12-14: middleware sets the signed-in user once per request (§1); the API's OpenAPI document (§6). Revised 2026-12-15: the React page's tests come after its code (§7). Revised 2026-12-16: every response carries the `Trace-Id` header (§4).
+- **Date:** 2026-12-12. Revised 2026-12-12: how the API is tested (§7), and error bodies carry the trace ID (§4); the pattern folders and laptop sign-in (§1, §3); the DTO fields point to the API contract (§6). Revised 2026-12-13: the catalog lookup reads `shared/ErrorCatalog`. Revised 2026-12-14: middleware sets the signed-in user once per request (§1); the API's OpenAPI document (§6). Revised 2026-12-15: the React page's tests come after its code (§7). Revised 2026-12-16: every response carries the `Trace-Id` header (§4). Revised 2026-12-17: M4's client, audit repository, ops migrations and CSRF check (§1–§3).
 - **Deciders:** Project owner
 
 ## Context
@@ -31,11 +31,12 @@ flowchart LR
 ```
 OpsPortal.Api/
 ├── Program.cs     the wiring and the order of the request pipeline (§3, §5)
-├── Middleware/    runs before a controller: the identity handler and the signed-in user now, the CSRF check in M4
+├── Middleware/    runs before a controller: the identity handler, the signed-in user and the CSRF check
 ├── Controllers/   the /api routes, one controller per part of the page, such as OrdersController
 ├── Services/      one service per part of the page, such as OrderListService, with its interface;
 │                  plus the masker and the catalog lookup, which services call
 ├── Repositories/  the repositories with their interfaces, and the DbContext they share
+├── Clients/       the order plane's admin door: the client, its settings and the local stand-in for Entra (M4)
 └── Models/        the DTOs sent to the React page, one folder per part of the page
 ```
 
@@ -48,13 +49,13 @@ OpsPortal.Api/
 | **Service** (`*Service`) | Runs one read's steps: ask the repository, mask what this role mustn't see, add the catalog's words, and build the reply | Reads headers, or writes SQL |
 | **Masker** | Pure code: walks a payload and masks every field not on the platform's safe list, using `shared/SafeFields` | Touches I/O |
 | **Catalog lookup** | A reason code's title, explanation, who can fix it and whether a re-run helps. It reads `shared/ErrorCatalog` ([ADR-0024 §3](../general/0024-monorepo-layout.md#3-code-two-projects-need-goes-into-a-small-project-of-its-own)). | Touches SQL |
-| **Repository** (`*Repository`) | All SQL, in methods named after what the page asks, such as `GetOrderListAsync` | Writes, or offers a generic `GetById` |
+| **Repository** (`*Repository`) | All SQL, in methods named after what the page asks, such as `GetOrderListAsync` | Writes, except the audit log's inserts ([ADR-0014 §6](0014-ops-portal.md#6-audit-log-in-its-own-free-database)), or offers a generic `GetById` |
 
 - **Controllers hold no logic**, like the order plane's functions. The steps live in a service, where they can be read and tested in one place.
 - **Controllers depend on service interfaces, and services on repository interfaces**, such as `IOrderListService` and `IOpsReadRepository`. Each layer can then be tested with a fake of the one below it. The interface sits next to its class.
 - **The masker and the catalog lookup have no interface.** They're pure, so they're always tested as themselves, like the order plane's rules.
 - **A service gets the signed-in person as a plain value** (who, and which role), never the headers. Middleware reads it once per request into a scoped `SignedInUser`, which controllers and services ask for in their constructor, so no method passes it along. Masking depends on the role, so the service decides what the person sees.
-- **One repository per database:** `OpsReadRepository` for the relay database's `ops` objects now, and one for the ops database's audit log in M4.
+- **One repository per database:** `RelayRepository` for the relay database's `ops` objects, and `AuditRepository` for the ops database's audit log.
 - **Controllers, not minimal APIs.** Learn recommends minimal APIs for new projects, and lists controllers for teams familiar with the MVC pattern ([Learn](https://learn.microsoft.com/aspnet/core/fundamentals/apis#choosing-between-approaches)). The owner chose controllers for that familiarity. The routes sit under `/api`.
 
 ### 2. Data access: EF Core over the `ops` objects
@@ -65,7 +66,7 @@ OpsPortal.Api/
 - **The `ops` objects are built in the same branch as the portal code that first reads them,** because a migration and the code that first uses it are one reviewable outcome.
 - **Retries are on**, through EF Core's retrying execution strategy, because the free database may be asleep ([Learn](https://learn.microsoft.com/ef/core/miscellaneous/connection-resiliency)).
 - **The order list returns the cards and the first page of rows from one service call,** so one page load wakes the database at most once ([ADR-0014 §2](0014-ops-portal.md#2-one-page-loaded-on-demand)).
-- **The ops database's `DbContext` and its migrations come with the audit log in M4.**
+- **The ops database is the portal's own:** `OpsDbContext` and its migrations in `Repositories/Migrations/` create the audit log, and the deploy applies them like the relay's ([ADR-0026 §3](../order-plane/0026-order-plane-code-structure.md#3-schema-changes-ef-core-migrations-applied-by-the-deploy)).
 
 ### 3. Access: the identity headers become the signed-in person
 
@@ -75,7 +76,7 @@ OpsPortal.Api/
 - **A route that needs a role says so**, such as `[Authorize(Roles = "Admin")]` for re-runs in M4. A signed-in person without the role gets `403`.
 - **`UseAuthentication` runs before `UseAuthorization`**, because authorization reads the person that authentication built.
 - **On a laptop, a pretend person from `appsettings.Development.json` signs in** ([ADR-0023 §1](0023-ops-portal-security.md#1-people--ops-portal-sign-in-bff-and-csrf)).
-- The CSRF middleware ([ADR-0023 §1](0023-ops-portal-security.md#1-people--ops-portal-sign-in-bff-and-csrf), layer 3) comes with the first state-changing request, the re-run in M4.
+- **The CSRF middleware** ([ADR-0023 §1](0023-ops-portal-security.md#1-people--ops-portal-sign-in-bff-and-csrf), layer 3) refuses a POST, PUT, PATCH or DELETE on `/api` whose `Sec-Fetch-Site` isn't `same-origin`.
 
 ### 4. Errors: Problem Details, never a stack trace
 

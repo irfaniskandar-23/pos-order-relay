@@ -102,3 +102,7 @@ dotnet_diagnostic.IDE2002.severity = warning
 # EF Core writes the migrations, so the build's style rules skip them (ADR-0026 §3).
 [order-plane/src/OrderPlane.Functions/Adapters/Sql/Migrations/*.cs]
 generated_code = true
+
+# The ops database's migrations, written by EF Core for the portal (ADR-0027 §2).
+[ops-portal/src/OpsPortal.Api/Repositories/Migrations/*.cs]
+generated_code = true
