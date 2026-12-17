@@ -12,6 +12,7 @@ namespace OrderPlane.IntegrationTests;
 /// <summary>
 /// A completion releases the store's parked orders, found by saved store or by linked platform store (ADR-0003 §9).
 /// </summary>
+[Collection(ParkedOrders.Name)]
 public sealed class RecoveryRepositoryTests(RelayDatabase database)
 {
     private const string Grab = "grab";

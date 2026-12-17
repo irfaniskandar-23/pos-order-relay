@@ -12,6 +12,7 @@ namespace OrderPlane.IntegrationTests;
 /// <summary>
 /// The re-run's guarded update: only FAILED and REJECTED orders move, and the outbox row commits with them (ADR-0003 §9).
 /// </summary>
+[Collection(ParkedOrders.Name)]
 public sealed class RerunRepositoryTests(RelayDatabase database)
 {
     private const string Grab = "grab";
