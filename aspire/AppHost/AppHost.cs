@@ -38,6 +38,11 @@ builder.AddDotnetProject("ops-portal", "../../ops-portal/src/OpsPortal.Api/OpsPo
     .WaitFor(ops)
     .WithLocalOrderPlane(orderPlane, builder.Configuration);
 
+builder.AddDotnetProject("demo-data", "../../simulators/DemoData/DemoData.csproj")
+    .WithReference(relay)
+    .WaitFor(orderPlane)
+    .WithExplicitStart();
+
 builder.Build().Run();
 
 /// <summary>
