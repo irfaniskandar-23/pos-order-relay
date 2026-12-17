@@ -22,21 +22,21 @@ export function OrderRoute() {
           <text
             y="5"
             textAnchor="middle"
-            className={`fill-slate-600 ${word} route-a-received`}
+            className={`fill-input ${word} route-a-received`}
           >
             Received
           </text>
           <text
             y="5"
             textAnchor="middle"
-            className={`fill-blue-600 ${word} route-a-sending`}
+            className={`fill-status-sending-foreground ${word} route-a-sending`}
           >
             Sending
           </text>
           <text
             y="5"
             textAnchor="middle"
-            className={`fill-green-700 ${word} route-a-in-pos`}
+            className={`fill-status-in-pos-foreground ${word} route-a-in-pos`}
           >
             In POS
           </text>
@@ -48,34 +48,34 @@ export function OrderRoute() {
             width="70"
             height="36"
             rx="4"
-            className="fill-none stroke-amber-400 route-b-retrying"
+            className="fill-status-retrying stroke-status-retrying-foreground route-b-retrying"
             strokeWidth="2"
           />
           <text
             y="5"
             textAnchor="middle"
-            className={`fill-slate-600 ${word} route-b-received`}
+            className={`fill-input ${word} route-b-received`}
           >
             Received
           </text>
           <text
             y="5"
             textAnchor="middle"
-            className={`fill-blue-600 ${word} route-b-sending`}
+            className={`fill-status-sending-foreground ${word} route-b-sending`}
           >
             Sending
           </text>
           <text
             y="5"
             textAnchor="middle"
-            className={`fill-amber-700 ${word} route-b-retrying`}
+            className={`fill-status-retrying-foreground ${word} route-b-retrying`}
           >
             Retrying
           </text>
           <text
             y="5"
             textAnchor="middle"
-            className={`fill-green-700 ${word} route-b-in-pos`}
+            className={`fill-status-in-pos-foreground ${word} route-b-in-pos`}
           >
             In POS
           </text>
@@ -88,12 +88,16 @@ export function OrderRoute() {
       >
         <RouteStops animated={false} />
         <RouteChit className="" transform="translate(70 55)">
-          <text y="5" textAnchor="middle" className={`fill-slate-600 ${word}`}>
+          <text y="5" textAnchor="middle" className={`fill-input ${word}`}>
             Received
           </text>
         </RouteChit>
         <RouteChit className="" transform="translate(155 55)">
-          <text y="5" textAnchor="middle" className={`fill-blue-600 ${word}`}>
+          <text
+            y="5"
+            textAnchor="middle"
+            className={`fill-status-sending-foreground ${word}`}
+          >
             Sending
           </text>
         </RouteChit>
@@ -104,15 +108,23 @@ export function OrderRoute() {
             width="70"
             height="36"
             rx="4"
-            className="fill-none stroke-amber-400"
+            className="fill-status-retrying stroke-status-retrying-foreground"
             strokeWidth="2"
           />
-          <text y="5" textAnchor="middle" className={`fill-amber-700 ${word}`}>
+          <text
+            y="5"
+            textAnchor="middle"
+            className={`fill-status-retrying-foreground ${word}`}
+          >
             Retrying
           </text>
         </RouteChit>
         <RouteChit className="" transform="translate(410 55)">
-          <text y="5" textAnchor="middle" className={`fill-green-700 ${word}`}>
+          <text
+            y="5"
+            textAnchor="middle"
+            className={`fill-status-in-pos-foreground ${word}`}
+          >
             In POS
           </text>
         </RouteChit>

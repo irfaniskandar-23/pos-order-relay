@@ -12,9 +12,11 @@ export function Header({ account }: HeaderProps) {
   const version = appVersion();
 
   return (
-    <header className="flex items-center justify-between gap-4 border-b px-6 py-3">
+    <header className="dark bg-background text-foreground flex items-center justify-between gap-4 px-6 py-3">
       <div className="flex items-center gap-2">
-        <Waypoints className="size-5" aria-hidden="true" />
+        <span className="bg-foreground text-background flex size-7 items-center justify-center rounded-lg">
+          <Waypoints className="size-4" aria-hidden="true" />
+        </span>
         <span className="font-semibold">Order Relay</span>
         <Badge variant="outline">Ops</Badge>
       </div>
