@@ -38,8 +38,16 @@ internal static class TestStores
 
     public static async Task<string> AddAsync(DistributedApplication app, int customerId, CancellationToken ct)
     {
-        string storeId = $"T-{Guid.NewGuid():N}";
         var posStoreId = Guid.NewGuid();
+        return await AddAsync(app, customerId, posStoreId, ct);
+    }
+
+    /// <summary>
+    /// Takes the POS store's ID, so a test can filter the portal's orders to its own store.
+    /// </summary>
+    public static async Task<string> AddAsync(DistributedApplication app, int customerId, Guid posStoreId, CancellationToken ct)
+    {
+        string storeId = $"T-{Guid.NewGuid():N}";
         string? connectionString = await app.GetConnectionStringAsync("relay", ct);
 
         await using SqlConnection connection = new(connectionString);
