@@ -56,8 +56,8 @@ shadcn's `outline` Button drew its edge in `--border` on the light page (it alre
 |---|---|---|---|
 | Sending | `#2F4AB8` on `#EEF2FF` | 6.73 | pills, card dot |
 | Retrying, POS down | `#93510A` on `#FFF6E5` | 5.72 | pills, card dot, strip pill |
-| In POS | `#1B7342` on `#ECF7F0` | 5.35 | pills, card dot |
-| Stopped (Failed, Rejected, Waiting for setup) | `#B42318` on `#FEF3F2` | 6.05 | pills, Needs attention card tint (border `#F7D4D0`) |
+| Synced | `#1B7342` on `#ECF7F0` | 5.35 | pills, card dot |
+| Stopped (Failed, Rejected, Setup required) | `#B42318` on `#FEF3F2` | 6.05 | pills, Needs attention card tint (border `#F7D4D0`) |
 | Stuck | `#FFFFFF` on `#D92D20` | 4.83 | solid pill, "3 stuck" note |
 
 ### 3. Hierarchy: a dark frame, a light content area
@@ -133,6 +133,23 @@ Stacked above the title, the merchant button had the least weight at the top of 
   - "At the top" stays true for the Store filter's hint: the merchant still sits above everything it scopes.
 - **Rejected:** the merchant button as the page's heading (a heading you click is unfamiliar, "Orders" stops being the title, and a long merchant name wraps at 24px); the merchant in the dark header (the status strip under it covers every merchant, so it would look merchant-only).
 
+### 9. The order panel: the status first, then the journey
+
+A support agent opens an order to learn what state it's in, why, what to do, and what happened. The panel answered those last. A status pill sat in the title, then a "What to do" banner and eleven detail rows in no groups. The timeline came after them, each step a sentence such as "Try 1: the POS answered 503". The words were informal ("In POS", "Waiting for setup", "Not in the POS yet"), and the timeline had no seconds, so nobody could see how long an attempt took. The panel snapped open: shadcn's Sheet moves 40 px in 0.2 s, and its `sm:max-w-sm` beat our 520 px, so it opened 384 px wide.
+
+- **Chosen:** the [screens spec's order panel](2026-12-15-orders-page-screens-design.md#order-panel), drawn on the [panel canvas](https://claude.ai/artifact/WDDz5UQ3WrSU7gs8DVjPja) for nine cases.
+  - **One word, icon, colour and meaning per status** ([screens spec, Statuses](2026-12-15-orders-page-screens-design.md#statuses)). "In POS" becomes Synced. "Waiting for setup" becomes Setup required, with a gear. "Try" becomes "attempt" in every label.
+  - **Reason and source come from the database:** the catalog's title for `Orders.ReasonCode`, and the latest result's `PosCall`. Failed and Rejected can come from the POS or from the relay itself, so the panel never guesses which.
+  - **Stored times only.** A duration is the time between two stored times, never a count from now.
+  - **The journey reads oldest first**, because it's a story: received, the attempts, then the outcome. Earlier versions fold into one row each, so the latest version's attempts sit right under the update that caused them.
+  - **Technical details is a switch, not a role.** An engineer and a support agent can look at the same panel. Roles decide what's masked, not what's explained (decision 7).
+  - **The Sheet slides the whole way in:** 0.3 s, easing out, to open; 0.2 s, easing in, to close; only a fade under "reduce motion". The motion is set in `ui/sheet.tsx`, the page's only sheet. The 520 px width is layout, so the panel sets it.
+- **Rejected:**
+  - A modal: it hides the list, and support works down the list one order at a time.
+  - A wider panel: the content fits 520 px, and more width covers more of the list behind it.
+  - Newest first: it puts the outcome above its cause, and with three versions, the latest version's attempts would sit above the update that caused them.
+  - Keeping the status pill in the title: it repeats the summary.
+
 ## Page order
 
 ```
@@ -141,7 +158,7 @@ Stacked above the title, the merchant button had the least weight at the top of 
   ┌ strip panel: received → processed → ● POS ········· Counted at … [⟳ Refresh] ┐
   Orders  (Merchant · All merchants ⌄) ···················· Today, Thursday 17 December 2026
   Pick a card or a store to list those orders below.
-  [All orders] │ [Sending] [Retrying] [In POS] [Needs attention]
+  [All orders] │ [Sending] [Retrying] [Synced] [Needs attention]
   Stores with the most orders needing attention: [Kopi Kita Bangsar 7] …
   [search…] [Period · Today] [Platform · …] [Store · …] [Status · …] [Reason · …] Clear filters
   ┌ table panel: "23 orders"   Newest first. Select an order to view its details. ┐
@@ -149,7 +166,7 @@ Stacked above the title, the merchant button had the least weight at the top of 
   │ pager                                                                          │
 ```
 
-The order panel, the empty states, waking up, the errors and the no-access screen keep their spec. They take the new variables, font and pills with no layout change.
+The order panel follows decision 9. The empty states, waking up, the errors and the no-access screen keep their spec. They take the new variables, font and pills with no layout change.
 
 ## Documents this changes
 
@@ -158,7 +175,10 @@ The order panel, the empty states, waking up, the errors and the no-access scree
   - Add the hint, the table's title, the chips' label, the strip's order and the filter toolbar.
   - The account button and its menu follow decision 7, and the menu no longer explains the role.
   - The merchant button sits beside "Orders", and the period's name moves to the right (decision 8).
-  - Its rule "Colour means status, nowhere else" becomes, as the owner decided: "A filled colour means status: blue Sending, amber Retrying, green In POS, red Needs attention. A blue outline means selected or focused."
+  - Its rule "Colour means status, nowhere else" becomes, as the owner decided: "A filled colour means status: blue Sending, amber Retrying, green Synced, red Needs attention. A blue outline means selected or focused."
+  - The status table, and the order panel's new layout (decision 9).
+- **[PRD](../../../product/prd.md):** the Synced card in US-2 and [OPS-3](../../../product/prd.md#72-ops-portal-page), and the order panel in OPS-5 (decision 9).
+- **[Order panel API spec](2026-12-14-order-panel-api-design.md):** "Version 2 of 3 synced to the POS" replaces "In the POS: Version 2 of 3".
 - **[Open questions](../../../open-questions.md):** add Q26, when a "last order" time looks late.
 
 ## Left to the builder

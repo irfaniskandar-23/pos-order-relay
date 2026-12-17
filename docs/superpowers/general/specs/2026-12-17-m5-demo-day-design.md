@@ -40,10 +40,10 @@ Fixed IDs, so a regenerate replaces the same stores. The first store is the live
 
 | Status | How many | Where | Story |
 |---|---|---|---|
-| In POS | the rest | every store | One try, the POS answered 201. About one in ten was edited: two versions, the POS has the second. |
+| Synced | the rest | every store | One try, the POS answered 201. About one in ten was edited: two versions, the POS has the second. |
 | Failed, `POS_ERROR` | 7 | Kopi Kita Bangsar, 12:10–12:40 | **The incident (DEMO-3).** Three tries each, the POS answered 500 every time. Re-running them works, because the POS is fine again. |
 | Rejected, `POS_REJECTED` | 2 | Nasi Lemak Bonda Subang | The POS refused an item it doesn't know (422). A re-run repeats it until the menu is fixed. |
-| Waiting for setup, `STORE_NOT_SET_UP` | 3 | the store not set up | Never sent to a POS. |
+| Setup required, `STORE_NOT_SET_UP` | 3 | the store not set up | Never sent to a POS. |
 | Retrying, `POS_ERROR` | 2 | Kopi Kita Mid Valley, the last 10 minutes | First try 500. The next try is a real outbox `RETRY` row, unsent and scheduled 20 minutes ahead: the sweep sends it, and the order drains by itself. Only on today's day. |
 | Stuck | 1 | Roti Corner, two hours ago | Queued, its message sent, but no result ever came back. Only on today's day. |
 
