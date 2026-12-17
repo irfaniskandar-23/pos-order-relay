@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\OrderPlane.Functions\OrderPlane.Functions.csproj" />
+    <ProjectReference Include="..\..\..\simulators\DemoData\DemoData.csproj" />
   </ItemGroup>
 
 </Project>
