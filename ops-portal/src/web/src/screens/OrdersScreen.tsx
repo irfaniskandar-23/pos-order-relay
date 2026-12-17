@@ -102,7 +102,9 @@ export function OrdersScreen({ userId, name, role }: OrdersScreenProps) {
         page={orders.orders.page}
         totalPages={orders.orders.totalPages}
         totalCount={orders.orders.totalCount}
+        pageSize={filters.pageSize}
         onPage={(next) => page.filters.goToPage(next, listCountedAt)}
+        onPageSize={(size) => page.filters.setPageSize(size, listCountedAt)}
       />
     );
     list = (

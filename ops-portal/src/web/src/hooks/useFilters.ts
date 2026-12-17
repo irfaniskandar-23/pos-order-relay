@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { defaultPageSize, pageSizes } from "@/lib/pageSizes";
 import { periods, type Period } from "@/lib/period";
 import { allowsReason } from "@/lib/statuses";
 
@@ -14,6 +15,7 @@ export type Filters = {
   cause: string[];
   orderId: string | undefined;
   page: number;
+  pageSize: number;
   countedAt: string | undefined;
   order: string | undefined;
 };
@@ -43,6 +45,14 @@ function readPage(params: URLSearchParams) {
   return 1;
 }
 
+function readPageSize(params: URLSearchParams) {
+  const pageSize = Number(params.get("pageSize"));
+  if (pageSizes.includes(pageSize)) {
+    return pageSize;
+  }
+  return defaultPageSize;
+}
+
 function readFilters(search: string): Filters {
   const params = new URLSearchParams(search);
   return {
@@ -56,6 +66,7 @@ function readFilters(search: string): Filters {
     cause: params.getAll("cause"),
     orderId: readOne(params, "orderId"),
     page: readPage(params),
+    pageSize: readPageSize(params),
     countedAt: readOne(params, "countedAt"),
     order: readOne(params, "order"),
   };
@@ -91,6 +102,9 @@ function writeSearch(filters: Filters) {
   addOne(params, "orderId", filters.orderId);
   if (filters.page !== 1) {
     params.set("page", String(filters.page));
+  }
+  if (filters.pageSize !== defaultPageSize) {
+    params.set("pageSize", String(filters.pageSize));
   }
   addOne(params, "countedAt", filters.countedAt);
   addOne(params, "order", filters.order);
@@ -196,6 +210,11 @@ export function useFilters() {
     change({ ...filters, page, countedAt });
   }
 
+  /** A new size starts at page 1 and keeps the count's moment, so no number moves (screens spec, Table). */
+  function setPageSize(pageSize: number, countedAt: string) {
+    change({ ...filters, pageSize, page: 1, countedAt });
+  }
+
   function forgetCountedAt() {
     if (filters.countedAt !== undefined) {
       change({ ...filters, countedAt: undefined });
@@ -224,6 +243,7 @@ export function useFilters() {
     search,
     clearFilters,
     goToPage,
+    setPageSize,
     forgetCountedAt,
     openOrder,
     closeOrder,

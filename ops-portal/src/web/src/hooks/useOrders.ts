@@ -21,6 +21,7 @@ export function ordersQueryOf(filters: Filters): OrdersQuery {
     Cause: filters.cause,
     OrderId: filters.orderId,
     Page: filters.page,
+    PageSize: filters.pageSize,
     CountedAt: filters.countedAt,
   };
   if (filters.date === undefined) {
