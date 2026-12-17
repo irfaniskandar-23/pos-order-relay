@@ -132,7 +132,7 @@ export function OrderTimeline({
   let waiting: ReactNode = null;
   if (nextTryAt !== null) {
     waiting = (
-      <li className="border-l-2 border-amber-500 pl-4 text-sm text-amber-700">
+      <li className="border-status-retrying-foreground text-status-retrying-foreground border-l-2 pl-4 text-sm">
         Next try at {formatTime(nextTryAt, now)}
       </li>
     );

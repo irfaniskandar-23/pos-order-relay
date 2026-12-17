@@ -118,7 +118,7 @@ export function OrderPanelBody({ order, now, onRerun }: OrderPanelBodyProps) {
       order.syncedVersion === null || order.syncedVersion < latest;
     if (posIsBehind) {
       onItsWay = (
-        <span className="block text-amber-700">
+        <span className="text-status-retrying-foreground block">
           Version {latest} is on its way
         </span>
       );

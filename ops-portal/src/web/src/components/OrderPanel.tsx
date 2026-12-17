@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { platformName } from "@/lib/platforms";
-import { statusWord, toneText } from "@/lib/statuses";
+import { statusWord } from "@/lib/statuses";
 
 export type PanelOrder = {
   platform: string;
@@ -106,11 +106,7 @@ export function OrderPanel({
     }
     title = `${platformName(order.platform)} ${shortNumber}`;
     description = `Platform order ID ${order.platformOrderId}`;
-    badge = (
-      <Badge variant="outline" className={toneText[word.tone]}>
-        {word.word}
-      </Badge>
-    );
+    badge = <Badge variant={word.tone}>{word.word}</Badge>;
     body = (
       <OrderPanelBody
         key={`${order.platform}/${order.platformOrderId}`}

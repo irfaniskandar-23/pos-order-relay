@@ -65,7 +65,9 @@ export function OrderCard({
         </span>
       )}
       {hasNote && (
-        <span className="text-xs font-medium text-red-700">{note}</span>
+        <span className="text-status-stopped-foreground text-xs font-medium">
+          {note}
+        </span>
       )}
     </Button>
   );

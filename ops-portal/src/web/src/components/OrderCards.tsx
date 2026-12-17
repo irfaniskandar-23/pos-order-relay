@@ -84,7 +84,7 @@ export function OrderCards({
         loading={loading}
         count={counts?.needsAttention}
         description="Stopped. A person needs to check it."
-        tone="attention"
+        tone="stopped"
         note={stuckNote}
         selected={isOnly(status, "needsAttention")}
         onPick={() => onPick(["needsAttention"])}

@@ -8,11 +8,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { platformName } from "@/lib/platforms";
-import { statusWord, toneDot, toneText } from "@/lib/statuses";
+import { statusWord } from "@/lib/statuses";
 import { formatTime } from "@/lib/time";
-import { cn } from "@/lib/utils";
 
 export type OrderRow = {
   platform: string;
@@ -71,15 +71,7 @@ export function OrdersTable({
         onClick={() => onOpen(row.platform, row.platformOrderId)}
       >
         <TableCell>
-          <span
-            className={cn(
-              "flex items-center gap-2 font-medium",
-              toneText[word.tone],
-            )}
-          >
-            <span className={cn("size-2 rounded-full", toneDot[word.tone])} />
-            {word.word}
-          </span>
+          <Badge variant={word.tone}>{word.word}</Badge>
         </TableCell>
         <TableCell>{platformName(row.platform)}</TableCell>
         <TableCell>

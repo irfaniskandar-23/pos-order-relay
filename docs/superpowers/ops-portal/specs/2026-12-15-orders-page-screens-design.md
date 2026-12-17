@@ -18,7 +18,7 @@ Support agents first, then the engineer who is admin, then portfolio reviewers, 
 - **One word per meaning.** The status words below are used on the cards, in the table, in the filters, in the panel and on the landing page. Nothing else uses them.
 - **Times are Malaysia time, 12-hour:** "1:02 PM". Outside today, with the day: "Sun 14 Dec, 1:02 PM". The header says "Malaysia time (UTC+8)" once, so no time repeats it.
 - **Platform codes are mapped to names only in React.** The API sends `grab`; the page shows "GrabFood". An unknown code is shown as it is.
-- **Colour means status, nowhere else:** blue Sending, amber Retrying, green In POS, red Needs attention.
+- **A filled colour means status:** blue Sending, amber Retrying, green In POS, red Needs attention. **A blue outline means selected or focused.**
 - **Motion is short and stops for "reduce motion".** Every animation has a still version.
 - **Personal data is never placeholder text.** Examples use `name@example.com`.
 
