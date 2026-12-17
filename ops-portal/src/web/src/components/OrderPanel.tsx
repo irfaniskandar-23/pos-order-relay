@@ -131,9 +131,7 @@ export function OrderPanel({
             {title}
             {badge}
           </SheetTitle>
-          <SheetDescription className="font-mono text-xs">
-            {description}
-          </SheetDescription>
+          <SheetDescription className="type-id">{description}</SheetDescription>
         </SheetHeader>
         {body}
       </SheetContent>

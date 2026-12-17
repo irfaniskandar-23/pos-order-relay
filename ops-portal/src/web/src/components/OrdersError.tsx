@@ -24,7 +24,7 @@ export function OrdersError({
     reference = (
       <div className="flex items-center gap-2 text-sm">
         <span className="text-muted-foreground">Reference</span>
-        <code className="bg-muted rounded px-2 py-1 text-xs">{traceId}</code>
+        <span className="bg-muted type-id rounded px-2 py-1">{traceId}</span>
         <CopyButton label="Copy" text={traceId} />
       </div>
     );

@@ -135,9 +135,7 @@ export function RerunDialog({
       <div className="flex flex-col gap-2 text-sm">
         <p>Check the orders before trying again: some may have been queued.</p>
         {traceId !== undefined && (
-          <p className="text-muted-foreground font-mono text-xs">
-            Reference {traceId}
-          </p>
+          <p className="text-muted-foreground type-id">Reference {traceId}</p>
         )}
       </div>
     );
