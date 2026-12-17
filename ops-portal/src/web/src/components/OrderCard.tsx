@@ -65,7 +65,7 @@ export function OrderCard({
       aria-pressed={selected}
       onClick={onPick}
       className={cn(
-        "h-auto min-w-40 flex-1 flex-col items-start gap-1 rounded-xl text-left whitespace-normal",
+        "h-auto min-w-40 flex-1 flex-col items-start justify-start gap-1 rounded-xl text-left whitespace-normal",
         look,
       )}
     >
