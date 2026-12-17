@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
-import { RefreshCw } from "lucide-react";
+import { ArrowRight, RefreshCw } from "lucide-react";
 import { LastOrder } from "@/components/LastOrder";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatTime } from "@/lib/time";
@@ -28,9 +29,10 @@ function posHealth(storesWithPosDown: number) {
   return `POS down at ${storesWithPosDown} stores`;
 }
 
-/** The strip under the header that everyone sees; grey bars while loading, "Not loaded" if it failed (screens spec). */
+/** The strip everyone sees, read in the order an order travels; grey bars while loading, "Not loaded" if it failed (screens spec). */
 export function StatusStrip({ values, loading, onRefresh }: StatusStripProps) {
   let content: ReactNode = <span>Not loaded</span>;
+  let countedAt: ReactNode = null;
   if (loading) {
     content = (
       <>
@@ -41,6 +43,10 @@ export function StatusStrip({ values, loading, onRefresh }: StatusStripProps) {
     );
   }
   if (!loading && values !== undefined) {
+    let posTone: "inPos" | "retrying" = "inPos";
+    if (values.storesWithPosDown > 0) {
+      posTone = "retrying";
+    }
     content = (
       <>
         <LastOrder
@@ -48,18 +54,18 @@ export function StatusStrip({ values, loading, onRefresh }: StatusStripProps) {
           at={values.lastOrderReceivedAt}
           countedAt={values.countedAt}
         />
+        <ArrowRight className="size-4" aria-hidden="true" />
         <LastOrder
           label="Last order processed"
           at={values.lastOrderProcessedAt}
           countedAt={values.countedAt}
         />
-        <span className="text-foreground font-medium">
-          {posHealth(values.storesWithPosDown)}
-        </span>
-        <span className="ml-auto">
-          Counted at {formatTime(values.countedAt, values.countedAt)}
-        </span>
+        <ArrowRight className="size-4" aria-hidden="true" />
+        <Badge variant={posTone}>{posHealth(values.storesWithPosDown)}</Badge>
       </>
+    );
+    countedAt = (
+      <span>Counted at {formatTime(values.countedAt, values.countedAt)}</span>
     );
   }
 
@@ -67,18 +73,16 @@ export function StatusStrip({ values, loading, onRefresh }: StatusStripProps) {
     <section
       aria-label="System status"
       aria-busy={loading}
-      className="text-muted-foreground flex flex-wrap items-center gap-x-6 gap-y-2 border-b px-6 py-2 text-sm"
+      className="bg-card text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border px-4 py-3 text-sm"
     >
       {content}
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={onRefresh}
-        className="ml-auto"
-      >
-        <RefreshCw aria-hidden="true" />
-        Refresh
-      </Button>
+      <div className="ml-auto flex items-center gap-3">
+        {countedAt}
+        <Button variant="outline" size="sm" onClick={onRefresh}>
+          <RefreshCw aria-hidden="true" />
+          Refresh
+        </Button>
+      </div>
     </section>
   );
 }

@@ -43,11 +43,11 @@ React calls `GET /api/me` first. It reads app settings only, so it never wakes t
 
 ### Status strip
 
-Everyone sees it.
+Everyone sees it. It reads in the order an order travels, with an arrow between each fact: received → processed → POS.
 
-- "Last order received" and "Last order processed", each with its time and how long ago. No seconds and no ticking clock: the page doesn't poll.
-- POS health **per store**, because the breaker is per POS store: "POS online at every store" or "POS down at 1 store".
-- "Counted at" and a **Refresh** button, the only way to reload.
+- "Last order received" and "Last order processed", each with its time and how long ago. No seconds and no ticking clock: the page doesn't poll. When a time should look late is [Q26](../../../open-questions.md#to-decide).
+- POS health **per store**, as a pill, because the breaker is per POS store: "POS online at every store" in green, or "POS down at 1 store" in amber.
+- "Counted at" and a **Refresh** button sit together on the right. Refresh is the only way to reload.
 
 ### Title and merchant
 

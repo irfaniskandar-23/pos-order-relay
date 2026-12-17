@@ -147,12 +147,12 @@ export function OrdersScreen({ userId, name, role }: OrdersScreenProps) {
       <Header
         account={<AccountMenu userId={userId} name={name} role={role} />}
       />
-      <StatusStrip
-        values={page.status.data}
-        loading={page.status.loading}
-        onRefresh={page.refresh}
-      />
       <main className="flex flex-col gap-6 p-6">
+        <StatusStrip
+          values={page.status.data}
+          loading={page.status.loading}
+          onRefresh={page.refresh}
+        />
         {page.wakingUp && <WakingUpNote />}
         <div className="flex flex-col items-start gap-3">
           <MerchantPicker
