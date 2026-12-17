@@ -22,8 +22,9 @@ RerunResponseDto { results: [ { platform, platformOrderId, outcome, rerunNumber?
 outcome: "QUEUED" (rerunNumber set) or "SKIPPED" (reason set)
 ```
 
+- **The JSON names are pinned on the records** with `JsonPropertyName`. The portal writes with the web's camelCase defaults, and the function reads with the plain serializer, which is case-sensitive.
 - **An order is named by its two parts,** never the joined key, because nothing may split a key on `:` ([data model, Identity](../../../architecture/data-model.md#dboorders)).
-- *Decided:* **the batch limit is 100 orders,** the setting `AdminApi:RerunBatchLimit`. A longer list gets `400`. A day of demo traffic fits in one batch.
+- *Decided:* **the batch limit is 100 orders,** the constant `AdminRoutes.RerunBatchLimit` in `shared/AdminApi`, so both apps hold the same number. A longer list gets `400`. A day of demo traffic fits in one batch.
 
 ### 2. The order plane: the admin door and the re-run
 
@@ -51,7 +52,7 @@ OUTPUT inserted.Id, inserted.RerunCount, inserted.PlatformShortOrderNumber
 WHERE Platform = @platform AND PlatformOrderId = @id AND Status IN ('FAILED','REJECTED')
 ```
 
-- One row back: an outbox row of type `RERUN` in the same transaction, then the send after the commit ([ADR-0003 §5](../../../adr/order-plane/0003-order-plane.md#5-the-outbox)). The reply says `QUEUED` with the new `RerunCount`.
+- One row back: an outbox row of type `RERUN` in the same transaction, then the send after the commit ([ADR-0003 §5](../../../adr/order-plane/0003-order-plane.md#5-who-sends-outbox-rows)). The reply says `QUEUED` with the new `RerunCount`.
 - No row: the order is read again to say why it was skipped: `No order has this ID.` or `The order is COMPLETED, not FAILED or REJECTED.`
 - **RUN-4 holds by construction:** Stuck orders are `RECEIVED`, `QUEUED` or `RETRY_SCHEDULED`, and `REQUIRE_SETUP` isn't in the list, so neither can match.
 - **The POS sees a new request,** because `RerunCount` is part of the idempotency key (`…:v1:r1`).
@@ -69,7 +70,7 @@ WHERE Platform = @platform AND PlatformOrderId = @id AND Status IN ('FAILED','RE
 | Route | Who | What |
 |---|---|---|
 | `GET /api/orders/rerun-selection` | Admin | Takes the page's filters. Needs exactly one status of `FAILED` or `REJECTED` and exactly one cause, else 400. Returns the count, the cause's catalog words and the exact orders (RUN-2). More than the limit is 400: "narrow the period". |
-| `POST /api/orders/rerun` | Admin | Takes `{ orders }`: one order from the panel, or the selection's list. Calls the order plane, writes one audit entry per order with one `BatchId`, returns `{ batchId, queued, skipped, failed, results }`. |
+| `POST /api/orders/rerun` | Admin | Takes `{ orders }`: one order from the panel, or the selection's list. Calls the order plane, writes one audit entry per order with one `BatchId`, returns `{ batchId, queued, skipped, results }`. The routes live in `RerunsController`, so the list's controller never needs the ops database. |
 
 - **The confirmed list is what runs.** The selection fixes the orders; the confirm sends them back, never the filter ([ADR-0014 §4](../../../adr/ops-portal/0014-ops-portal.md#4-re-runs-go-through-the-order-planes-admin-endpoint)).
 - **CSRF layer 3:** a middleware refuses a POST, PUT, PATCH or DELETE on `/api` whose `Sec-Fetch-Site` isn't `same-origin` (403) ([ADR-0023 §1](../../../adr/ops-portal/0023-ops-portal-security.md#1-people--ops-portal-sign-in-bff-and-csrf)).

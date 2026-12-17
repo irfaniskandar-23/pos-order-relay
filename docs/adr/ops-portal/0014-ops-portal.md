@@ -211,5 +211,5 @@ Option A keeps the portal small and current, at the cost of one accepted risk: r
 
 1. [x] Define the `ops` read objects with the schema, in the [data model](../../architecture/data-model.md#portal-reads-the-ops-schema).
 2. [ ] Build the masker with the fail-closed test before any page shows a payload.
-3. [ ] Build the batch re-run endpoint in the order plane, with the per-order result contract above.
-4. [ ] Create the ops database and the `AuditEntries` table.
+3. [x] Build the batch re-run endpoint in the order plane, with the per-order result contract above.
+4. [x] Create the ops database and the `AuditEntries` table.
