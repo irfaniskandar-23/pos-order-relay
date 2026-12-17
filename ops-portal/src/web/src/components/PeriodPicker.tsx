@@ -107,7 +107,7 @@ export function PeriodPicker({
                 <SelectValue />
               </span>
             </SelectTrigger>
-            <SelectContent>
+            <SelectContent position="popper">
               <SelectItem value="lastHour">Last hour</SelectItem>
               <SelectItem value="today">Today</SelectItem>
               <SelectItem value="yesterday">Yesterday</SelectItem>

@@ -80,7 +80,7 @@ export function ChoiceSelect({
           <SelectValue placeholder={disabledText} />
         </span>
       </SelectTrigger>
-      <SelectContent>
+      <SelectContent position="popper">
         <SelectItem value={all}>{allLabel}</SelectItem>
         {items}
       </SelectContent>

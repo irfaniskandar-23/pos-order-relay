@@ -80,7 +80,7 @@ Always visible, on one row that wraps, in this order. Each filter shows its name
 - **Status:** All statuses; Sending, Retrying, In POS; Needs attention, then its kinds: Failed, Rejected, Waiting for setup, Stuck.
 - **Reason:** only for Needs attention or Retrying. Disabled, it says "Pick Needs attention or Retrying first". It resets to All when the status stops allowing it.
 
-Changing the merchant resets the store. **Clear filters** keeps the merchant. One list is open at a time; Escape or a click outside closes it.
+Changing the merchant resets the store. **Clear filters** keeps the merchant. Each list opens below its button, never over it. One list is open at a time; Escape or a click outside closes it.
 
 ### Table
 

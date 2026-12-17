@@ -103,6 +103,7 @@ Last order received 10:42 AM · 1 h ago  →  Last order processed 10:42 AM · 1
   - Each filter shows its name in grey and its value in bold.
   - Filters size to their text (no fixed width), so a disabled one shows the spec's whole sentence as its value: `Store · Pick a merchant at the top first`. "At the top" stays true: the merchant scope still sits above everything.
   - The name and value style is for the filter's button only. Its list keeps shadcn's look, with the picked item on the `--selection` fill.
+  - **Every list drops below its button**, with a small gap, as the merchant picker's does. shadcn's `Select` defaults to placing the list over its button, with the picked item where the value was ([Radix: positioning mode](https://www.radix-ui.com/primitives/docs/components/select#change-the-positioning-mode)). That hid the filter's name and left nothing between the button and its choices, so every list on the page, the order panel's version picker included, sets `position="popper"`.
   - **A filter set to anything but its "All …" value gets the selection look** (2px `--primary` border, `--selection` fill), as the canvas's `.pick.set` did, so you can see what's narrowing the list. A disabled filter gets the `--muted` fill and grey text.
 - **Rejected:** labels above each filter (three lines, which pushes the table toward the bottom of a 1366×768 laptop); hiding a filter until usable (against the decided "always visible").
 - **Canvas fixes** (the builder's calls, confirmed with the owner):

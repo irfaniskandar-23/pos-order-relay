@@ -75,7 +75,7 @@ export function OrderData({
           <SelectTrigger aria-label="Version" className="w-64">
             <SelectValue />
           </SelectTrigger>
-          <SelectContent>{choices}</SelectContent>
+          <SelectContent position="popper">{choices}</SelectContent>
         </Select>
         <CopyButton key={shownVersion} label="Copy" text={json} />
       </div>
