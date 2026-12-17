@@ -46,7 +46,7 @@ React calls `GET /api/me` first. It reads app settings only, so it never wakes t
 Everyone sees it. It reads in the order an order travels, with an arrow between each fact: received → processed → POS.
 
 - "Last order received" and "Last order processed", each with its time and how long ago. No seconds and no ticking clock: the page doesn't poll. When a time should look late is [Q26](../../../open-questions.md#to-decide).
-- POS health **per store**, as a pill, because the breaker is per POS store: "POS online at every store" in green, or "POS down at 1 store" in amber.
+- POS health **per store**, because the breaker is per POS store. It's about right now, while the table lists orders that stopped earlier, so it only takes colour when a POS is down: plain grey "No POS down right now", or an amber pill, "POS down at 1 store right now" ("at 3 stores" for more). A green "all is well" beside stopped orders read as a contradiction.
 - "Counted at" and a **Refresh** button sit together on the right. Refresh is the only way to reload.
 
 ### Title and merchant

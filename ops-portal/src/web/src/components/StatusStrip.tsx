@@ -19,14 +19,11 @@ export type StatusStripProps = {
   onRefresh: () => void;
 };
 
-function posHealth(storesWithPosDown: number) {
-  if (storesWithPosDown === 0) {
-    return "POS online at every store";
-  }
+function posDownText(storesWithPosDown: number) {
   if (storesWithPosDown === 1) {
-    return "POS down at 1 store";
+    return "POS down at 1 store right now";
   }
-  return `POS down at ${storesWithPosDown} stores`;
+  return `POS down at ${storesWithPosDown} stores right now`;
 }
 
 /** The strip everyone sees, read in the order an order travels; grey bars while loading, "Not loaded" if it failed (screens spec). */
@@ -43,9 +40,13 @@ export function StatusStrip({ values, loading, onRefresh }: StatusStripProps) {
     );
   }
   if (!loading && values !== undefined) {
-    let posTone: "inPos" | "retrying" = "inPos";
+    let posHealth: ReactNode = <span>No POS down right now</span>;
     if (values.storesWithPosDown > 0) {
-      posTone = "retrying";
+      posHealth = (
+        <Badge variant="retrying">
+          {posDownText(values.storesWithPosDown)}
+        </Badge>
+      );
     }
     content = (
       <>
@@ -61,7 +62,7 @@ export function StatusStrip({ values, loading, onRefresh }: StatusStripProps) {
           countedAt={values.countedAt}
         />
         <ArrowRight className="size-4" aria-hidden="true" />
-        <Badge variant={posTone}>{posHealth(values.storesWithPosDown)}</Badge>
+        {posHealth}
       </>
     );
     countedAt = (

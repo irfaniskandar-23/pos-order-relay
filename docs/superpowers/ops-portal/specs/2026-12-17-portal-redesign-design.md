@@ -56,7 +56,7 @@ shadcn's `outline` Button drew its edge in `--border` on the light page (it alre
 |---|---|---|---|
 | Sending | `#2F4AB8` on `#EEF2FF` | 6.73 | pills, card dot |
 | Retrying, POS down | `#93510A` on `#FFF6E5` | 5.72 | pills, card dot, strip pill |
-| In POS, POS online | `#1B7342` on `#ECF7F0` | 5.35 | pills, card dot, strip pill |
+| In POS | `#1B7342` on `#ECF7F0` | 5.35 | pills, card dot |
 | Stopped (Failed, Rejected, Waiting for setup) | `#B42318` on `#FEF3F2` | 6.05 | pills, Needs attention card tint (border `#F7D4D0`) |
 | Stuck | `#FFFFFF` on `#D92D20` | 4.83 | solid pill, "3 stuck" note |
 
@@ -74,12 +74,12 @@ shadcn's `outline` Button drew its edge in `--border` on the light page (it alre
 ### 4. Status strip: in journey order
 
 ```
-Last order received 10:42 AM · 1 h ago  →  Last order processed 10:42 AM · 1 h ago  →  ● POS online at every store      Counted at 12:41 PM [⟳ Refresh]
+Last order received 10:42 AM · 1 h ago  →  Last order processed 10:42 AM · 1 h ago  →  No POS down right now      Counted at 12:41 PM [⟳ Refresh]
 ```
 
 - **Chosen:**
   - The three facts sit in the order an order travels, joined by quiet arrows (Lucide `ArrowRight`, `aria-hidden`). The strip keeps its "System status" label for screen readers.
-  - POS health is a status pill.
+  - **POS health takes colour only when a POS is down:** plain grey "No POS down right now", or the amber pill "POS down at 1 store right now". It's about right now, and a green "POS online at every store" beside Failed and Stuck orders read as "all is well", which the table contradicted.
   - "Counted at" and Refresh are **one item** on the right, so they stay together when the row wraps. This also fixes the bug where two `ml-auto` split the free space.
   - The decided words stay.
 - **Rejected:** ⓘ tooltips (hide essential meaning behind a hover); three stat tiles (a second row of cards above the order cards).
