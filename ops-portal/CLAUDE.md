@@ -53,5 +53,5 @@ flowchart LR
 7. **The frontend stays thin.** Filtering, counting, masking and role checks stay in the API ([ADR-0014 §1](../docs/adr/ops-portal/0014-ops-portal.md#1-a-separate-app-on-the-free-app-service-f1-plan)).
 8. **`dotnet build` builds the page too.** ESLint, React's hook rules, Prettier and TypeScript all fail it. `wwwroot` is build output and is never committed.
 9. **Code style:** [React code style](../.claude/rules/react-code-style.md).
-10. **Every part comes from shadcn/ui,** added with `npx shadcn@latest add <name>` into `components/ui/` ([ADR-0028 §9](../docs/adr/ops-portal/0028-ops-portal-react-page.md#9-the-look-and-every-part-come-from-shadcnui)). `components/ui/` and `lib/utils.ts` are its code: leave them where the CLI writes them, and the code style doesn't apply to them.
+10. **Every part comes from shadcn/ui,** added with `npx shadcn add <name>` (the pinned CLI, never `@latest`) into `components/ui/` ([ADR-0028 §9](../docs/adr/ops-portal/0028-ops-portal-react-page.md#9-the-look-and-every-part-come-from-shadcnui)). `components/ui/` and `lib/utils.ts` are its code: leave them where the CLI writes them, and the code style doesn't apply to them.
 11. **No React tests yet.** They come after the page's code ([Q10](../docs/open-questions.md#to-decide)).

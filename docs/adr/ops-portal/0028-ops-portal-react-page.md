@@ -1,7 +1,7 @@
 # ADR-0028: Ops portal: the React page's build, code layout and calls to the API
 
 - **Status:** Accepted
-- **Date:** 2026-12-15. Revised 2026-12-15: the look and the parts come from shadcn/ui (§9), and the header's version is the commit (§2).
+- **Date:** 2026-12-15. Revised 2026-12-15: the look and the parts come from shadcn/ui (§9), and the header's version is the commit (§2). Revised 2026-12-17: shadcn/ui's CLI runs from its pinned version, and Claude Code gets shadcn/ui's skill (§9).
 - **Deciders:** Project owner
 
 ## Context
@@ -96,12 +96,16 @@ ops-portal/src/web/src/
 
 ### 9. The look and every part come from shadcn/ui
 
-- **shadcn/ui's CLI copies each part's code into `src/components/ui/`**, where it's ours to change ([shadcn/ui: Vite](https://ui.shadcn.com/docs/installation/vite)). A part is added when a screen first needs it, with `npx shadcn@latest add <name>`.
+- **shadcn/ui's CLI copies each part's code into `src/components/ui/`**, where it's ours to change ([shadcn/ui: Vite](https://ui.shadcn.com/docs/installation/vite)). A part is added when a screen first needs it, with `npx shadcn add <name>`.
+- **The CLI always runs from the version `package-lock.json` pins**, as `npx shadcn`, never `npx shadcn@latest`, which fetches whatever npm holds that day. It's updated like any other package.
 - **Its parts are built on Radix**, which handles the keyboard and screen readers for the dropdown, the order panel and the menu, **and styled with Tailwind CSS**, through its Vite plugin.
 - **`shadcn init` set it up with the Radix base and the Nova preset:** Lucide icons and the Geist font, bundled into the page and never loaded from another site. [`components.json`](../../../ops-portal/src/web/components.json) records the choice.
 - **The design canvas was a prototype.** It sets the layout and the words in the [screens spec](../../superpowers/ops-portal/specs/2026-12-15-orders-page-screens-design.md). The look is shadcn/ui's.
 - **`components/ui/` and `lib/utils.ts` stay where the CLI writes them**, so `shadcn add` keeps working. ESLint and Prettier check them, but the [React code style](../../../.claude/rules/react-code-style.md) doesn't apply to them. Our own components use them.
 - **Imports name `src/` as `@/`**, set in both tsconfigs and `vite.config.ts`, as the install needs.
+- **Claude Code gets shadcn/ui's own skill**, copied into [`ops-portal/src/web/.claude/skills/shadcn/`](../../../ops-portal/src/web/.claude/skills/shadcn/SKILL.md) with `npx skills add shadcn-ui/ui --skill shadcn -p -a claude-code --copy` ([shadcn/ui: Skills](https://ui.shadcn.com/docs/skills)). `skills-lock.json` records its source and commit. ESLint and Prettier skip it.
+- **Our copy changes two things the skills.sh audits flagged** ([Socket](https://skills.sh/shadcn-ui/ui/shadcn/security/socket), [Snyk](https://skills.sh/shadcn-ui/ui/shadcn/security/snyk)): it runs no command by itself when it loads, and it pre-approves no shadcn command, so each one still asks first. `npx skills update` brings both back, so they're made again after an update.
+- **The shadcn MCP server isn't used.** The CLI searches and adds parts the same way and needs nothing set up ([shadcn/ui: MCP](https://ui.shadcn.com/docs/mcp)).
 
 ## Options considered
 
