@@ -130,7 +130,10 @@ export function OrderPanel({
 
   return (
     <Sheet open={open} onOpenChange={changeOpen}>
-      <SheetContent side="right" className="w-full gap-4 sm:max-w-[520px]">
+      <SheetContent
+        side="right"
+        className="gap-4 data-[side=right]:sm:max-w-[520px]"
+      >
         <SheetHeader>
           <SheetTitle className="flex items-center gap-2">
             {title}
