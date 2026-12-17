@@ -106,7 +106,7 @@ Last order received 10:42 AM · 1 h ago  →  Last order processed 10:42 AM · 1
   - **A filter set to anything but its "All …" value gets the selection look** (2px `--primary` border, `--selection` fill), as the canvas's `.pick.set` did, so you can see what's narrowing the list. A disabled filter gets the `--muted` fill and grey text.
 - **Rejected:** labels above each filter (three lines, which pushes the table toward the bottom of a 1366×768 laptop); hiding a filter until usable (against the decided "always visible").
 - **Canvas fixes** (the builder's calls, confirmed with the owner):
-  - **Merchant scope:** `Merchant · All merchants`, above the title, on the left. The merchant picker keeps its list and behaviour; only its label and place change.
+  - **Merchant scope:** `Merchant · All merchants`, beside the title (decision 8). The merchant picker keeps its list and behaviour; only its label and place change.
   - **Under the title:** "Pick a card or a store to list those orders below."
   - **Table title** with the API's `totalCount` for the current filters: "23 orders", "1 order", and "4 orders matching 'GF-720'" only when a search is on. The "Newest first…" line sits beside it, and the pager moves inside the table's panel. While loading, the number is a grey bar. The empty and error states take the table panel's place, inside a panel of their own. The Admin's "Re-run all" bar sits between the filters and the table.
   - **Store chips label:** "Stores with the most orders needing attention".
@@ -120,14 +120,24 @@ The canvas drew the account as a borderless name with a tiny role badge. On ink,
   - **The menu doesn't explain roles.** A limit is explained where someone meets it, as the order data's "Customer details are hidden for your role" note already does.
 - **Rejected:** a separate Sign out button beside the account (one more control, and it repeats the menu); everything inline with no menu (too crowded for the header on a 1366px laptop).
 
+### 8. The title row: the merchant beside "Orders", the date on the right
+
+Stacked above the title, the merchant button had the least weight at the top of the page: a filter-sized outline under a 24px heading. People skipped it and met **Store · Pick a merchant at the top first** further down. The picker, "Orders", the date and the hint filled the left edge in four lines, and the rest of that width stayed empty.
+
+- **Chosen:** one row. On the left, "Orders" and the merchant button; on the right edge, the period's name. The hint sits under the row.
+  - The merchant button is shadcn's `lg` Button with 16px text, larger than a filter's, so it isn't read as one. A picked merchant keeps the selected look.
+  - Its edge takes the filters' `--input` colour. shadcn's `outline` Button draws its edge in the panels' `--border`, which almost vanishes on the page's floor (`#EEF0F3` on `#F6F7F9`, 1.05:1).
+  - On a narrow screen the period's name wraps under "Orders".
+  - "At the top" stays true for the Store filter's hint: the merchant still sits above everything it scopes.
+- **Rejected:** the merchant button as the page's heading (a heading you click is unfamiliar, "Orders" stops being the title, and a long merchant name wraps at 24px); the merchant in the dark header (the status strip under it covers every merchant, so it would look merchant-only).
+
 ## Page order
 
 ```
 ┏ header (ink): mark · Order Relay · Ops ··········· Malaysia time (UTC+8) · version · ((NA) e-mail [Admin] ⌄) ┓
   floor #F6F7F9
   ┌ strip panel: received → processed → ● POS ········· Counted at … [⟳ Refresh] ┐
-  Merchant · All merchants
-  Orders  Today, Thursday 17 December 2026
+  Orders  (Merchant · All merchants ⌄) ···················· Today, Thursday 17 December 2026
   Pick a card or a store to list those orders below.
   [All orders] │ [Sending] [Retrying] [In POS] [Needs attention]
   Stores with the most orders needing attention: [Kopi Kita Bangsar 7] …
@@ -145,6 +155,7 @@ The order panel, the empty states, waking up, the errors and the no-access scree
 - **[Screens spec](2026-12-15-orders-page-screens-design.md):**
   - Add the hint, the table's title, the chips' label, the strip's order and the filter toolbar.
   - The account button and its menu follow decision 7, and the menu no longer explains the role.
+  - The merchant button sits beside "Orders", and the period's name moves to the right (decision 8).
   - Its rule "Colour means status, nowhere else" becomes, as the owner decided: "A filled colour means status: blue Sending, amber Retrying, green In POS, red Needs attention. A blue outline means selected or focused."
 - **[Open questions](../../../open-questions.md):** add Q26, when a "last order" time looks late.
 

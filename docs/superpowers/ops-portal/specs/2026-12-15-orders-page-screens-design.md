@@ -51,9 +51,9 @@ Everyone sees it. It reads in the order an order travels, with an arrow between 
 
 ### Title and merchant
 
-- **The merchant selector sits at the top**, above the title, because it scopes everything below it. Its button reads "Merchant · All merchants", and screen readers hear "Merchant, All merchants". A picked merchant has the selected look, like a set filter. Its list has no counts. Merchants not set up are grouped at the bottom.
-- "Orders" and the period's name on one line, for example "Today, Sunday 14 December 2026".
-- Under them, the hint "Pick a card or a store to list those orders below."
+- **"Orders" and the merchant selector share the title row**, because the merchant scopes everything below it. The selector is larger than a filter, so it isn't read as one. Its button reads "Merchant · All merchants", and screen readers hear "Merchant, All merchants". A picked merchant has the selected look, like a set filter. Its list has no counts. Merchants not set up are grouped at the bottom.
+- The period's name sits on the right of the same row, for example "Today, Sunday 14 December 2026". On a narrow screen it wraps under "Orders".
+- Under the row, the hint "Pick a card or a store to list those orders below."
 
 ### Cards
 

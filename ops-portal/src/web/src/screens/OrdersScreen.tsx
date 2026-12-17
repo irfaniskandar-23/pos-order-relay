@@ -160,18 +160,17 @@ export function OrdersScreen({ userId, name, role }: OrdersScreenProps) {
           onRefresh={page.refresh}
         />
         {page.wakingUp && <WakingUpNote />}
-        <div className="flex flex-col items-start gap-3">
+        <PageTitle
+          period={filters.period}
+          date={filters.date}
+          countedAt={countedAt}
+        >
           <MerchantPicker
             merchants={merchants}
             selected={filters.merchant}
             onPick={page.filters.pickMerchant}
           />
-          <PageTitle
-            period={filters.period}
-            date={filters.date}
-            countedAt={countedAt}
-          />
-        </div>
+        </PageTitle>
         <OrderCards
           counts={cards}
           loading={page.orders.loading}

@@ -86,7 +86,7 @@ export function MerchantPicker({
   const allSelected = selected === undefined;
   const notSetUpSelected = selected === notSetUp;
   const label = selectedLabel(merchants, selected);
-  let look = "";
+  let look = "border-input";
   if (!allSelected) {
     look = "border-primary bg-selection hover:bg-selection border-2 px-[9px]";
   }
@@ -96,12 +96,13 @@ export function MerchantPicker({
       <PopoverTrigger asChild>
         <Button
           variant="outline"
+          size="lg"
           role="combobox"
           aria-expanded={open}
           aria-label={`Merchant, ${label}`}
           className={cn("max-w-full justify-between gap-2", look)}
         >
-          <span className="truncate">
+          <span className="truncate text-base">
             <span className="text-muted-foreground">Merchant</span> ·{" "}
             <span className="font-semibold">{label}</span>
           </span>
