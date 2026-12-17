@@ -34,6 +34,7 @@
     <Project Path="shared/ServiceDefaults/ServiceDefaults.csproj" />
   </Folder>
   <Folder Name="/simulators/">
+    <Project Path="simulators/DemoData/DemoData.csproj" />
     <Project Path="simulators/GrabOrders/GrabOrders.csproj" />
     <Project Path="simulators/GrabSimulator/GrabSimulator.csproj" />
     <Project Path="simulators/MockPos/MockPos.csproj" />

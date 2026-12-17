@@ -1,7 +1,7 @@
 # ADR-0021: Order plane: local tooling and testing
 
 - **Status:** Accepted
-- **Date:** 2026-12-02. Revised 2026-12-03: became the order plane's testing ADR, taking in the testing parts of [ADR-0009](../general/0009-local-development.md) and the Grab simulator. Revised 2026-12-06: the parked test ideas were accepted as the data model tests, and services gained unit tests with fakes ([ADR-0026](0026-order-plane-code-structure.md)). Revised 2026-12-08: the mock POS keeps its orders in memory and answers at random. Revised 2026-12-10: the switch key, and Azurite in the integration tests (M2).
+- **Date:** 2026-12-02. Revised 2026-12-03: became the order plane's testing ADR, taking in the testing parts of [ADR-0009](../general/0009-local-development.md) and the Grab simulator. Revised 2026-12-06: the parked test ideas were accepted as the data model tests, and services gained unit tests with fakes ([ADR-0026](0026-order-plane-code-structure.md)). Revised 2026-12-08: the mock POS keeps its orders in memory and answers at random. Revised 2026-12-10: the switch key, and Azurite in the integration tests (M2). Revised 2026-12-17: the demo day is written straight to the database by `simulators/DemoData` (M5).
 - **Deciders:** Project owner
 
 ## Context
@@ -28,6 +28,10 @@ The commands, and the emulators' limits, are in [developer-experience.md](../../
   - The tests use the same order builder, `simulators/GrabOrders`, so Grab's payload shape exists in one place.
   - It runs when asked, and `aspire run` doesn't start it. The demo script, `demo.ps1`, tells the story and calls the simulator to send orders ([demo](../../engineering/demo.md#the-outage-script)).
   - A `.http` file next to it sends a single request by hand.
+- **The demo day is written straight to the relay database by `simulators/DemoData`**, a console tool that's never deployed ([M5 design](../../superpowers/general/specs/2026-12-17-m5-demo-day-design.md)).
+  - A day sent through the webhook would all be received "now", and Retrying and Stuck orders would move on within seconds. Written as rows, a day runs from morning to evening and every status stays on the page.
+  - The rows are what the order plane itself writes: versions, outbox messages and one result per POS try. Payloads come from `simulators/GrabOrders`.
+  - The owner regenerates it with a manual workflow live ([ADR-0025 §4](../general/0025-ci-cd-and-deployment.md#4-deploy-only-what-changed)), and with Start in the Aspire dashboard locally.
 - **The mock POS is an ASP.NET Core minimal API that keeps its orders in memory** ([architecture §4.2](../../architecture/architecture.md#42-components), [M1.9 design](../../superpowers/order-plane/specs/2026-12-08-m1-9-mock-pos-design.md)). The project shows the order plane's handling, so the POS is only a mock: random but honest.
   - **Random:** a new create or an update succeeds, fails with 500, or times out, by weighted odds. A timeout saves the order first, as a real POS can. Item codes force the outcome, so a test never passes by luck.
   - **Honest:** a create of an order it already has is always 409, the order plane's main guard against a second POS order ([ADR-0003 §6](0003-order-plane.md#6-processing-an-order)).

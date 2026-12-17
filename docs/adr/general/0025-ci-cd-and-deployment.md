@@ -1,7 +1,7 @@
 # ADR-0025: CI/CD and deployment: test in containers, deploy only what changed, straight to live
 
 - **Status:** Accepted
-- **Date:** 2026-12-04. Revised 2026-12-05: the build checks the Bicep, §5 corrects what the previewer needs, §6 lists everything the bootstrap script sets up, §4 adds the root build files and counts changes since the last deploy that succeeded, and §8 decides how each build is identified ([Q13](../../open-questions.md)). Revised 2026-12-06: the relay database's migrations joined the deploy order (§4). Revised 2026-12-09: the bootstrap script creates the SQL admin group (§6). Revised 2026-12-10: each pull request gets its reviewer, assignee and label automatically (§9), and a second required check makes the merge checklist mandatory (§10). Later the same day: CI-only pull requests skip the scenario tests (§1). Revised 2026-12-17: the scenario tests can be paused (§1), and the ops database's migrations joined the deploy order (§4).
+- **Date:** 2026-12-04. Revised 2026-12-05: the build checks the Bicep, §5 corrects what the previewer needs, §6 lists everything the bootstrap script sets up, §4 adds the root build files and counts changes since the last deploy that succeeded, and §8 decides how each build is identified ([Q13](../../open-questions.md)). Revised 2026-12-06: the relay database's migrations joined the deploy order (§4). Revised 2026-12-09: the bootstrap script creates the SQL admin group (§6). Revised 2026-12-10: each pull request gets its reviewer, assignee and label automatically (§9), and a second required check makes the merge checklist mandatory (§10). Later the same day: CI-only pull requests skip the scenario tests (§1). Revised 2026-12-17: the scenario tests can be paused (§1), the ops database's migrations joined the deploy order (§4), and a manual workflow regenerates the demo day (§4).
 - **Deciders:** Project owner
 
 ## Context
@@ -80,6 +80,7 @@ flowchart LR
 - **Changes are counted since the last deploy that succeeded**, not only since the previous commit. A change whose deploy failed, or whose run GitHub dropped while another deploy was running, goes out with the next deploy.
 - **A manual "deploy everything" button** runs the full sequence, for the first deploy and for repairs.
 - The Grab simulator is never deployed.
+- **A manual workflow, "Regenerate demo data", rewrites the demo day** ([M5 design](../../superpowers/general/specs/2026-12-17-m5-demo-day-design.md)). It signs in as the deployer and lets the runner through the database's firewall only for the run, as the deploy does. It's never scheduled, so it costs no daily wake ([ADR-0008](0008-zero-cost-hosting.md)).
 
 ### 5. Bicep runs only when `infra/` changes, and is previewed on the pull request
 

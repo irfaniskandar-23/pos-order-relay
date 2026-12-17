@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace GrabOrders;
 
 /// <summary>
@@ -18,6 +20,12 @@ public static class GrabOrderSamples
     private const int TeaPrice = 450;
     private const string TeaNote = "少糖, less sugar";
     private const int DeliveryFee = 500;
+
+    private const string SampleReceiver = "Aisyah";
+
+    private const string SampleReceiverPhone = "60123456789";
+
+    private static readonly DateTimeOffset _sampleOrderTime = new(2026, 12, 1, 5, 5, 0, TimeSpan.Zero);
 
     /// <summary>
     /// Milk tea, with a note in Chinese so tests see non-ASCII text survive.
@@ -61,21 +69,32 @@ public static class GrabOrderSamples
 
     private static string Order(string orderId, string storeId, bool isEdit, IReadOnlyList<SampleItem> items)
     {
+        GrabOrderDetails details = new(orderId, storeId, ShortOrderNumber, _sampleOrderTime, SampleReceiver, SampleReceiverPhone, isEdit, items);
+        return Order(details);
+    }
+
+    /// <summary>
+    /// An order with its own customer, time and short number, for the demo day and the simulator.
+    /// </summary>
+    public static string Order(GrabOrderDetails details)
+    {
+        IReadOnlyList<SampleItem> items = details.Items;
         int subtotal = items.Sum(LineTotal);
         int total = subtotal + DeliveryFee;
-        string editFlag = isEdit.ToString().ToLowerInvariant();
+        string editFlag = details.IsEdit.ToString().ToLowerInvariant();
+        string orderTime = details.OrderTime.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
         IEnumerable<string> itemTexts = items.Select(ItemText);
         string itemsText = string.Join(",", itemTexts);
 
         return $$"""
             {
-              "orderID": "{{orderId}}",
-              "shortOrderNumber": "{{ShortOrderNumber}}",
-              "merchantID": "{{storeId}}",
+              "orderID": "{{details.OrderId}}",
+              "shortOrderNumber": "{{details.ShortOrderNumber}}",
+              "merchantID": "{{details.StoreId}}",
               "partnerMerchantID": "store-kl-01",
               "paymentType": "CASHLESS",
               "cutlery": false,
-              "orderTime": "2026-12-01T05:05:00Z",
+              "orderTime": "{{orderTime}}",
               "submitTime": null,
               "completeTime": null,
               "scheduledTime": "",
@@ -105,8 +124,8 @@ public static class GrabOrderSamples
               },
               "dineIn": null,
               "receiver": {
-                "name": "Aisyah",
-                "phones": "60123456789",
+                "name": "{{details.ReceiverName}}",
+                "phones": "{{details.ReceiverPhone}}",
                 "address": { "unitNumber": "12-3", "address": "Jalan Ampang, Kuala Lumpur", "postcode": "50450" }
               },
               "orderReadyEstimation": null,

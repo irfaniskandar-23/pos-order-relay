@@ -6,6 +6,8 @@ public static class LocalPosExtensions
 {
     private const string ScenarioKeysSection = "ScenarioPosKeys";
 
+    private const string DemoKeysSection = "DemoPosKeys";
+
     private const string CommentKey = "Comment";
 
     /// <summary>
@@ -20,7 +22,8 @@ public static class LocalPosExtensions
         string key = configuration["LocalPosKey:Key"]!;
 
         mockPos.WithEnvironment($"PosKeys__{customerId}", key);
-        AddScenarioKeys(mockPos, configuration);
+        AddKeys(mockPos, configuration.GetSection(ScenarioKeysSection));
+        AddKeys(mockPos, configuration.GetSection(DemoKeysSection));
         mockPos.WithEnvironment("MockPos__SwitchKey", configuration["LocalSwitchKey:Key"]!);
         mockPos.WithEnvironment("MockPos__Odds__Success", "100");
         mockPos.WithEnvironment("MockPos__Odds__Error", "0");
@@ -42,7 +45,8 @@ public static class LocalPosExtensions
         string key = configuration["LocalPosKey:Key"]!;
 
         orderPlane.WithEnvironment($"PosKeys__{customerId}", key);
-        AddScenarioKeys(orderPlane, configuration);
+        AddKeys(orderPlane, configuration.GetSection(ScenarioKeysSection));
+        AddKeys(orderPlane, configuration.GetSection(DemoKeysSection));
         orderPlane.WithEnvironment("Processor__PosCallTimeout", "00:00:03");
         orderPlane.WithEnvironment("Processor__Lease", "00:00:12");
         orderPlane.WithEnvironment("Processor__AttemptLimit", "3");
@@ -55,10 +59,10 @@ public static class LocalPosExtensions
         return orderPlane;
     }
 
-    private static void AddScenarioKeys<T>(IResourceBuilder<T> resource, IConfiguration configuration)
+    private static void AddKeys<T>(IResourceBuilder<T> resource, IConfigurationSection keys)
         where T : IResourceWithEnvironment
     {
-        foreach (IConfigurationSection customer in configuration.GetSection(ScenarioKeysSection).GetChildren())
+        foreach (IConfigurationSection customer in keys.GetChildren())
         {
             if (customer.Key == CommentKey)
             {

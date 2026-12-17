@@ -1,7 +1,7 @@
 # ADR-0024: Monorepo layout: folders by product, shared contracts, and a reference check
 
 - **Status:** Accepted
-- **Date:** 2026-12-03. Revised 2026-12-04: §4 gains rules for tests, `aspire/` and the other simulators. Revised 2026-12-05: §4 gains the rule for `infra/`. Revised 2026-12-11: the ops portal's code structure is decided in ADR-0027. Revised 2026-12-12: the ops portal's test project is named. Revised 2026-12-13: the error catalog is `shared/ErrorCatalog` (§1, §3). Revised 2026-12-14: the platform codes are `shared/Platforms` (§1, §3), and `SafeFields` keys its lists by them (§3). Revised 2026-12-15: the portal API may reference its React page (§4). Revised 2026-12-16: the portal API's Postman collection is `ops-portal/postman/` (§1).
+- **Date:** 2026-12-03. Revised 2026-12-04: §4 gains rules for tests, `aspire/` and the other simulators. Revised 2026-12-05: §4 gains the rule for `infra/`. Revised 2026-12-11: the ops portal's code structure is decided in ADR-0027. Revised 2026-12-12: the ops portal's test project is named. Revised 2026-12-13: the error catalog is `shared/ErrorCatalog` (§1, §3). Revised 2026-12-14: the platform codes are `shared/Platforms` (§1, §3), and `SafeFields` keys its lists by them (§3). Revised 2026-12-15: the portal API may reference its React page (§4). Revised 2026-12-16: the portal API's Postman collection is `ops-portal/postman/` (§1). Revised 2026-12-17: `simulators/DemoData` writes the demo day (§1, §4).
 - **Deciders:** Project owner
 
 ## Context
@@ -42,6 +42,7 @@ pos-order-relay/
 ├── simulators/
 │   ├── GrabSimulator/                 console tool, never deployed
 │   ├── GrabOrders/                    the one Grab order builder (library)
+│   ├── DemoData/                      console tool that writes the demo day, never deployed
 │   ├── MockPos/                       minimal API (deployed)
 │   └── demo.ps1
 ├── shared/
@@ -88,7 +89,7 @@ Each app is one project, and its code is organized in folders. An app gets a sec
 The check fails if a project breaks these rules:
 - App code (`*/src/`, `simulators/MockPos`) references only `shared/`. The one exception: the portal API references its React page, `ops-portal/src/web/`, which references no project ([ADR-0028 §2](../ops-portal/0028-ops-portal-react-page.md#2-the-page-is-a-javascript-project-in-the-solution-and-publish-puts-it-in-wwwroot)).
 - Tests reference their own product's `src/`, `shared/` and `simulators/`.
-- The other simulators (`GrabSimulator`, `GrabOrders`) reference only `shared/` and `simulators/`.
+- The other simulators (`GrabSimulator`, `GrabOrders`, `DemoData`) reference only `shared/` and `simulators/`.
 - `shared/` references no project outside `shared/`.
 - `aspire/` may reference any project, because the AppHost starts the apps and the scenario tests start the AppHost. Nothing outside `aspire/` references it.
 - `infra/` references no project. Its one project only compiles the Bicep, so the build checks it ([ADR-0025 §1](0025-ci-cd-and-deployment.md#1-what-every-pull-request-checks)).
