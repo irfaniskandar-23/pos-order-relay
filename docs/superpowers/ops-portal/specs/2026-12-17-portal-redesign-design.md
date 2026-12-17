@@ -1,0 +1,152 @@
+# Ops portal redesign: the look the canvas drew
+
+The live portal follows the [screens spec](2026-12-15-orders-page-screens-design.md)'s layout and words, but not the [design canvas](https://claude.ai/artifact/QjRKyXGFefBh6o6kYcBq3k)'s look. This spec decides the look, so the page has clear levels and a new support agent can read it without help ([PRD §3](../../../product/prd.md#3-users-and-personas), and [US-12](../../../product/prd.md#6-user-stories)'s 2-minute goal).
+
+## Why
+
+- The owner's review of the live page: it "feels like a blank piece of white paper", with no hierarchy and no header contrast. The table mixes fonts, and the status strip is hard for a newcomer to read.
+- **The cause:** [ADR-0028 §9](../../../adr/ops-portal/0028-ops-portal-react-page.md#9-the-look-and-every-part-come-from-shadcnui) made the canvas "layout and words only", and shadcn/ui's plainest theme (`neutral`) filled in the look. Every colour has zero chroma, and `--background` and `--card` are both pure white.
+
+## Goals, non-goals, anti-goals
+
+- **Goals:** in 2 seconds the eye finds ① the app frame, ② whether the system is OK, ③ what needs attention, ④ the list. Every control says what it is. The page meets WCAG 2.1 AA.
+- **Non-goals:** no new screens, no new data, no API change, and no dark mode for the page.
+- **Anti-goals:** changing a decided word or the decided layout; colour that means anything but status, selection or focus; a dashboard that looks like a SaaS template (stat tiles, gradients, a sidebar).
+
+## Constraints
+
+- Parts stay shadcn/ui's, on the Radix base and the Nova style. Components never name a raw colour: they use the theme's variables (the [shadcn skill](../../../../ops-portal/src/web/.claude/skills/shadcn/SKILL.md)'s rules).
+- Fonts are bundled into the page, never loaded from another site ([ADR-0028 §9](../../../adr/ops-portal/0028-ops-portal-react-page.md#9-the-look-and-every-part-come-from-shadcnui)).
+- The page doesn't poll. Refresh is the only reload ([ops-portal/CLAUDE.md](../../../../ops-portal/CLAUDE.md#rules-1), React rule 4).
+- Demo scale: nothing that needs a build step or a service ([ADR-0008](../../../adr/general/0008-zero-cost-hosting.md)).
+
+## Decisions
+
+Each was chosen by the owner, one at a time, on 2026-12-17.
+
+### 1. Tools: shadcn/ui's skill, and no MCP server
+
+Done in commit `08203c5`, and recorded in [ADR-0028 §9](../../../adr/ops-portal/0028-ops-portal-react-page.md#9-the-look-and-every-part-come-from-shadcnui).
+
+### 2. Colours: the canvas's, mapped onto shadcn's variables
+
+- **Chosen:** set shadcn's variables in [`index.css`](../../../../ops-portal/src/web/src/index.css) to the canvas's colours, and add named status colours for what shadcn has no slot for. This is the skill's own route for applying a design to shadcn.
+- **Rejected:** a stock shadcn theme such as "blue", because those keep the page and the cards both white, so the blank paper stays. A different style (Maia, Lyra), because a style changes shapes, not colours.
+
+| Variable | Value | Used for |
+|---|---|---|
+| `--background` | `#F6F7F9` | The page floor |
+| `--card`, `--popover` | `#FFFFFF` | Panels: strip, cards, table, menus |
+| `--foreground` | `#111827` | Text |
+| `--muted-foreground` | `#4B5563` | Hints and labels: 7.05:1 on the floor, 7.56:1 on white. One value everywhere; the canvas's `#6B7280` is 4.51:1 on the floor, too close to the limit, and a per-place rule would be easy to break |
+| `--primary`, `--ring` | `#3B5BDB` | Selection and focus outlines, main buttons (5.67:1 both ways) |
+| `--selection` (new) | `#F7F9FF` | The fill of a selected card, a set filter, the open table row and the picked menu item |
+| `--secondary`, `--muted`, `--accent` | `#F3F4F6` | Hover, disabled fills, ghost buttons |
+| `--destructive` | `#B42318` | The stopped red, so the page has one red |
+| `--border` | `#EEF0F3` | Panel edges, which only group content |
+| `--input` | `#878E9A` | Borders of controls you type into or pick from: 3.3:1 on white, 3.13:1 on the selection fill (WCAG 1.4.11 asks 3:1) |
+
+`--chart-*` and `--sidebar-*` stay as they are: the page uses neither.
+
+**Status colours** are new variables, registered in `@theme inline` and used through new `Badge` variants. Every one passes 4.5:1:
+
+| Status | Text on fill | Contrast | Where |
+|---|---|---|---|
+| Sending | `#2F4AB8` on `#EEF2FF` | 6.73 | pills, card dot |
+| Retrying, POS down | `#93510A` on `#FFF6E5` | 5.72 | pills, card dot, strip pill |
+| In POS, POS online | `#1B7342` on `#ECF7F0` | 5.35 | pills, card dot, strip pill |
+| Stopped (Failed, Rejected, Waiting for setup) | `#B42318` on `#FEF3F2` | 6.05 | pills, Needs attention card tint (border `#F7D4D0`) |
+| Stuck | `#FFFFFF` on `#D92D20` | 4.83 | solid pill, "3 stuck" note |
+
+### 3. Hierarchy: a dark frame, a light content area
+
+- **Chosen:** the header is ink `#111827`, the landing band's ink. It uses `className="dark"`, so every part in it takes the dark variables. The `.dark` block maps to the ink palette: background `#111827`, text `#FFFFFF`, secondary text `#C9CED6` (11.22:1), borders `#374151`. The landing band uses the same variables instead of its raw `bg-[#111827]`. The brand mark sits on a white tile. The role badge stays neutral, because colour means status. Menus that open from the header (the account menu) render outside it and stay light, as the canvas drew them. On the landing page, the route's status words use the status colours, and the rest of its colours use the dark variables.
+- **The same for both options:**
+  - The strip leaves the header and becomes a white panel on the floor.
+  - **Needs attention is the loudest card when it has orders:** stopped tint, red "3 stuck" pill, and its count in the stopped colour. At 0 it looks like the other cards.
+  - **A selected card gets a 2px `--primary` border and the `--selection` fill**, never louder than an alarm.
+  - Every card except All orders keeps its status dot. Needs attention keeps its red dot at 0 and loses only the tint. The stuck note shows only when some are stuck.
+  - **Three type levels:** page title, section title (the table's), then labels and hints.
+- **Rejected:** a white header as the canvas drew it (too little contrast, the owner's complaint); a sidebar shell (one page, so nothing to navigate, and it takes the table's width).
+
+### 4. Status strip: in journey order
+
+```
+Last order received 10:42 AM · 1 h ago  →  Last order processed 10:42 AM · 1 h ago  →  ● POS online at every store      Counted at 12:41 PM [⟳ Refresh]
+```
+
+- **Chosen:**
+  - The three facts sit in the order an order travels, joined by quiet arrows (Lucide `ArrowRight`, `aria-hidden`). The strip keeps its "System status" label for screen readers.
+  - POS health is a status pill.
+  - "Counted at" and Refresh are **one item** on the right, so they stay together when the row wraps. This also fixes the bug where two `ml-auto` split the free space.
+  - The decided words stay.
+- **Rejected:** ⓘ tooltips (hide essential meaning behind a hover); three stat tiles (a second row of cards above the order cards).
+- **Not decided here:** when "1 h ago" should look late. It becomes [Q26](../../../open-questions.md#to-decide), and the strip shows the plain "ago" until then.
+
+### 5. Type: Inter, with distinct letters in IDs
+
+- **Chosen:** Inter replaces Geist, from **Inter's official file**, `InterVariable.woff2` v4.1 from [rsms.me/inter](https://rsms.me/inter/).
+  - It's 352,240 bytes, SHA-256 `693b77d4f32ee9b8bfc995589b5fad5e99adf2832738661f5402f9978429a8e3`, licensed OFL-1.1.
+  - It's committed in `src/web/src/assets/fonts/` with its licence, and loaded by one `@font-face` rule with `font-display: swap`. `@fontsource-variable/geist` is removed.
+- **Why the official file:**
+  - Both npm packages are trimmed. `@fontsource-variable/inter` 5.3.2 and `@fontsource-variable/geist` keep `tnum` but drop `ss02` and `zero` (checked in their font files' feature lists).
+  - The official file has `ss02` "Disambiguation", `zero` and `tnum`.
+- **Rules:**
+  - IDs (platform order ID, POS order no.) use a `type-id` utility: `font-feature-settings: "ss02", "tnum"`. It applies wherever an ID is shown as data (the table, the order panel's header and timeline, the re-run dialog) and in the search box, which takes IDs.
+  - Times and counts use `tabular-nums`.
+  - IDs are the same size as their neighbours. No `font-mono` anywhere.
+- **Rejected:** Geist alone (ambiguous 0/O and 1/l/I); Geist with Geist Mono for IDs (two typefaces in one row).
+
+### 6. Filters, scope and the table's title
+
+- **Chosen:** a toolbar row: search first, then `Period · Today`, `Platform · All platforms`, `Store · All stores`, `Status · All statuses`, `Reason · All reasons`, then **Clear filters**.
+  - Each filter shows its name in grey and its value in bold.
+  - Filters size to their text (no fixed width), so a disabled one shows the spec's whole sentence as its value: `Store · Pick a merchant at the top first`. "At the top" stays true: the merchant scope still sits above everything.
+  - The name and value style is for the filter's button only. Its list keeps shadcn's look, with the picked item on the `--selection` fill.
+  - **A filter set to anything but its "All …" value gets the selection look** (2px `--primary` border, `--selection` fill), as the canvas's `.pick.set` did, so you can see what's narrowing the list. A disabled filter gets the `--muted` fill and grey text.
+- **Rejected:** labels above each filter (three lines, which pushes the table toward the bottom of a 1366×768 laptop); hiding a filter until usable (against the decided "always visible").
+- **Canvas fixes** (the builder's calls, confirmed with the owner):
+  - **Merchant scope:** `Merchant · All merchants`, above the title, on the left. The merchant picker keeps its list and behaviour; only its label and place change.
+  - **Under the title:** "Pick a card or a store to list those orders below."
+  - **Table title** with the API's `totalCount` for the current filters: "23 orders", "1 order", and "4 orders matching 'GF-720'" only when a search is on. The "Newest first…" line sits beside it, and the pager moves inside the table's panel. While loading, the number is a grey bar. The empty and error states take the table panel's place, inside a panel of their own. The Admin's "Re-run all" bar sits between the filters and the table.
+  - **Store chips label:** "Stores with the most orders needing attention".
+
+## Page order
+
+```
+┏ header (ink): mark · Order Relay · Ops ··········· Malaysia time (UTC+8) · version · account ┓
+  floor #F6F7F9
+  ┌ strip panel: received → processed → ● POS ········· Counted at … [⟳ Refresh] ┐
+  Merchant · All merchants
+  Orders  Today, Thursday 17 December 2026
+  Pick a card or a store to list those orders below.
+  [All orders] │ [Sending] [Retrying] [In POS] [Needs attention]
+  Stores with the most orders needing attention: [Kopi Kita Bangsar 7] …
+  [search…] [Period · Today] [Platform · …] [Store · …] [Status · …] [Reason · …] Clear filters
+  ┌ table panel: "23 orders"   Newest first. Select an order to view its details. ┐
+  │ Status pill │ Platform │ Order no. │ Platform order ID │ Store │ Received at │ Reason │
+  │ pager                                                                          │
+```
+
+The order panel, the empty states, waking up, the errors and the no-access screen keep their spec. They take the new variables, font and pills with no layout change.
+
+## Documents this changes
+
+- **[ADR-0028 §9](../../../adr/ops-portal/0028-ops-portal-react-page.md#9-the-look-and-every-part-come-from-shadcnui):** "The look is shadcn/ui's" becomes "the canvas's colours on shadcn/ui's parts". The bullet saying Nova brings the Geist font becomes the self-hosted Inter file, with its hash and licence.
+- **[Screens spec](2026-12-15-orders-page-screens-design.md):**
+  - Add the hint, the table's title, the chips' label, the strip's order and the filter toolbar.
+  - Its rule "Colour means status, nowhere else" becomes, as the owner decided: "A filled colour means status: blue Sending, amber Retrying, green In POS, red Needs attention. A blue outline means selected or focused."
+- **[Open questions](../../../open-questions.md):** add Q26, when a "last order" time looks late.
+
+## Left to the builder
+
+- Which shadcn part renders each element: for example, whether cards stay `Button`s or become `Card`s. Either way they keep `aria-pressed`.
+- Spacing, as long as the panels and the three type levels read as described.
+- The radius stays Nova's; `rounded-xl` gives the canvas's 14px panels.
+
+## How it's checked
+
+- `dotnet build PosOrderRelay.slnx` passes with "0 Error(s)": ESLint, Prettier and TypeScript run inside it.
+- Screenshots of the local page next to the canvas, for: the orders page, Needs attention picked, a disabled Store filter, the order panel, waking up, and the landing page.
+- The keyboard reaches every card, filter and row, and focus is visible in blue. Nothing has a hover-only meaning.
+- The font file's SHA-256 matches the value above.
