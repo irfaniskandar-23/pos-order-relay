@@ -36,9 +36,9 @@ export function OrderRoute() {
           <text
             y="5"
             textAnchor="middle"
-            className={`fill-status-in-pos-foreground ${word} route-a-in-pos`}
+            className={`fill-status-synced-foreground ${word} route-a-in-pos`}
           >
-            In POS
+            Synced
           </text>
         </RouteChit>
         <RouteChit className="route-b-move" transform={undefined}>
@@ -75,9 +75,9 @@ export function OrderRoute() {
           <text
             y="5"
             textAnchor="middle"
-            className={`fill-status-in-pos-foreground ${word} route-b-in-pos`}
+            className={`fill-status-synced-foreground ${word} route-b-in-pos`}
           >
-            In POS
+            Synced
           </text>
         </RouteChit>
       </svg>
@@ -123,9 +123,9 @@ export function OrderRoute() {
           <text
             y="5"
             textAnchor="middle"
-            className={`fill-status-in-pos-foreground ${word}`}
+            className={`fill-status-synced-foreground ${word}`}
           >
-            In POS
+            Synced
           </text>
         </RouteChit>
       </svg>

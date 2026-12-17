@@ -20,7 +20,7 @@ const badgeVariants = cva(
         link: "text-primary underline-offset-4 hover:underline",
         sending: "bg-status-sending text-status-sending-foreground",
         retrying: "bg-status-retrying text-status-retrying-foreground",
-        inPos: "bg-status-in-pos text-status-in-pos-foreground",
+        synced: "bg-status-synced text-status-synced-foreground",
         stopped: "bg-status-stopped text-status-stopped-foreground",
         stuck: "bg-status-stuck text-status-stuck-foreground",
       },

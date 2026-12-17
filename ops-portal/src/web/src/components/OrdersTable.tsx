@@ -65,6 +65,7 @@ export function OrdersTable({
   for (const row of rows) {
     const key = `${row.platform}/${row.platformOrderId}`;
     const word = statusWord(row.status, row.isStuck);
+    const StatusIcon = word.icon;
     let store = row.platformStoreId;
     if (row.storeName !== null) {
       store = row.storeName;
@@ -90,7 +91,10 @@ export function OrdersTable({
         onClick={() => onOpen(row.platform, row.platformOrderId)}
       >
         <TableCell>
-          <Badge variant={word.tone}>{word.word}</Badge>
+          <Badge variant={word.tone}>
+            <StatusIcon data-icon="inline-start" />
+            {word.word}
+          </Badge>
         </TableCell>
         <TableCell>{platformName(row.platform)}</TableCell>
         <TableCell>

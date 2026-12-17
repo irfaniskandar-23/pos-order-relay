@@ -81,10 +81,10 @@ export function RouteStops({ animated }: RouteStopsProps) {
         className="fill-border"
       />
       <g className={tickClass}>
-        <circle cx="430" cy="94" r="9" className="fill-status-in-pos" />
+        <circle cx="430" cy="94" r="9" className="fill-status-synced" />
         <path
           d="M425 94 L429 98 L435 90"
-          className="fill-none stroke-status-in-pos-foreground"
+          className="fill-none stroke-status-synced-foreground"
           strokeWidth="2"
         />
       </g>

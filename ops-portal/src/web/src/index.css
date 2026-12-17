@@ -52,8 +52,8 @@
   --color-status-sending-foreground: var(--status-sending-foreground);
   --color-status-retrying: var(--status-retrying);
   --color-status-retrying-foreground: var(--status-retrying-foreground);
-  --color-status-in-pos: var(--status-in-pos);
-  --color-status-in-pos-foreground: var(--status-in-pos-foreground);
+  --color-status-synced: var(--status-synced);
+  --color-status-synced-foreground: var(--status-synced-foreground);
   --color-status-stopped: var(--status-stopped);
   --color-status-stopped-foreground: var(--status-stopped-foreground);
   --color-status-stopped-border: var(--status-stopped-border);
@@ -93,8 +93,8 @@
   --status-sending-foreground: #2f4ab8;
   --status-retrying: #fff6e5;
   --status-retrying-foreground: #93510a;
-  --status-in-pos: #ecf7f0;
-  --status-in-pos-foreground: #1b7342;
+  --status-synced: #ecf7f0;
+  --status-synced-foreground: #1b7342;
   --status-stopped: #fef3f2;
   --status-stopped-foreground: #b42318;
   --status-stopped-border: #f7d4d0;

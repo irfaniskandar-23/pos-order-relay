@@ -34,7 +34,7 @@ One word, icon, colour and meaning per status, the same on the cards, in the tab
 | **Failed** | `FAILED` | `circle-x` | red | Automatic attempts ended without syncing. Action required. |
 | **Rejected** | `REJECTED` | `ban` | red | Refused by the POS or by order validation. Retrying will not help. |
 | **Setup required** | `REQUIRE_SETUP` | `settings` | red | The store must be set up before the order can be sent. |
-| **Stuck** | any moving status, when late | `clock-alert` | solid red | A scheduled attempt is overdue. |
+| **Stuck** | any moving status, when late | `clock-exclamation-point` | solid red | A scheduled attempt is overdue. |
 
 Failed and Rejected can come from the POS or from the relay itself, so wherever a reason is shown, its source is shown too.
 
