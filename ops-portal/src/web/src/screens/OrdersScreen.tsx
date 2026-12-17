@@ -154,16 +154,16 @@ export function OrdersScreen({ userId, name, role }: OrdersScreenProps) {
       />
       <main className="flex flex-col gap-6 p-6">
         {page.wakingUp && <WakingUpNote />}
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <PageTitle
-            period={filters.period}
-            date={filters.date}
-            countedAt={countedAt}
-          />
+        <div className="flex flex-col items-start gap-3">
           <MerchantPicker
             merchants={merchants}
             selected={filters.merchant}
             onPick={page.filters.pickMerchant}
+          />
+          <PageTitle
+            period={filters.period}
+            date={filters.date}
+            countedAt={countedAt}
           />
         </div>
         <OrderCards

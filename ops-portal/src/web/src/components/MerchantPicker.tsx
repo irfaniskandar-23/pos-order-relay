@@ -84,6 +84,7 @@ export function MerchantPicker({
   }
   const allSelected = selected === undefined;
   const notSetUpSelected = selected === notSetUp;
+  const label = selectedLabel(merchants, selected);
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -92,10 +93,13 @@ export function MerchantPicker({
           variant="outline"
           role="combobox"
           aria-expanded={open}
-          aria-label="Merchant"
-          className="w-80 justify-between"
+          aria-label={`Merchant, ${label}`}
+          className="max-w-full justify-between gap-2"
         >
-          <span className="truncate">{selectedLabel(merchants, selected)}</span>
+          <span className="truncate">
+            <span className="text-muted-foreground">Merchant</span> ·{" "}
+            <span className="font-semibold">{label}</span>
+          </span>
           <ChevronsUpDown className="opacity-50" />
         </Button>
       </PopoverTrigger>

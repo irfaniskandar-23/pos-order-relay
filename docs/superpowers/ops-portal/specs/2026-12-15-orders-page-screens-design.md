@@ -51,8 +51,9 @@ Everyone sees it.
 
 ### Title and merchant
 
-- "Orders" and the period's name, for example "Today, Sunday 14 December 2026".
-- **The merchant selector sits at the top** because it scopes everything below it. Its list has no counts. Merchants not set up are grouped at the bottom.
+- **The merchant selector sits at the top**, above the title, because it scopes everything below it. Its button reads "Merchant · All merchants", and screen readers hear "Merchant, All merchants". Its list has no counts. Merchants not set up are grouped at the bottom.
+- "Orders" and the period's name on one line, for example "Today, Sunday 14 December 2026".
+- Under them, the hint "Pick a card or a store to list those orders below."
 
 ### Cards
 
@@ -66,7 +67,7 @@ In journey order. Each description answers "does a person need to act?":
 | **In POS** | `inPos` | Saved in the POS. |
 | **Needs attention** | `needsAttention` | Stopped. A person needs to check it. A "3 stuck" note appears when some are stuck. |
 
-Cards count the scope (merchant, platform, period, store), never the status or reason filters. Picking a card sets the Status filter and clears the search. Store chips under the cards show stores needing attention; picking one sets the merchant, the store and Needs attention.
+Cards count the scope (merchant, platform, period, store), never the status or reason filters. Picking a card sets the Status filter and clears the search. Store chips under the cards, labelled "Stores with the most orders needing attention", show those stores and their counts; picking one sets the merchant, the store and Needs attention. When some orders need attention, Needs attention is the loudest card: a red tint and a red count.
 
 ### Filters and search
 

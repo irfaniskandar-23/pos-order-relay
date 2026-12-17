@@ -32,6 +32,7 @@ export function OrderCards({
   if (counts !== undefined && counts.stuck > 0) {
     stuckNote = `${counts.stuck} stuck`;
   }
+  const alarm = counts !== undefined && counts.needsAttention > 0;
 
   return (
     <section
@@ -46,6 +47,7 @@ export function OrderCards({
         tone={undefined}
         note={undefined}
         selected={status.length === 0}
+        alarm={false}
         onPick={() => onPick([])}
       />
       <Separator orientation="vertical" className="h-auto" />
@@ -57,6 +59,7 @@ export function OrderCards({
         tone="sending"
         note={undefined}
         selected={isOnly(status, "processing")}
+        alarm={false}
         onPick={() => onPick(["processing"])}
       />
       <OrderCard
@@ -67,6 +70,7 @@ export function OrderCards({
         tone="retrying"
         note={undefined}
         selected={isOnly(status, "retrying")}
+        alarm={false}
         onPick={() => onPick(["retrying"])}
       />
       <OrderCard
@@ -77,6 +81,7 @@ export function OrderCards({
         tone="inPos"
         note={undefined}
         selected={isOnly(status, "inPos")}
+        alarm={false}
         onPick={() => onPick(["inPos"])}
       />
       <OrderCard
@@ -87,6 +92,7 @@ export function OrderCards({
         tone="stopped"
         note={stuckNote}
         selected={isOnly(status, "needsAttention")}
+        alarm={alarm}
         onPick={() => onPick(["needsAttention"])}
       />
     </section>
