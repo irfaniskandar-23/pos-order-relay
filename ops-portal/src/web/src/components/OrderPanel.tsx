@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { PanelRerun, TimelineEvent } from "@/lib/journey";
-import { platformName } from "@/lib/platforms";
+import { platformLogo, platformName } from "@/lib/platforms";
 
 export type PanelOrder = {
   platform: string;
@@ -95,10 +95,18 @@ export function OrderPanel({
     if (now !== undefined) {
       bodyNow = now;
     }
+    const name = platformName(order.platform);
+    const logo = platformLogo(order.platform);
+    let platform: ReactNode = name;
+    if (logo !== undefined) {
+      platform = <img src={logo} alt={name} className="h-7 w-auto" />;
+    }
     title = (
       <>
-        {platformName(order.platform)}{" "}
-        <span className="tabular-nums">{shortNumber}</span>
+        {platform}{" "}
+        <span className="text-lg font-semibold tabular-nums">
+          {shortNumber}
+        </span>
       </>
     );
     description = `Platform order ID ${order.platformOrderId}`;
@@ -133,7 +141,7 @@ export function OrderPanel({
         className="gap-4 data-[side=right]:sm:max-w-[520px]"
       >
         <SheetHeader>
-          <SheetTitle>{title}</SheetTitle>
+          <SheetTitle className="flex items-center gap-2">{title}</SheetTitle>
           <div className="flex items-center gap-2">
             <SheetDescription className="tabular-nums">
               {description}
