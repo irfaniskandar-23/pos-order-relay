@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { CopyButton } from "@/components/CopyButton";
 import { OrderPanelBody } from "@/components/OrderPanelBody";
 import { Button } from "@/components/ui/button";
 import {
@@ -62,6 +63,7 @@ export function OrderPanel({
 }: OrderPanelProps) {
   let title: ReactNode = "Order";
   let description = "";
+  let copyId: ReactNode = null;
   let body: ReactNode = (
     <div className="flex flex-col gap-3 px-4">
       <Skeleton className="h-16 w-full" />
@@ -100,6 +102,14 @@ export function OrderPanel({
       </>
     );
     description = `Platform order ID ${order.platformOrderId}`;
+    copyId = (
+      <CopyButton
+        key={order.platformOrderId}
+        label="Copy ID"
+        text={order.platformOrderId}
+        size="xs"
+      />
+    );
     body = (
       <OrderPanelBody
         key={`${order.platform}/${order.platformOrderId}`}
@@ -124,9 +134,12 @@ export function OrderPanel({
       >
         <SheetHeader>
           <SheetTitle>{title}</SheetTitle>
-          <SheetDescription className="tabular-nums">
-            {description}
-          </SheetDescription>
+          <div className="flex items-center gap-2">
+            <SheetDescription className="tabular-nums">
+              {description}
+            </SheetDescription>
+            {copyId}
+          </div>
         </SheetHeader>
         {body}
       </SheetContent>

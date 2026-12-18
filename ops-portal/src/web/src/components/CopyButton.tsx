@@ -5,10 +5,11 @@ import { Button } from "@/components/ui/button";
 export type CopyButtonProps = {
   label: string;
   text: string;
+  size?: "sm" | "xs";
 };
 
 /** Copies text and answers in place: "Copied", or "Couldn't copy" if the browser refuses (screens spec). */
-export function CopyButton({ label, text }: CopyButtonProps) {
+export function CopyButton({ label, text, size = "sm" }: CopyButtonProps) {
   const [answer, setAnswer] = useState<string | undefined>(undefined);
 
   async function copy() {
@@ -28,7 +29,7 @@ export function CopyButton({ label, text }: CopyButtonProps) {
   return (
     <Button
       variant="outline"
-      size="sm"
+      size={size}
       onClick={() => void copy()}
       aria-live="polite"
     >

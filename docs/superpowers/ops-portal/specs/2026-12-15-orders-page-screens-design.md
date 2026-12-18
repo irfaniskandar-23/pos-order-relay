@@ -120,7 +120,7 @@ Opens over the right of the page, **from the top of the window to the bottom**, 
 
 Top to bottom, in the order a support agent asks: what state is it in, why, what do I do, and what happened.
 
-1. **Header:** the platform and order no., with "Platform order ID 261217-DEMO0049" under it. No status pill: the summary says it.
+1. **Header:** the platform and order no., with "Platform order ID 261217-DEMO0049" under it and **Copy ID** beside it, since the platform order ID is what's pasted into a support chat or a search. No status pill: the summary says it.
 2. **Summary,** in a grey box:
    - The status's icon tile and its word in its colour, then one line:
      - Synced: "Order synced to the POS.", or "Version 2 of 2 synced to the POS." when there's more than one version.
