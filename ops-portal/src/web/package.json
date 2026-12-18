@@ -8,6 +8,7 @@
     "predev": "npm run types",
     "dev": "vite",
     "build": "npm run types && eslint . && prettier --check . && tsc -b && vite build",
+    "contrast": "node --test scripts/contrast.test.mjs && node scripts/check-contrast.mjs",
     "lint": "eslint .",
     "format": "prettier --write .",
     "preview": "vite preview"
