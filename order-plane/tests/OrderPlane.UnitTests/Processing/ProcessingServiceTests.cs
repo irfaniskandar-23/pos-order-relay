@@ -1,7 +1,9 @@
 using System.Diagnostics;
 using GrabOrders;
 using Microsoft.Extensions.Hosting;
+using ErrorCatalog;
 using Microsoft.Extensions.Options;
+using OrderPlane.Functions.Adapters.Sql;
 using OrderPlane.Functions.Config;
 using OrderPlane.Functions.Core.Outbox;
 using OrderPlane.Functions.Core.Processing;
@@ -120,6 +122,7 @@ public sealed class ProcessingServiceTests
         ResultWrite write = Assert.Single(_repository.Writes);
         Assert.Equal(OrderStatus.RequireSetup, write.Status);
         Assert.Equal(ReasonCodes.StoreNotSetUp, write.ReasonCode);
+        AssertTheCatalogListsOnly(write);
         Assert.Null(write.Store);
         Assert.Equal(PosCall.NotCalled, write.Call);
         Assert.Null(write.AttemptNumber);
@@ -137,6 +140,7 @@ public sealed class ProcessingServiceTests
         ResultWrite write = Assert.Single(_repository.Writes);
         Assert.Equal(OrderStatus.Rejected, write.Status);
         Assert.Equal(ReasonCodes.MappingFailed, write.ReasonCode);
+        AssertTheCatalogListsOnly(write);
         Assert.False(string.IsNullOrWhiteSpace(write.ErrorDetail));
         Assert.Equal(_store, write.Store);
         Assert.Empty(_pos.Calls);
@@ -154,6 +158,7 @@ public sealed class ProcessingServiceTests
         ResultWrite write = Assert.Single(_repository.Writes);
         Assert.Equal(OrderStatus.RequireSetup, write.Status);
         Assert.Equal(ReasonCodes.PosKeyMissing, write.ReasonCode);
+        AssertTheCatalogListsOnly(write);
         Assert.Equal(_store, write.Store);
         Assert.Empty(_pos.Calls);
     }
@@ -242,6 +247,7 @@ public sealed class ProcessingServiceTests
         ResultWrite write = Assert.Single(_repository.Writes);
         Assert.Equal(OrderStatus.RetryScheduled, write.Status);
         Assert.Equal(ReasonCodes.PosUnavailable, write.ReasonCode);
+        AssertTheCatalogListsOnly(write);
         Assert.Equal(PosCall.NotCalled, write.Call);
         Assert.Null(write.AttemptNumber);
         Assert.InRange(write.NextTryAt!.Value, healthCheckAt, healthCheckAt.AddMinutes(1));
@@ -515,6 +521,9 @@ public sealed class ProcessingServiceTests
         Assert.Equal("grab:123-CYNKLPCVRN5:v1:r0:update", _pos.UpdateKey);
         Assert.Equal(OrderStatus.Completed, write.Status);
         Assert.Equal(ReasonCodes.AlreadyInPos, write.ReasonCode);
+        var catalog = Catalog.Load();
+        CatalogEntry alreadyInPos = catalog.Find(ReasonCodes.AlreadyInPos);
+        Assert.Empty(alreadyInPos.Statuses);
         Assert.Equal(123456, write.PosOrderId);
         Assert.Equal(200, write.StatusCode);
         Assert.Equal("grab:123-CYNKLPCVRN5:v1:r0", write.IdempotencyKey);
@@ -618,6 +627,17 @@ public sealed class ProcessingServiceTests
         Assert.Null(write.PosOrderId);
         Assert.Contains("90043", write.ErrorDetail);
         Assert.Contains("123456", write.ErrorDetail);
+    }
+
+    /// <summary>
+    /// The catalog lists exactly this write's status for its reason, so the portal's reason filter fits (ADR-0024 §3).
+    /// </summary>
+    private static void AssertTheCatalogListsOnly(ResultWrite write)
+    {
+        var catalog = Catalog.Load();
+        CatalogEntry entry = catalog.Find(write.ReasonCode!);
+        string[] expected = [CodeConverter<OrderStatus>.ToCode(write.Status)];
+        Assert.Equal(expected, entry.Statuses);
     }
 
     private static PosAnswer Conflict()

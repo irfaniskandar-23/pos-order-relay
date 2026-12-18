@@ -207,7 +207,7 @@ Orders  Today, Sunday 14 December 2026                                   [All me
 
 | ID | Pri | Requirement | Acceptance |
 |---|---|---|---|
-| CAT-1 | P0 | **A version-controlled catalog file** maps every failure code to a business title, a plain explanation, likely causes, who can fix it (support, merchant or engineering), whether a re-run helps (re-run now, fix first, or escalate), and the recommended action. | Every code shown in the portal has an entry. |
+| CAT-1 | P0 | **A version-controlled catalog file** maps every failure code to a business title, a plain explanation, likely causes, who can fix it (support, merchant or engineering), whether a re-run helps (re-run now, fix first, or escalate), the recommended action, and the statuses it can explain, so the reason filter only offers reasons that fit the picked status. | Every code shown in the portal has an entry. |
 | CAT-2 | P0 | An unknown code shows as "Unclassified: escalate" and is counted, because it marks a gap in the catalog. | — |
 | CAT-3 | P0 | A CI test fails if the code can produce a failure code that isn't in the catalog. | — |
 

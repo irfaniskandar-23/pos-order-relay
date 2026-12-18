@@ -9,7 +9,11 @@
     ],
     "whoFixes": "engineering",
     "rerun": "rerunNow",
-    "action": "Re-run the order once the POS is available. If it fails again, escalate to engineering."
+    "action": "Re-run the order once the POS is available. If it fails again, escalate to engineering.",
+    "statuses": [
+      "RETRY_SCHEDULED",
+      "FAILED"
+    ]
   },
   "POS_UNREACHABLE": {
     "title": "The POS couldn't be reached",
@@ -21,7 +25,11 @@
     ],
     "whoFixes": "engineering",
     "rerun": "fixFirst",
-    "action": "Escalate to engineering to check the POS address and network. Re-run the order once it's fixed."
+    "action": "Escalate to engineering to check the POS address and network. Re-run the order once it's fixed.",
+    "statuses": [
+      "RETRY_SCHEDULED",
+      "FAILED"
+    ]
   },
   "TIMEOUT": {
     "title": "The POS took too long to answer",
@@ -31,7 +39,11 @@
     ],
     "whoFixes": "engineering",
     "rerun": "rerunNow",
-    "action": "Re-run the order. If the POS already has it, the re-run updates that order instead of creating a duplicate."
+    "action": "Re-run the order. If the POS already has it, the re-run updates that order instead of creating a duplicate.",
+    "statuses": [
+      "RETRY_SCHEDULED",
+      "FAILED"
+    ]
   },
   "RATE_LIMITED": {
     "title": "The POS asked us to slow down",
@@ -41,7 +53,10 @@
     ],
     "whoFixes": "support",
     "rerun": "rerunNow",
-    "action": "Nothing to do: the order is sent again when the POS says, and this doesn't count as a failed try."
+    "action": "Nothing to do: the order is sent again when the POS says, and this doesn't count as a failed try.",
+    "statuses": [
+      "RETRY_SCHEDULED"
+    ]
   },
   "POS_KEY_REFUSED": {
     "title": "The POS refused our key",
@@ -51,7 +66,10 @@
     ],
     "whoFixes": "support",
     "rerun": "fixFirst",
-    "action": "Update the merchant's POS key. The waiting orders are sent again automatically."
+    "action": "Update the merchant's POS key. The waiting orders are sent again automatically.",
+    "statuses": [
+      "REQUIRE_SETUP"
+    ]
   },
   "POS_REJECTED": {
     "title": "The POS rejected the order",
@@ -62,7 +80,10 @@
     ],
     "whoFixes": "merchant",
     "rerun": "fixFirst",
-    "action": "Ask the merchant to check the items in their POS against their Grab menu, then re-run the order."
+    "action": "Ask the merchant to check the items in their POS against their Grab menu, then re-run the order.",
+    "statuses": [
+      "REJECTED"
+    ]
   },
   "STORE_NOT_SET_UP": {
     "title": "The store isn't set up yet",
@@ -72,7 +93,10 @@
     ],
     "whoFixes": "support",
     "rerun": "fixFirst",
-    "action": "Link the Grab store to its POS store. The waiting orders are sent again automatically."
+    "action": "Link the Grab store to its POS store. The waiting orders are sent again automatically.",
+    "statuses": [
+      "REQUIRE_SETUP"
+    ]
   },
   "MAPPING_FAILED": {
     "title": "The order couldn't be read",
@@ -83,7 +107,10 @@
     ],
     "whoFixes": "merchant",
     "rerun": "fixFirst",
-    "action": "Ask the merchant to fix the item in their Grab menu, then re-run the order. Escalate if the menu looks right."
+    "action": "Ask the merchant to fix the item in their Grab menu, then re-run the order. Escalate if the menu looks right.",
+    "statuses": [
+      "REJECTED"
+    ]
   },
   "POS_KEY_MISSING": {
     "title": "The merchant has no POS key yet",
@@ -93,7 +120,10 @@
     ],
     "whoFixes": "support",
     "rerun": "fixFirst",
-    "action": "Save the merchant's POS key. The waiting orders are sent again automatically."
+    "action": "Save the merchant's POS key. The waiting orders are sent again automatically.",
+    "statuses": [
+      "REQUIRE_SETUP"
+    ]
   },
   "POS_UNAVAILABLE": {
     "title": "The POS is down, so sending is paused",
@@ -103,7 +133,10 @@
     ],
     "whoFixes": "engineering",
     "rerun": "rerunNow",
-    "action": "Nothing to do: the POS is checked regularly, and waiting orders are sent once it answers again."
+    "action": "Nothing to do: the POS is checked regularly, and waiting orders are sent once it answers again.",
+    "statuses": [
+      "RETRY_SCHEDULED"
+    ]
   },
   "ALREADY_IN_POS": {
     "title": "Already in the POS",
@@ -113,6 +146,7 @@
     ],
     "whoFixes": "support",
     "rerun": "escalate",
-    "action": "Nothing to do. This is information, not a failure: a re-run won't change anything."
+    "action": "Nothing to do. This is information, not a failure: a re-run won't change anything.",
+    "statuses": []
   }
 }
