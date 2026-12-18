@@ -28,6 +28,8 @@ public static class StatusGroups
 
     private static readonly string[] _attentionStatuses = [Failed, Rejected, RequireSetup];
 
+    private static readonly string[] _filterOrder = [Processing, Retrying, InPos, NeedsAttention, Failed, Rejected, RequireSetup, Stuck];
+
     public static bool IsKnown(string value)
     {
         return _groups.Contains(value) || _statuses.Contains(value);
@@ -73,6 +75,43 @@ public static class StatusGroups
         }
 
         return new StatusFilter(anyOf, notStuckOf, stuck);
+    }
+
+    /// <summary>The Status filter's values that can list an order whose reason explains one of these statuses.</summary>
+    public static IReadOnlyList<string> ValuesFor(IReadOnlyList<string> explained)
+    {
+        List<string> values = [];
+        foreach (string value in _filterOrder)
+        {
+            string[] statuses = StatusesOf(value);
+            bool fits = statuses.Intersect(explained).Any();
+            if (fits)
+            {
+                values.Add(value);
+            }
+        }
+
+        return values;
+    }
+
+    /// <summary>The statuses an order under this filter value can have; stuck orders are late queued or retrying ones.</summary>
+    private static string[] StatusesOf(string value)
+    {
+        switch (value)
+        {
+            case Processing:
+                return [Received, Queued];
+            case Retrying:
+                return [RetryScheduled];
+            case InPos:
+                return [Completed];
+            case NeedsAttention:
+                return [.. _attentionStatuses, Queued, RetryScheduled];
+            case Stuck:
+                return [Queued, RetryScheduled];
+            default:
+                return [value];
+        }
     }
 
     public static OrderCardsDto CardsFrom(IReadOnlyList<OrderCount> counts)

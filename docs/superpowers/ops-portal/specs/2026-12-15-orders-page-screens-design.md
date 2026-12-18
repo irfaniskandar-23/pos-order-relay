@@ -94,7 +94,7 @@ Always visible, on one row that wraps, in this order. Each filter shows its name
 - **Platform:** All platforms, GrabFood.
 - **Store:** only with a merchant picked. Disabled, it says "Pick a merchant at the top first".
 - **Status:** All statuses; Sending, Retrying, Synced; Needs attention, then its kinds: Failed, Rejected, Setup required, Stuck. Each status shows its pill's icon in its colour, and Needs attention the red `circle-exclamation-point` of the action box, so an option matches the pill it lists. Only the icon is coloured; the words stay dark. The picked one shows its icon in the filter's button too.
-- **Reason:** only for Needs attention or Retrying. Disabled, it says "Pick Needs attention or Retrying first". It resets to All when the status stops allowing it.
+- **Reason:** only for Needs attention or Retrying. Disabled, it says "Pick Needs attention or Retrying first". It lists only the reasons that can explain the picked status, so Failed never offers "The POS rejected the order". It resets to All when the status stops allowing it, or when the picked reason can't explain the new status.
 
 Changing the merchant resets the store. **Clear filters** keeps the merchant. Each list opens below its button, never over it. One list is open at a time; Escape or a click outside closes it.
 

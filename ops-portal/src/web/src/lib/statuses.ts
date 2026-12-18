@@ -179,3 +179,36 @@ export function allowsReason(status: string[]) {
   }
   return status.every((value) => reasonStatuses.includes(value));
 }
+
+/** A reason with the Status filter values it can appear under (API contract, `GET /api/reasons`). */
+export type ReasonStatuses = {
+  code: string;
+  statuses: string[];
+};
+
+function explainsAny(reason: ReasonStatuses, status: string[]) {
+  return status.some((value) => reason.statuses.includes(value));
+}
+
+/** The reasons that can explain one of the picked statuses (screens spec, Filters). */
+export function reasonsFor<T extends ReasonStatuses>(
+  status: string[],
+  reasons: T[],
+) {
+  return reasons.filter((reason) => explainsAny(reason, status));
+}
+
+/** A picked reason stays while it can explain the picked status; until the reasons load, it stays. */
+export function keepsCause(
+  cause: string[],
+  status: string[],
+  reasons: ReasonStatuses[],
+) {
+  for (const code of cause) {
+    const reason = reasons.find((each) => each.code === code);
+    if (reason !== undefined && !explainsAny(reason, status)) {
+      return false;
+    }
+  }
+  return true;
+}

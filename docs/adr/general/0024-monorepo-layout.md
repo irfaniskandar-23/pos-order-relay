@@ -1,7 +1,7 @@
 # ADR-0024: Monorepo layout: folders by product, shared contracts, and a reference check
 
 - **Status:** Accepted
-- **Date:** 2026-12-03. Revised 2026-12-04: §4 gains rules for tests, `aspire/` and the other simulators. Revised 2026-12-05: §4 gains the rule for `infra/`. Revised 2026-12-11: the ops portal's code structure is decided in ADR-0027. Revised 2026-12-12: the ops portal's test project is named. Revised 2026-12-13: the error catalog is `shared/ErrorCatalog` (§1, §3). Revised 2026-12-14: the platform codes are `shared/Platforms` (§1, §3), and `SafeFields` keys its lists by them (§3). Revised 2026-12-15: the portal API may reference its React page (§4). Revised 2026-12-16: the portal API's Postman collection is `ops-portal/postman/` (§1). Revised 2026-12-17: `simulators/DemoData` writes the demo day (§1, §4).
+- **Date:** 2026-12-03. Revised 2026-12-04: §4 gains rules for tests, `aspire/` and the other simulators. Revised 2026-12-05: §4 gains the rule for `infra/`. Revised 2026-12-11: the ops portal's code structure is decided in ADR-0027. Revised 2026-12-12: the ops portal's test project is named. Revised 2026-12-13: the error catalog is `shared/ErrorCatalog` (§1, §3). Revised 2026-12-14: the platform codes are `shared/Platforms` (§1, §3), and `SafeFields` keys its lists by them (§3). Revised 2026-12-15: the portal API may reference its React page (§4). Revised 2026-12-16: the portal API's Postman collection is `ops-portal/postman/` (§1). Revised 2026-12-17: `simulators/DemoData` writes the demo day (§1, §4). Revised 2026-12-18: each catalog entry names the statuses its code can explain, and the order plane's unit tests check them (§3).
 - **Deciders:** Project owner
 
 ## Context
@@ -79,7 +79,7 @@ Each app is one project, and its code is organized in folders. An app gets a sec
 |---|---|---|
 | `ServiceDefaults` | Every app | Telemetry and health checks, set up once ([ADR-0009](0009-local-development.md)) |
 | `SafeFields` | The ops portal's masker | Only the masker uses the lists, so the portal doesn't have to reference order-plane code ([ADR-0014 §5](../ops-portal/0014-ops-portal.md#5-masking-on-the-server-with-an-allow-list-per-platform)) |
-| `ErrorCatalog` | `OpsPortal.Api`, and the order plane's unit tests | The order plane produces the reason codes and the portal shows their words. A unit test fails if a code in `ReasonCodes` has no entry ([PRD CAT-3](../../product/prd.md#75-error-catalog)), so the order plane's app code never references the catalog. |
+| `ErrorCatalog` | `OpsPortal.Api`, and the order plane's unit tests | The order plane produces the reason codes and the portal shows their words, and offers each reason only with the statuses it can explain. Unit tests fail if a code in `ReasonCodes` has no entry ([PRD CAT-3](../../product/prd.md#75-error-catalog)), or if an entry's statuses aren't the ones the order plane's rules give its code, so the order plane's app code never references the catalog. |
 | `Platforms` | `OpsPortal.Api`, `SafeFields` | The portal turns the platform code in a URL into a known platform, by the exact, case-sensitive code ([ADR-0007](../order-plane/0007-platform-adapters.md)). The order plane's platform adapters name the same codes. `SafeFields` keys each list by platform. |
 | `AdminApi` | `OrderPlane.Functions`, `OpsPortal.Api` | If a field is renamed, the build fails in whichever app didn't follow |
 | `PosApi` | `OrderPlane.Functions`, `MockPos` | The POS API is our own company's, with one contract for every customer. The mock stands in for it. |

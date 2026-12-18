@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { defaultPageSize, pageSizes } from "@/lib/pageSizes";
 import { periods, type Period } from "@/lib/period";
-import { allowsReason } from "@/lib/statuses";
+import { allowsReason, keepsCause, type ReasonStatuses } from "@/lib/statuses";
 
 /** The page's filters, as named in its URL and in `GET /api/orders` (ADR-0028 §5). */
 export type Filters = {
@@ -112,7 +112,7 @@ function writeSearch(filters: Filters) {
 }
 
 /** Reads the filters from the address bar, writes them back, and follows Back and Forward (ADR-0028 §5). */
-export function useFilters() {
+export function useFilters(reasons: ReasonStatuses[]) {
   const [filters, setFilters] = useState(() =>
     readFilters(window.location.search),
   );
@@ -138,7 +138,9 @@ export function useFilters() {
   /** A filter change shows its first page, counted fresh. */
   function narrow(changes: Partial<Filters>) {
     const next = { ...filters, ...changes, page: 1, countedAt: undefined };
-    if (!allowsReason(next.status)) {
+    const causeAllowed = allowsReason(next.status);
+    const causeFits = keepsCause(next.cause, next.status, reasons);
+    if (!causeAllowed || !causeFits) {
       next.cause = [];
     }
     change(next);

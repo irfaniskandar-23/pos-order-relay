@@ -20,7 +20,8 @@ public sealed class Catalog
         [],
         WhoFixes.Engineering,
         Rerun.Escalate,
-        "Escalate to engineering, so the reason gets a catalog entry.");
+        "Escalate to engineering, so the reason gets a catalog entry.",
+        []);
 
     /// <summary>
     /// Strict, so a missing field or a misspelt value fails on load, never on a page.
