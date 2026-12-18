@@ -19,8 +19,8 @@ root.render(
   <StrictMode>
     <ThemeProvider
       attribute="class"
-      defaultTheme="system"
-      enableSystem
+      defaultTheme="light"
+      enableSystem={false}
       disableTransitionOnChange
       scriptProps={themeScriptProps}
     >

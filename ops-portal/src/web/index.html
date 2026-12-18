@@ -5,16 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Order Relay Ops</title>
     <script>
-      // Picks the mode before the first paint, so dark opens without a light flash (docs/superpowers/ops-portal/specs/2026-12-18-dark-mode-design.md, decision 1).
-      (function () {
-        var stored = localStorage.getItem("theme");
-        var computerIsDark = matchMedia("(prefers-color-scheme: dark)").matches;
-        var followsComputer = stored === "system" || stored === null;
-        if (stored === "dark" || (followsComputer && computerIsDark)) {
-          document.documentElement.classList.add("dark");
-          document.documentElement.style.colorScheme = "dark";
-        }
-      })();
+      // Puts dark on before the first paint, so a dark pick opens without a light flash (docs/superpowers/ops-portal/specs/2026-12-18-dark-mode-design.md, decision 1).
+      if (localStorage.getItem("theme") === "dark") {
+        document.documentElement.classList.add("dark");
+        document.documentElement.style.colorScheme = "dark";
+      }
     </script>
   </head>
   <body>
