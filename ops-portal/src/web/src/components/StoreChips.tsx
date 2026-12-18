@@ -51,14 +51,16 @@ export function StoreChips({ stores, merchants, onPick }: StoreChipsProps) {
         onClick={pick}
       >
         {store.name}
-        <Badge variant="destructive">{store.count}</Badge>
+        <Badge variant="stopped">{store.count}</Badge>
       </Button>,
     );
   }
 
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
-      <span className="text-muted-foreground">Stores needing attention:</span>
+      <span className="text-muted-foreground">
+        Stores with the most orders needing attention
+      </span>
       {chips}
     </div>
   );

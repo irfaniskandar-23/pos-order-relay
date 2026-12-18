@@ -1,54 +1,36 @@
-import { RotateCcw } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useId, useState } from "react";
 import { Detail } from "@/components/Detail";
+import { OrderAction } from "@/components/OrderAction";
 import { OrderData } from "@/components/OrderData";
-import type { PanelOrder, PanelRerun } from "@/components/OrderPanel";
-import { OrderTimeline } from "@/components/OrderTimeline";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { OrderJourney } from "@/components/OrderJourney";
+import type { PanelOrder } from "@/components/OrderPanel";
+import { OrderSummary } from "@/components/OrderSummary";
+import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { rerunWord, whoFixesWord } from "@/lib/catalogWords";
-import { statusWord, toneText } from "@/lib/statuses";
-import { formatTime } from "@/lib/time";
-import { cn } from "@/lib/utils";
+import { platformName } from "@/lib/platforms";
 
-function latestVersion(order: PanelOrder) {
-  let latest = 0;
-  for (const event of order.timeline) {
-    if (typeof event.version === "number" && event.version > latest) {
-      latest = event.version;
-    }
+const empty = "—";
+
+function merchantWords(order: PanelOrder) {
+  if (order.merchant === null) {
+    return empty;
   }
-  return latest;
+  if (order.merchant.name === null) {
+    return `${order.merchant.merchantId}`;
+  }
+  return `${order.merchant.merchantId} – ${order.merchant.name}`;
 }
 
-function whatToDo(order: PanelOrder) {
-  if (order.isStuck) {
-    return "This order stopped moving. Escalate to engineering.";
+function storeDetail(order: PanelOrder) {
+  if (order.store.name !== null) {
+    return <Detail label="Store">{order.store.name}</Detail>;
   }
-  if (order.reason !== null) {
-    return order.reason.action;
-  }
-  return undefined;
-}
-
-function rerunLine(rerun: PanelRerun, now: string) {
-  const at = formatTime(rerun.at, now);
-  if (rerun.outcome === "QUEUED") {
-    return `${at}: re-run ${rerun.rerunNumber} by an admin`;
-  }
-  if (rerun.outcome === "SKIPPED") {
-    return `${at}: an admin asked for a re-run, not done: ${rerun.reason}`;
-  }
-  return `${at}: an admin's re-run didn't reach the order plane`;
-}
-
-/** Admins re-run FAILED or REJECTED orders; never a Stuck one (PRD RUN-1, RUN-4). */
-function canRerun(order: PanelOrder) {
-  if (order.isStuck) {
-    return false;
-  }
-  return order.status === "FAILED" || order.status === "REJECTED";
+  const label = `${platformName(order.platform)} store ID`;
+  return (
+    <Detail label={label}>
+      <span className="tabular-nums">{order.store.platformStoreId}</span>
+    </Detail>
+  );
 }
 
 export type OrderPanelBodyProps = {
@@ -57,143 +39,55 @@ export type OrderPanelBodyProps = {
   onRerun: ((order: PanelOrder) => void) | undefined;
 };
 
-/** The open order: what to do, its details, and its timeline and data tabs (screens spec, Order panel). */
+/** The open order: its status, what to do, its journey and data, then its details (screens spec, Order panel). */
 export function OrderPanelBody({ order, now, onRerun }: OrderPanelBodyProps) {
-  const [tab, setTab] = useState("timeline");
+  const [tab, setTab] = useState("journey");
   const [version, setVersion] = useState<number | undefined>(undefined);
+  const [showTechnical, setShowTechnical] = useState(false);
+  const detailsId = useId();
+  const technicalId = useId();
 
   function viewVersion(picked: number) {
     setVersion(picked);
     setTab("data");
   }
 
-  const word = statusWord(order.status, order.isStuck);
   let shortNumber = order.platformOrderId;
   if (order.shortNumber !== null) {
     shortNumber = order.shortNumber;
   }
-  let store = `Not set up (store ID ${order.store.platformStoreId})`;
-  if (order.store.name !== null) {
-    store = order.store.name;
-  }
-  let merchant = "Not set up";
-  if (order.merchant !== null) {
-    merchant = `${order.merchant.merchantId}`;
-    if (order.merchant.name !== null) {
-      merchant = `${order.merchant.merchantId} – ${order.merchant.name}`;
-    }
-  }
-  const action = whatToDo(order);
-  const hasAction = action !== undefined;
-  const reason = order.reason;
-  let reasonDetails: ReactNode = null;
-  if (reason !== null) {
-    reasonDetails = (
-      <>
-        <Detail label="Reason">
-          <span className="font-medium">{reason.title}</span>
-          <span className="text-muted-foreground block">
-            {reason.explanation}
-          </span>
-        </Detail>
-        <Detail label="Who fixes it">{whoFixesWord(reason.whoFixes)}</Detail>
-        <Detail label="Re-run">{rerunWord(reason.rerun)}</Detail>
-      </>
-    );
-  }
-  let posOrder = "Not in the POS yet";
+  let posOrder = empty;
   if (order.posOrderId !== null) {
-    posOrder = String(order.posOrderId);
-  }
-
-  let versionDetail: ReactNode = null;
-  const latest = latestVersion(order);
-  if (latest > 1) {
-    let inPos = "None yet";
-    if (order.syncedVersion !== null) {
-      inPos = `Version ${order.syncedVersion} of ${latest}`;
-    }
-    let onItsWay: ReactNode = null;
-    const posIsBehind =
-      order.syncedVersion === null || order.syncedVersion < latest;
-    if (posIsBehind) {
-      onItsWay = (
-        <span className="block text-amber-700">
-          Version {latest} is on its way
-        </span>
-      );
-    }
-    versionDetail = (
-      <Detail label="In the POS">
-        {inPos}
-        {onItsWay}
-      </Detail>
-    );
-  }
-
-  let rerunButton: ReactNode = null;
-  if (onRerun !== undefined && canRerun(order)) {
-    rerunButton = (
-      <Button
-        variant="outline"
-        className="self-start"
-        onClick={() => onRerun(order)}
-      >
-        <RotateCcw />
-        Re-run
-      </Button>
-    );
-  }
-
-  let rerunDetail: ReactNode = null;
-  if (order.reruns.length > 0) {
-    rerunDetail = (
-      <Detail label="Re-runs">
-        {order.reruns.map((rerun) => (
-          <span key={rerun.at} className="block">
-            {rerunLine(rerun, now)}
-          </span>
-        ))}
-      </Detail>
-    );
+    posOrder = `${order.posOrderId}`;
   }
 
   return (
     <div className="flex flex-col gap-5 overflow-y-auto px-4 pb-6">
-      {hasAction && (
-        <Alert>
-          <AlertTitle>What to do</AlertTitle>
-          <AlertDescription>{action}</AlertDescription>
-        </Alert>
-      )}
-      <dl className="flex flex-col gap-2">
-        <Detail label="Merchant">{merchant}</Detail>
-        <Detail label="Store">{store}</Detail>
-        <Detail label="Received at">{formatTime(order.receivedAt, now)}</Detail>
-        <Detail label="Status">
-          <span className={cn("font-medium", toneText[word.tone])}>
-            {word.word}
-          </span>
-        </Detail>
-        {reasonDetails}
-        <Detail label="Tries">{order.tryCount}</Detail>
-        <Detail label="POS order no.">{posOrder}</Detail>
-        {versionDetail}
-        {rerunDetail}
-      </dl>
-      {rerunButton}
       <span className="sr-only">Order {shortNumber}</span>
+      <OrderSummary order={order} />
+      <OrderAction order={order} onRerun={onRerun} />
       <Tabs value={tab} onValueChange={setTab}>
-        <TabsList>
-          <TabsTrigger value="timeline">Timeline</TabsTrigger>
-          <TabsTrigger value="data">Order data</TabsTrigger>
-        </TabsList>
-        <TabsContent value="timeline" className="pt-3">
-          <OrderTimeline
-            platform={order.platform}
-            events={order.timeline}
-            nextTryAt={order.nextTryAt}
-            now={now}
+        <div className="flex items-center justify-between gap-3">
+          <TabsList>
+            <TabsTrigger value="journey">Journey</TabsTrigger>
+            <TabsTrigger value="data">Order data</TabsTrigger>
+          </TabsList>
+          <label
+            htmlFor={technicalId}
+            className="flex items-center gap-2 font-medium"
+          >
+            <Switch
+              id={technicalId}
+              checked={showTechnical}
+              onCheckedChange={setShowTechnical}
+            />
+            Technical details
+          </label>
+        </div>
+        <TabsContent value="journey" className="pt-3">
+          <OrderJourney
+            order={order}
+            showTechnical={showTechnical}
             onViewVersion={viewVersion}
           />
         </TabsContent>
@@ -201,12 +95,28 @@ export function OrderPanelBody({ order, now, onRerun }: OrderPanelBodyProps) {
           <OrderData
             events={order.timeline}
             version={version}
+            syncedVersion={order.syncedVersion}
             isMasked={order.isMasked}
             now={now}
             onVersion={setVersion}
           />
         </TabsContent>
       </Tabs>
+      <section
+        aria-labelledby={detailsId}
+        className="flex flex-col gap-2.5 border-t pt-4"
+      >
+        <h3 id={detailsId} className="font-semibold">
+          Details
+        </h3>
+        <dl className="flex flex-col gap-2">
+          <Detail label="Merchant">{merchantWords(order)}</Detail>
+          {storeDetail(order)}
+          <Detail label="POS order number">
+            <span className="tabular-nums">{posOrder}</span>
+          </Detail>
+        </dl>
+      </section>
     </div>
   );
 }

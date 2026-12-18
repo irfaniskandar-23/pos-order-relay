@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
+import { CopyButton } from "@/components/CopyButton";
 import { OrderPanelBody } from "@/components/OrderPanelBody";
-import type { TimelineEvent } from "@/components/OrderTimeline";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -11,8 +10,8 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
-import { platformName } from "@/lib/platforms";
-import { statusWord, toneText } from "@/lib/statuses";
+import type { PanelRerun, TimelineEvent } from "@/lib/journey";
+import { platformLogo, platformName } from "@/lib/platforms";
 
 export type PanelOrder = {
   platform: string;
@@ -28,6 +27,7 @@ export type PanelOrder = {
   tryCount: number;
   syncedVersion: number | null;
   reason: {
+    code: string;
     title: string;
     explanation: string;
     whoFixes: string;
@@ -37,14 +37,6 @@ export type PanelOrder = {
   isMasked: boolean;
   timeline: TimelineEvent[];
   reruns: PanelRerun[];
-};
-
-/** One re-run from the audit log; who did it is never shown (M4 design, The portal). */
-export type PanelRerun = {
-  at: string;
-  outcome: string;
-  rerunNumber: number | null;
-  reason: string | null;
 };
 
 export type OrderPanelProps = {
@@ -69,9 +61,8 @@ export function OrderPanel({
   onClose,
   onTryAgain,
 }: OrderPanelProps) {
-  let title = "Order";
-  let description = "";
-  let badge: ReactNode = null;
+  let title: ReactNode = "Order";
+  let description: ReactNode = <SheetDescription />;
   let body: ReactNode = (
     <div className="flex flex-col gap-3 px-4">
       <Skeleton className="h-16 w-full" />
@@ -81,13 +72,21 @@ export function OrderPanel({
 
   if (!loading && notFound) {
     title = "Order not found";
-    description =
-      "This order isn't in the relay. Check the link, or close the panel and search again.";
+    description = (
+      <SheetDescription>
+        This order isn't in the relay. Check the link, or close the panel and
+        search again.
+      </SheetDescription>
+    );
     body = null;
   }
   if (!loading && !notFound && order === undefined) {
     title = "We couldn't load this order";
-    description = "Check your internet connection, then try again.";
+    description = (
+      <SheetDescription>
+        Check your internet connection, then try again.
+      </SheetDescription>
+    );
     body = (
       <div className="px-4">
         <Button onClick={onTryAgain}>Try again</Button>
@@ -95,7 +94,6 @@ export function OrderPanel({
     );
   }
   if (!loading && order !== undefined) {
-    const word = statusWord(order.status, order.isStuck);
     let shortNumber = order.platformOrderId;
     if (order.shortNumber !== null) {
       shortNumber = order.shortNumber;
@@ -104,12 +102,41 @@ export function OrderPanel({
     if (now !== undefined) {
       bodyNow = now;
     }
-    title = `${platformName(order.platform)} ${shortNumber}`;
-    description = `Platform order ID ${order.platformOrderId}`;
-    badge = (
-      <Badge variant="outline" className={toneText[word.tone]}>
-        {word.word}
-      </Badge>
+    const name = platformName(order.platform);
+    const logo = platformLogo(order.platform);
+    let platform: ReactNode = name;
+    if (logo !== undefined) {
+      platform = <img src={logo} alt={name} className="h-7 w-auto" />;
+    }
+    title = (
+      <>
+        {platform}{" "}
+        <span className="text-lg font-semibold tabular-nums">
+          {shortNumber}
+        </span>
+      </>
+    );
+    description = (
+      <div className="flex flex-col gap-0.5 pt-1.5">
+        <span aria-hidden="true" className="text-muted-foreground text-xs">
+          Platform order ID
+        </span>
+        <div className="flex items-center gap-1">
+          <SheetDescription>
+            <span className="sr-only">Platform order ID </span>
+            <span className="text-foreground font-medium tabular-nums">
+              {order.platformOrderId}
+            </span>
+          </SheetDescription>
+          <CopyButton
+            key={order.platformOrderId}
+            label="Copy"
+            text={order.platformOrderId}
+            size="xs"
+            variant="ghost"
+          />
+        </div>
+      </div>
     );
     body = (
       <OrderPanelBody
@@ -129,15 +156,13 @@ export function OrderPanel({
 
   return (
     <Sheet open={open} onOpenChange={changeOpen}>
-      <SheetContent side="right" className="w-full gap-4 sm:max-w-[520px]">
+      <SheetContent
+        side="right"
+        className="gap-4 data-[side=right]:sm:max-w-[520px]"
+      >
         <SheetHeader>
-          <SheetTitle className="flex items-center gap-2">
-            {title}
-            {badge}
-          </SheetTitle>
-          <SheetDescription className="font-mono text-xs">
-            {description}
-          </SheetDescription>
+          <SheetTitle className="flex items-center gap-2">{title}</SheetTitle>
+          {description}
         </SheetHeader>
         {body}
       </SheetContent>

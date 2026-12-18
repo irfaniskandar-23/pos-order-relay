@@ -14,6 +14,7 @@ const all = "all";
 export type Choice = {
   value: string;
   label: string;
+  icon: ReactNode;
   separatorBefore: boolean;
   indented: boolean;
 };
@@ -44,6 +45,7 @@ export function ChoiceSelect({
   if (disabled) {
     selected = "";
   }
+  const isSet = value !== undefined && !disabled;
 
   function change(next: string) {
     if (next === all) {
@@ -64,6 +66,7 @@ export function ChoiceSelect({
     }
     items.push(
       <SelectItem key={choice.value} value={choice.value} className={className}>
+        {choice.icon}
         {choice.label}
       </SelectItem>,
     );
@@ -71,10 +74,15 @@ export function ChoiceSelect({
 
   return (
     <Select value={selected} onValueChange={change} disabled={disabled}>
-      <SelectTrigger aria-label={label} title={disabledText} className="w-52">
-        <SelectValue placeholder={disabledText} />
+      <SelectTrigger aria-label={label} data-set={isSet} className="w-auto">
+        <span className="text-muted-foreground" aria-hidden="true">
+          {label} ·
+        </span>
+        <span className="font-semibold *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5">
+          <SelectValue placeholder={disabledText} />
+        </span>
       </SelectTrigger>
-      <SelectContent>
+      <SelectContent position="popper">
         <SelectItem value={all}>{allLabel}</SelectItem>
         {items}
       </SelectContent>

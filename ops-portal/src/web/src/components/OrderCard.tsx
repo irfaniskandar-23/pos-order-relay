@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toneDot, type Tone } from "@/lib/statuses";
@@ -12,6 +13,7 @@ export type OrderCardProps = {
   tone: Tone | undefined;
   note: string | undefined;
   selected: boolean;
+  alarm: boolean;
   onPick: () => void;
 };
 
@@ -24,6 +26,7 @@ export function OrderCard({
   tone,
   note,
   selected,
+  alarm,
   onPick,
 }: OrderCardProps) {
   let countText: ReactNode = "–";
@@ -33,9 +36,21 @@ export function OrderCard({
   if (loading) {
     countText = <Skeleton className="my-1 h-7 w-16" />;
   }
-  let variant: "outline" | "secondary" = "outline";
+  let look = "bg-card hover:bg-muted border-border border p-4";
+  if (alarm) {
+    look =
+      "bg-status-stopped hover:bg-status-stopped border-status-stopped-border border p-4";
+  }
   if (selected) {
-    variant = "secondary";
+    look = "bg-selection hover:bg-selection border-primary border-2 p-[15px]";
+  }
+  if (selected && alarm) {
+    look =
+      "bg-status-stopped hover:bg-status-stopped border-primary border-2 p-[15px]";
+  }
+  let countClass = "text-3xl font-semibold tabular-nums";
+  if (alarm) {
+    countClass = cn(countClass, "text-status-stopped-foreground");
   }
   let dot: ReactNode = null;
   if (tone !== undefined) {
@@ -46,27 +61,25 @@ export function OrderCard({
 
   return (
     <Button
-      variant={variant}
+      variant="outline"
       aria-pressed={selected}
       onClick={onPick}
       className={cn(
-        "h-auto min-w-40 flex-1 flex-col items-start gap-1 p-4 text-left whitespace-normal",
-        selected && "ring-ring ring-2",
+        "h-auto min-w-40 flex-1 flex-col items-start justify-start gap-1 rounded-xl text-left whitespace-normal",
+        look,
       )}
     >
       <span className="flex items-center gap-2 text-sm font-medium">
         {dot}
         {title}
       </span>
-      <span className="text-3xl font-semibold tabular-nums">{countText}</span>
+      <span className={countClass}>{countText}</span>
       {hasDescription && (
         <span className="text-muted-foreground text-xs font-normal">
           {description}
         </span>
       )}
-      {hasNote && (
-        <span className="text-xs font-medium text-red-700">{note}</span>
-      )}
+      {hasNote && <Badge variant="stuck">{note}</Badge>}
     </Button>
   );
 }

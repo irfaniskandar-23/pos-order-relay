@@ -38,7 +38,7 @@ export function OrdersEmpty({
   }
 
   return (
-    <div className="flex flex-col items-start gap-3 rounded-lg border border-dashed p-8">
+    <div className="bg-card flex flex-col items-start gap-3 rounded-xl border p-8">
       <h2 className="font-semibold">{title}</h2>
       <p className="text-muted-foreground max-w-prose text-sm">{text}</p>
       <Button variant="outline" onClick={onAction}>

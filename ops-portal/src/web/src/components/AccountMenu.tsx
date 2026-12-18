@@ -1,9 +1,11 @@
+import { ChevronDown, LogOut } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -28,14 +30,7 @@ function initialsOf(label: string) {
   return localPart.slice(0, 2).toUpperCase();
 }
 
-function roleMeaning(role: string) {
-  if (role === "Admin") {
-    return "Admin: sees personal data in full";
-  }
-  return "Reviewer: read only, personal data hidden";
-}
-
-/** The account button and its menu (screens spec, Header). */
+/** The account button, an outlined pill that opens the menu with Sign out (redesign spec, decision 7). */
 export function AccountMenu({ userId, name, role }: AccountMenuProps) {
   let label = userId;
   if (name !== null) {
@@ -46,25 +41,29 @@ export function AccountMenu({ userId, name, role }: AccountMenuProps) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" className="h-9 gap-2 px-2">
-          <Avatar className="size-7">
+        <Button variant="outline" className="h-9 gap-2 rounded-full pr-3 pl-1">
+          <Avatar className="size-7" aria-hidden="true">
             <AvatarFallback>{initials}</AvatarFallback>
           </Avatar>
-          <span className="hidden sm:inline">{label}</span>
-          <Badge variant="secondary">{role}</Badge>
+          <span className="sr-only sm:not-sr-only">{label}</span>
+          <Badge variant="outline">{role}</Badge>
+          <ChevronDown data-icon="inline-end" aria-hidden="true" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-72">
         <DropdownMenuLabel className="flex flex-col gap-1">
-          <span className="truncate">{label}</span>
-          <span className="text-muted-foreground font-normal">
-            {roleMeaning(role)}
-          </span>
+          <span className="break-all">{label}</span>
+          <span className="text-muted-foreground font-normal">{role}</span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        <DropdownMenuItem asChild>
-          <a href={signOutAddress}>Sign out</a>
-        </DropdownMenuItem>
+        <DropdownMenuGroup>
+          <DropdownMenuItem asChild>
+            <a href={signOutAddress}>
+              <LogOut aria-hidden="true" />
+              Sign out
+            </a>
+          </DropdownMenuItem>
+        </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>
   );

@@ -12,15 +12,21 @@ export function Header({ account }: HeaderProps) {
   const version = appVersion();
 
   return (
-    <header className="flex items-center justify-between gap-4 border-b px-6 py-3">
+    <header className="dark bg-background text-foreground flex items-center justify-between gap-4 px-6 py-3">
       <div className="flex items-center gap-2">
-        <Waypoints className="size-5" aria-hidden="true" />
+        <span className="bg-foreground text-background flex size-7 items-center justify-center rounded-lg">
+          <Waypoints className="size-4" aria-hidden="true" />
+        </span>
         <span className="font-semibold">Order Relay</span>
         <Badge variant="outline">Ops</Badge>
       </div>
-      <div className="text-muted-foreground flex items-center gap-4 text-sm">
-        <span className="hidden md:inline">Malaysia time (UTC+8)</span>
-        <span className="hidden md:inline">{version}</span>
+      <div className="flex items-center gap-4 text-sm">
+        <span className="text-muted-foreground hidden md:inline">
+          Malaysia time (UTC+8)
+        </span>
+        <span className="text-muted-foreground hidden md:inline">
+          {version}
+        </span>
         {account}
       </div>
     </header>

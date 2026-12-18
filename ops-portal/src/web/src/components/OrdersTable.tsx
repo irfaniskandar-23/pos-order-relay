@@ -1,18 +1,17 @@
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import {
   Table,
   TableBody,
-  TableCaption,
   TableCell,
   TableHead,
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { platformName } from "@/lib/platforms";
-import { statusWord, toneDot, toneText } from "@/lib/statuses";
+import { statusWord } from "@/lib/statuses";
 import { formatTime } from "@/lib/time";
-import { cn } from "@/lib/utils";
 
 export type OrderRow = {
   platform: string;
@@ -29,23 +28,44 @@ export type OrderRow = {
 export type OrdersTableProps = {
   rows: OrderRow[];
   loading: boolean;
+  updating: boolean;
   countedAt: string;
   openOrder: string | undefined;
+  totalCount: number | undefined;
+  search: string | undefined;
+  pager: ReactNode;
   onOpen: (platform: string, platformOrderId: string) => void;
 };
 
-/** One page of orders, newest first. A row opens its panel; the order no. is its button for the keyboard (screens spec, Table). */
+function titleText(totalCount: number, search: string | undefined) {
+  let title = `${totalCount.toLocaleString("en-MY")} orders`;
+  if (totalCount === 1) {
+    title = "1 order";
+  }
+  if (search !== undefined) {
+    title = `${title} matching "${search}"`;
+  }
+  return title;
+}
+
+/** One page of orders in a titled panel, newest first. A row opens its panel; the order no. is its button for the keyboard (screens spec, Table). */
 export function OrdersTable({
   rows,
   loading,
+  updating,
   countedAt,
   openOrder,
+  totalCount,
+  search,
+  pager,
   onOpen,
 }: OrdersTableProps) {
+  const titleId = useId();
   const lines: ReactNode[] = [];
   for (const row of rows) {
     const key = `${row.platform}/${row.platformOrderId}`;
     const word = statusWord(row.status, row.isStuck);
+    const StatusIcon = word.icon;
     let store = row.platformStoreId;
     if (row.storeName !== null) {
       store = row.storeName;
@@ -67,32 +87,25 @@ export function OrdersTable({
       <TableRow
         key={key}
         data-state={rowState}
-        className="cursor-pointer"
+        className="data-[state=selected]:bg-selection data-[state=selected]:hover:bg-selection cursor-pointer data-[state=selected]:[&>td:first-child]:shadow-[inset_3px_0_0_var(--primary)]"
         onClick={() => onOpen(row.platform, row.platformOrderId)}
       >
         <TableCell>
-          <span
-            className={cn(
-              "flex items-center gap-2 font-medium",
-              toneText[word.tone],
-            )}
-          >
-            <span className={cn("size-2 rounded-full", toneDot[word.tone])} />
+          <Badge variant={word.tone}>
+            <StatusIcon data-icon="inline-start" />
             {word.word}
-          </span>
+          </Badge>
         </TableCell>
         <TableCell>{platformName(row.platform)}</TableCell>
         <TableCell>
           <button
             type="button"
-            className="font-semibold hover:underline focus-visible:underline"
+            className="tabular-nums font-semibold hover:underline focus-visible:underline"
           >
             {shortNumber}
           </button>
         </TableCell>
-        <TableCell className="font-mono text-xs">
-          {row.platformOrderId}
-        </TableCell>
+        <TableCell className="tabular-nums">{row.platformOrderId}</TableCell>
         <TableCell>{store}</TableCell>
         <TableCell className="tabular-nums">
           {formatTime(row.receivedAt, countedAt)}
@@ -114,26 +127,48 @@ export function OrdersTable({
     }
   }
 
+  let heading: ReactNode = <Skeleton className="h-7 w-32" />;
+  let labelledBy: string | undefined = undefined;
+  if (totalCount !== undefined) {
+    heading = (
+      <h2 id={titleId} className="text-lg font-semibold">
+        {titleText(totalCount, search)}
+      </h2>
+    );
+    labelledBy = titleId;
+  }
+
   return (
-    <Table aria-busy={loading}>
-      <TableCaption
-        className="mt-0 mb-2 text-left"
-        style={{ captionSide: "top" }}
+    <section
+      aria-busy={updating}
+      data-busy={updating}
+      className="bg-card overflow-hidden rounded-xl border transition-opacity data-[busy=true]:opacity-60 data-[busy=true]:delay-300"
+    >
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-3">
+        {heading}
+        <p className="text-muted-foreground text-sm">
+          Newest first. Select an order to view its details.
+        </p>
+      </div>
+      <Table
+        aria-busy={loading}
+        aria-labelledby={labelledBy}
+        className="[&_td:first-child]:pl-4 [&_td:last-child]:pr-4 [&_th:first-child]:pl-4 [&_th:last-child]:pr-4"
       >
-        Newest first. Select an order to view its details.
-      </TableCaption>
-      <TableHeader>
-        <TableRow>
-          <TableHead>Status</TableHead>
-          <TableHead>Platform</TableHead>
-          <TableHead>Order no.</TableHead>
-          <TableHead>Platform order ID</TableHead>
-          <TableHead>Store</TableHead>
-          <TableHead>Received at</TableHead>
-          <TableHead>Reason</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>{lines}</TableBody>
-    </Table>
+        <TableHeader className="bg-muted/50 [&_th]:text-muted-foreground">
+          <TableRow className="hover:bg-transparent">
+            <TableHead>Status</TableHead>
+            <TableHead>Platform</TableHead>
+            <TableHead>Order no.</TableHead>
+            <TableHead>Platform order ID</TableHead>
+            <TableHead>Store</TableHead>
+            <TableHead>Received at</TableHead>
+            <TableHead>Reason</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>{lines}</TableBody>
+      </Table>
+      {pager}
+    </section>
   );
 }

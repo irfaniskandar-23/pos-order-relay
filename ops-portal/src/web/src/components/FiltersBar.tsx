@@ -3,7 +3,7 @@ import { PeriodPicker } from "@/components/PeriodPicker";
 import { SearchBox } from "@/components/SearchBox";
 import { Button } from "@/components/ui/button";
 import type { Period } from "@/lib/period";
-import { allowsReason, statusChoices } from "@/lib/statuses";
+import { allowsReason, statusChoices, toneStroke } from "@/lib/statuses";
 
 export type FilterMerchant = {
   merchantId: number;
@@ -38,7 +38,13 @@ export type FiltersBarProps = {
 };
 
 const platformChoices: Choice[] = [
-  { value: "grab", label: "GrabFood", separatorBefore: false, indented: false },
+  {
+    value: "grab",
+    label: "GrabFood",
+    icon: null,
+    separatorBefore: false,
+    indented: false,
+  },
 ];
 
 const kindsOfNeedsAttention = ["FAILED", "REJECTED", "REQUIRE_SETUP", "stuck"];
@@ -47,9 +53,11 @@ function statusChoiceList(): Choice[] {
   const choices: Choice[] = [];
   for (const choice of statusChoices) {
     const isKind = kindsOfNeedsAttention.includes(choice.value);
+    const Icon = choice.icon;
     choices.push({
       value: choice.value,
       label: choice.label,
+      icon: <Icon aria-hidden="true" className={toneStroke[choice.tone]} />,
       separatorBefore: choice.value === "needsAttention",
       indented: isKind,
     });
@@ -72,6 +80,7 @@ function storeChoices(
     choices.push({
       value: store.storeId,
       label: store.name,
+      icon: null,
       separatorBefore: false,
       indented: false,
     });
@@ -85,6 +94,7 @@ function reasonChoices(reasons: FilterReason[]): Choice[] {
     choices.push({
       value: reason.code,
       label: reason.title,
+      icon: null,
       separatorBefore: false,
       indented: false,
     });
@@ -131,56 +141,54 @@ export function FiltersBar(props: FiltersBarProps) {
   }
 
   return (
-    <section aria-label="Filters" className="flex flex-col gap-3">
+    <section aria-label="Filters" className="flex flex-wrap items-center gap-2">
       <SearchBox
         key={props.orderId}
         orderId={props.orderId}
         onSearch={props.onSearch}
       />
-      <div className="flex flex-wrap items-center gap-2">
-        <PeriodPicker
-          period={props.period}
-          date={props.date}
-          countedAt={props.countedAt}
-          onPeriod={props.onPeriod}
-          onDate={props.onDate}
-        />
-        <ChoiceSelect
-          label="Platform"
-          allLabel="All platforms"
-          value={props.platform}
-          choices={platformChoices}
-          disabledText={undefined}
-          onChange={props.onPlatform}
-        />
-        <ChoiceSelect
-          label="Store"
-          allLabel="All stores"
-          value={props.store}
-          choices={storeChoices(props.merchants, props.merchant)}
-          disabledText={storeDisabledText}
-          onChange={props.onStore}
-        />
-        <ChoiceSelect
-          label="Status"
-          allLabel="All statuses"
-          value={status}
-          choices={statusChoiceList()}
-          disabledText={undefined}
-          onChange={pickStatus}
-        />
-        <ChoiceSelect
-          label="Reason"
-          allLabel="All reasons"
-          value={cause}
-          choices={reasonChoices(props.reasons)}
-          disabledText={reasonDisabledText}
-          onChange={pickCause}
-        />
-        <Button variant="ghost" onClick={props.onClear}>
-          Clear filters
-        </Button>
-      </div>
+      <PeriodPicker
+        period={props.period}
+        date={props.date}
+        countedAt={props.countedAt}
+        onPeriod={props.onPeriod}
+        onDate={props.onDate}
+      />
+      <ChoiceSelect
+        label="Platform"
+        allLabel="All platforms"
+        value={props.platform}
+        choices={platformChoices}
+        disabledText={undefined}
+        onChange={props.onPlatform}
+      />
+      <ChoiceSelect
+        label="Store"
+        allLabel="All stores"
+        value={props.store}
+        choices={storeChoices(props.merchants, props.merchant)}
+        disabledText={storeDisabledText}
+        onChange={props.onStore}
+      />
+      <ChoiceSelect
+        label="Status"
+        allLabel="All statuses"
+        value={status}
+        choices={statusChoiceList()}
+        disabledText={undefined}
+        onChange={pickStatus}
+      />
+      <ChoiceSelect
+        label="Reason"
+        allLabel="All reasons"
+        value={cause}
+        choices={reasonChoices(props.reasons)}
+        disabledText={reasonDisabledText}
+        onChange={pickCause}
+      />
+      <Button variant="ghost" onClick={props.onClear}>
+        Clear filters
+      </Button>
     </section>
   );
 }

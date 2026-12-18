@@ -13,8 +13,14 @@ export type RouteChitProps = {
 export function RouteChit({ className, transform, children }: RouteChitProps) {
   return (
     <g className={className} transform={transform}>
-      <path d={tornPaper} className="fill-white" />
-      <line x1="-24" y1="-8" x2="10" y2="-8" className="stroke-slate-300" />
+      <path d={tornPaper} className="fill-foreground" />
+      <line
+        x1="-24"
+        y1="-8"
+        x2="10"
+        y2="-8"
+        className="stroke-muted-foreground"
+      />
       {children}
     </g>
   );

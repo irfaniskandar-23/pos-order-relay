@@ -74,8 +74,12 @@ export function OrdersScreen({ userId, name, role }: OrdersScreenProps) {
       <OrdersTable
         rows={[]}
         loading
+        updating={false}
         countedAt=""
         openOrder={undefined}
+        totalCount={undefined}
+        search={filters.orderId}
+        pager={null}
         onOpen={page.filters.openOrder}
       />
     );
@@ -94,22 +98,28 @@ export function OrdersScreen({ userId, name, role }: OrdersScreenProps) {
   }
   if (orders !== undefined && orders.orders.items.length > 0) {
     const listCountedAt = orders.countedAt;
+    const pager = (
+      <OrdersPager
+        page={orders.orders.page}
+        totalPages={orders.orders.totalPages}
+        totalCount={orders.orders.totalCount}
+        pageSize={filters.pageSize}
+        onPage={(next) => page.filters.goToPage(next, listCountedAt)}
+        onPageSize={(size) => page.filters.setPageSize(size, listCountedAt)}
+      />
+    );
     list = (
-      <>
-        <OrdersTable
-          rows={orders.orders.items}
-          loading={false}
-          countedAt={listCountedAt}
-          openOrder={filters.order}
-          onOpen={page.filters.openOrder}
-        />
-        <OrdersPager
-          page={orders.orders.page}
-          totalPages={orders.orders.totalPages}
-          totalCount={orders.orders.totalCount}
-          onPage={(next) => page.filters.goToPage(next, listCountedAt)}
-        />
-      </>
+      <OrdersTable
+        rows={orders.orders.items}
+        loading={false}
+        updating={page.orders.updating}
+        countedAt={listCountedAt}
+        openOrder={filters.order}
+        totalCount={orders.orders.totalCount}
+        search={filters.orderId}
+        pager={pager}
+        onOpen={page.filters.openOrder}
+      />
     );
   }
 
@@ -147,25 +157,24 @@ export function OrdersScreen({ userId, name, role }: OrdersScreenProps) {
       <Header
         account={<AccountMenu userId={userId} name={name} role={role} />}
       />
-      <StatusStrip
-        values={page.status.data}
-        loading={page.status.loading}
-        onRefresh={page.refresh}
-      />
       <main className="flex flex-col gap-6 p-6">
+        <StatusStrip
+          values={page.status.data}
+          loading={page.status.loading}
+          onRefresh={page.refresh}
+        />
         {page.wakingUp && <WakingUpNote />}
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <PageTitle
-            period={filters.period}
-            date={filters.date}
-            countedAt={countedAt}
-          />
+        <PageTitle
+          period={filters.period}
+          date={filters.date}
+          countedAt={countedAt}
+        >
           <MerchantPicker
             merchants={merchants}
             selected={filters.merchant}
             onPick={page.filters.pickMerchant}
           />
-        </div>
+        </PageTitle>
         <OrderCards
           counts={cards}
           loading={page.orders.loading}

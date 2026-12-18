@@ -48,7 +48,7 @@ One order's story for the order panel ([PRD OPS-5](../../../product/prd.md#72-op
 - **`merchant` is `null`, and `store.name` too, while the store isn't set up.** React shows "Not set up" and Grab's store ID.
 - **`reason` is the order's catalog entry**, or `null` when the order has no reason. An unknown code gets the catalog's "Unclassified" entry ([PRD CAT-2](../../../product/prd.md#75-error-catalog)).
 - **`nextTryAt` is set only while the order waits for its next try.**
-- **`syncedVersion` is the version the POS has,** from `Orders.SyncedVersion` ([data model](../../../architecture/data-model.md#dboorders)), or `null` before the POS has any. With the timeline's highest `version`, React shows "In the POS: Version 2 of 3" ([screens](2026-12-15-orders-page-screens-design.md#order-panel)).
+- **`syncedVersion` is the version the POS has,** from `Orders.SyncedVersion` ([data model](../../../architecture/data-model.md#dboorders)), or `null` before the POS has any. With the timeline's highest `version`, React shows "Version 2 of 3 synced to the POS" ([screens](2026-12-15-orders-page-screens-design.md#order-panel)).
 - **`timeline` is oldest first.** An event leaves out the fields its `type` doesn't have:
 
 | `type` | From | Fields beyond `at` and `type` |

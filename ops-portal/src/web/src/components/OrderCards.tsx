@@ -1,5 +1,6 @@
 import { OrderCard } from "@/components/OrderCard";
 import { Separator } from "@/components/ui/separator";
+import { statusWords } from "@/lib/statuses";
 
 export type CardCounts = {
   received: number;
@@ -32,6 +33,7 @@ export function OrderCards({
   if (counts !== undefined && counts.stuck > 0) {
     stuckNote = `${counts.stuck} stuck`;
   }
+  const alarm = counts !== undefined && counts.needsAttention > 0;
 
   return (
     <section
@@ -46,47 +48,52 @@ export function OrderCards({
         tone={undefined}
         note={undefined}
         selected={status.length === 0}
+        alarm={false}
         onPick={() => onPick([])}
       />
       <Separator orientation="vertical" className="h-auto" />
       <OrderCard
-        title="Sending"
+        title={statusWords.sending.word}
         loading={loading}
         count={counts?.processing}
-        description="On its way to the POS."
+        description={statusWords.sending.meaning}
         tone="sending"
         note={undefined}
         selected={isOnly(status, "processing")}
+        alarm={false}
         onPick={() => onPick(["processing"])}
       />
       <OrderCard
-        title="Retrying"
+        title={statusWords.retrying.word}
         loading={loading}
         count={counts?.retrying}
-        description="Sending failed. Trying again by itself."
+        description={statusWords.retrying.meaning}
         tone="retrying"
         note={undefined}
         selected={isOnly(status, "retrying")}
+        alarm={false}
         onPick={() => onPick(["retrying"])}
       />
       <OrderCard
-        title="In POS"
+        title={statusWords.synced.word}
         loading={loading}
         count={counts?.inPos}
-        description="Saved in the POS."
-        tone="inPos"
+        description={statusWords.synced.meaning}
+        tone="synced"
         note={undefined}
         selected={isOnly(status, "inPos")}
+        alarm={false}
         onPick={() => onPick(["inPos"])}
       />
       <OrderCard
         title="Needs attention"
         loading={loading}
         count={counts?.needsAttention}
-        description="Stopped. A person needs to check it."
-        tone="attention"
+        description="Stopped. Action required."
+        tone="stopped"
         note={stuckNote}
         selected={isOnly(status, "needsAttention")}
+        alarm={alarm}
         onPick={() => onPick(["needsAttention"])}
       />
     </section>

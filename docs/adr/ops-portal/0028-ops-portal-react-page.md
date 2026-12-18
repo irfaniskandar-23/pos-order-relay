@@ -1,7 +1,7 @@
 # ADR-0028: Ops portal: the React page's build, code layout and calls to the API
 
 - **Status:** Accepted
-- **Date:** 2026-12-15. Revised 2026-12-15: the look and the parts come from shadcn/ui (§9), and the header's version is the commit (§2).
+- **Date:** 2026-12-15. Revised 2026-12-15: the look and the parts come from shadcn/ui (§9), and the header's version is the commit (§2). Revised 2026-12-17: shadcn/ui's CLI runs from its pinned version, Claude Code gets shadcn/ui's skill, the look follows the design canvas, the font is Inter, with one look in every column (§9), and a new list loads behind the old one (§4). Revised 2026-12-18: the skill's copy keeps only the files that apply here (§9).
 - **Deciders:** Project owner
 
 ## Context
@@ -52,6 +52,7 @@ Microsoft's React and ASP.NET Core template does this ([Learn](https://learn.mic
 - **`useApi`, built on React's `useEffect`, makes a call once after the screen first draws**, and again only when its input changes or Refresh is pressed. It holds loading, error and data, and cancels the call when the screen goes away.
 - **A call gives up after 2 minutes** (`AbortSignal.timeout`), so the page can show the timeout error ([screens](../../superpowers/ops-portal/specs/2026-12-15-orders-page-screens-design.md#errors)).
 - **Nothing is cached.** Closing an order panel keeps the list already on screen. Opening one fetches it fresh. Refresh fetches the cards and rows again and replaces them.
+- **A new list loads behind the old one.** When a filter, the page or its size changes, `useOrders` keeps the last cards and rows on screen until the new ones arrive, and the table dims if that takes longer than 0.3 s. Grey bars are for the first load only, so the page never blanks out between pages ([screens](../../superpowers/ops-portal/specs/2026-12-15-orders-page-screens-design.md#table)).
 - **No retries and no refetch on returning to the tab.** In development, React's Strict Mode runs the first call twice on purpose. That doesn't happen in the production build ([React](https://react.dev/reference/react/StrictMode)).
 
 ### 5. Filters and the open order live in the URL, through a small hook
@@ -96,12 +97,18 @@ ops-portal/src/web/src/
 
 ### 9. The look and every part come from shadcn/ui
 
-- **shadcn/ui's CLI copies each part's code into `src/components/ui/`**, where it's ours to change ([shadcn/ui: Vite](https://ui.shadcn.com/docs/installation/vite)). A part is added when a screen first needs it, with `npx shadcn@latest add <name>`.
+- **shadcn/ui's CLI copies each part's code into `src/components/ui/`**, where it's ours to change ([shadcn/ui: Vite](https://ui.shadcn.com/docs/installation/vite)). A part is added when a screen first needs it, with `npx shadcn add <name>`.
+- **The CLI always runs from the version `package-lock.json` pins**, as `npx shadcn`, never `npx shadcn@latest`, which fetches whatever npm holds that day. It's updated like any other package.
 - **Its parts are built on Radix**, which handles the keyboard and screen readers for the dropdown, the order panel and the menu, **and styled with Tailwind CSS**, through its Vite plugin.
-- **`shadcn init` set it up with the Radix base and the Nova preset:** Lucide icons and the Geist font, bundled into the page and never loaded from another site. [`components.json`](../../../ops-portal/src/web/components.json) records the choice.
-- **The design canvas was a prototype.** It sets the layout and the words in the [screens spec](../../superpowers/ops-portal/specs/2026-12-15-orders-page-screens-design.md). The look is shadcn/ui's.
+- **`shadcn init` set it up with the Radix base and the Nova preset**, with Lucide icons. [`components.json`](../../../ops-portal/src/web/components.json) records the choice.
+- **The font is Inter, from its official file**, `InterVariable.woff2` v4.1 ([rsms.me/inter](https://rsms.me/inter/)), committed in `src/assets/fonts/` with its OFL-1.1 licence, SHA-256 `693b77d4f32ee9b8bfc995589b5fad5e99adf2832738661f5402f9978429a8e3`. It's bundled into the page, never loaded from another site. **Every column reads as one font.** IDs, times and counts turn on only even-width digits (`tabular-nums`), never alternate letter shapes, which read as a second font next to plain text.
+- **The design canvas sets the layout, the words and the look.** The layout and the words are in the [screens spec](../../superpowers/ops-portal/specs/2026-12-15-orders-page-screens-design.md). Its colours are mapped onto shadcn/ui's variables in `index.css`, and the status colours are named variables used through `Badge` variants ([redesign spec](../../superpowers/ops-portal/specs/2026-12-17-portal-redesign-design.md)).
 - **`components/ui/` and `lib/utils.ts` stay where the CLI writes them**, so `shadcn add` keeps working. ESLint and Prettier check them, but the [React code style](../../../.claude/rules/react-code-style.md) doesn't apply to them. Our own components use them.
 - **Imports name `src/` as `@/`**, set in both tsconfigs and `vite.config.ts`, as the install needs.
+- **Claude Code gets shadcn/ui's own skill**, copied into [`ops-portal/src/web/.claude/skills/shadcn/`](../../../ops-portal/src/web/.claude/skills/shadcn/SKILL.md) with `npx skills add shadcn-ui/ui --skill shadcn -p -a claude-code --copy` ([shadcn/ui: Skills](https://ui.shadcn.com/docs/skills)). `skills-lock.json` records its source and commit. ESLint and Prettier skip it.
+- **Our copy changes two things the skills.sh audits flagged** ([Socket](https://skills.sh/shadcn-ui/ui/shadcn/security/socket), [Snyk](https://skills.sh/shadcn-ui/ui/shadcn/security/snyk)): it runs no command by itself when it loads, and it pre-approves no shadcn command, so each one still asks first. `npx skills update` brings both back, so they're made again after an update.
+- **Our copy keeps only the files that apply here:** `SKILL.md`, `cli.md`, `customization.md` and the base-vs-radix, composition, forms, icons and styling rules. It drops what this page never uses: OpenAI's agent settings, shadcn's own evals and icons, and the guides for the MCP server, registries, chat screens, the UI SDK base and building a design system from a DESIGN.md, with their sample code, the links to them and the description's mention of them. `npx skills update` brings those back too, so they're removed again after an update.
+- **The shadcn MCP server isn't used.** The CLI searches and adds parts the same way and needs nothing set up ([shadcn/ui: MCP](https://ui.shadcn.com/docs/mcp)).
 
 ## Options considered
 

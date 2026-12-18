@@ -70,6 +70,7 @@ export function PeriodPicker({
     laterDays = { after: asDay(malaysianDate(countedAt)) };
   }
   const hasDate = date !== undefined;
+  const isSet = period !== "today" || hasDate;
 
   function choose(choice: string) {
     if (choice === pickADate) {
@@ -94,10 +95,19 @@ export function PeriodPicker({
       <PopoverAnchor asChild>
         <div>
           <Select value={value} onValueChange={choose}>
-            <SelectTrigger aria-label="Period" className="w-48">
-              <SelectValue />
+            <SelectTrigger
+              aria-label="Period"
+              data-set={isSet}
+              className="w-auto"
+            >
+              <span className="text-muted-foreground" aria-hidden="true">
+                Period ·
+              </span>
+              <span className="font-semibold">
+                <SelectValue />
+              </span>
             </SelectTrigger>
-            <SelectContent>
+            <SelectContent position="popper">
               <SelectItem value="lastHour">Last hour</SelectItem>
               <SelectItem value="today">Today</SelectItem>
               <SelectItem value="yesterday">Yesterday</SelectItem>

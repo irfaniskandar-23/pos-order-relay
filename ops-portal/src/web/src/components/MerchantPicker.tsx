@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { CheckIcon, ChevronsUpDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import {
   Command,
   CommandEmpty,
@@ -84,18 +85,27 @@ export function MerchantPicker({
   }
   const allSelected = selected === undefined;
   const notSetUpSelected = selected === notSetUp;
+  const label = selectedLabel(merchants, selected);
+  let look = "";
+  if (!allSelected) {
+    look = "border-primary bg-selection hover:bg-selection border-2 px-[9px]";
+  }
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
           variant="outline"
+          size="lg"
           role="combobox"
           aria-expanded={open}
-          aria-label="Merchant"
-          className="w-80 justify-between"
+          aria-label={`Merchant, ${label}`}
+          className={cn("max-w-full justify-between gap-2", look)}
         >
-          <span className="truncate">{selectedLabel(merchants, selected)}</span>
+          <span className="truncate text-base">
+            <span className="text-muted-foreground">Merchant</span> ·{" "}
+            <span className="font-semibold">{label}</span>
+          </span>
           <ChevronsUpDown className="opacity-50" />
         </Button>
       </PopoverTrigger>
