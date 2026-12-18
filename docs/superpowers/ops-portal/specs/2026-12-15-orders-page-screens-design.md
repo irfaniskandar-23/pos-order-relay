@@ -18,7 +18,7 @@ Support agents first, then the engineer who is admin, then portfolio reviewers, 
 - **One word per meaning.** The [status words](#statuses) are used on the cards, in the table, in the filters, in the panel and on the landing page. Nothing else uses them. The page says "attempt", never "try"; the API's field names (`tryCount`, `tryNumber`, `nextTryAt`) stay as they are.
 - **Times are Malaysia time, 12-hour:** "1:02 PM". Outside today, with the day: "Sun 14 Dec, 1:02 PM". The order panel adds seconds, "2:37:04 PM", because attempts are seconds apart. The header says "Malaysia time (UTC+8)" once, so no time repeats it.
 - **Platform codes are mapped to names only in React.** The API sends `grab`; the page shows "GrabFood". An unknown code is shown as it is.
-- **A filled colour means status:** blue Sending, amber Retrying, green Synced, red Needs attention. **A blue outline means selected or focused.**
+- **A filled colour means status, in light and dark mode:** blue Sending, amber Retrying, green Synced, red Needs attention. **A blue outline means selected or focused.**
 - **Motion is short and stops for "reduce motion".** Every animation has a still version.
 - **Personal data is never placeholder text.** Examples use `name@example.com`.
 
@@ -53,7 +53,7 @@ React calls `GET /api/me` first. It reads app settings only, so it never wakes t
 ### Header
 
 - **Left:** the Order Relay mark and name, and an "Ops" tag.
-- **Right:** "Malaysia time (UTC+8)", the version (the deployed commit's short hash, [ADR-0028 §2](../../../adr/ops-portal/0028-ops-portal-react-page.md#2-the-page-is-a-javascript-project-in-the-solution-and-publish-puts-it-in-wwwroot)), and the **account button**: an outlined pill with the initials, the e-mail, the role ("Admin" or "Reviewer") and a chevron, so it reads as a menu like the page's others.
+- **Right:** "Malaysia time (UTC+8)", the version (the deployed commit's short hash, [ADR-0028 §2](../../../adr/ops-portal/0028-ops-portal-react-page.md#2-the-page-is-a-javascript-project-in-the-solution-and-publish-puts-it-in-wwwroot)), the **mode button**, a moon (a sun in dark mode) that switches between light and dark with one click ([dark mode spec](2026-12-18-dark-mode-design.md#1-a-moon-button-in-the-header-picks-the-mode)), and the **account button**: an outlined pill with the initials, the e-mail, the role ("Admin" or "Reviewer") and a chevron, so it reads as a menu like the page's others.
 - **The account menu** shows the e-mail, the role's name and **Sign out** with its icon, a link to `/.auth/logout?post_logout_redirect_uri=/`. Nothing is built for sign-out; App Service does it. The menu doesn't explain what a role can do: a limit is explained where someone meets it, such as "Customer details are hidden for your role" beside hidden order data.
 - The name comes from `/api/me` ([contract](2026-12-12-ops-portal-api-contract-design.md)). Roles still come from the provider ID, never the e-mail.
 

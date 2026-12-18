@@ -5,7 +5,7 @@ import { OrderRoute } from "@/components/OrderRoute";
 /** What a visitor who isn't signed in sees (screens spec, Landing page). */
 export function LandingScreen() {
   return (
-    <div className="flex min-h-screen flex-col dark bg-background text-foreground">
+    <div className="flex min-h-screen flex-col ink bg-background text-foreground">
       <LandingHeader />
       <main className="mx-auto grid w-full max-w-6xl flex-1 items-center gap-12 px-6 py-16 md:grid-cols-2">
         <div className="flex flex-col gap-6">

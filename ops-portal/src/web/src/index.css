@@ -11,7 +11,7 @@
   font-display: swap;
 }
 
-@custom-variant dark (&:is(.dark *));
+@custom-variant dark (&:is(.dark *, .ink *));
 
 @theme inline {
   --font-heading: var(--font-sans);
@@ -59,6 +59,7 @@
   --color-status-stopped-border: var(--status-stopped-border);
   --color-status-stuck: var(--status-stuck);
   --color-status-stuck-foreground: var(--status-stuck-foreground);
+  --color-header-line: var(--header-line);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -89,6 +90,7 @@
   --input: #878e9a;
   --ring: #3b5bdb;
   --selection: #f7f9ff;
+  --header-line: transparent;
   --status-sending: #eef2ff;
   --status-sending-foreground: #2f4ab8;
   --status-retrying: #fff6e5;
@@ -116,8 +118,57 @@
   --sidebar-ring: oklch(0.708 0 0);
 }
 
-/* The ink of the header and the landing band; status colours keep their light values. */
+/* Dark mode, picked in the header (dark mode spec, decision 2). */
 .dark {
+  --background: #171f2e;
+  --foreground: #e8eaee;
+  --card: #1f2937;
+  --card-foreground: #e8eaee;
+  --popover: #273246;
+  --popover-foreground: #e8eaee;
+  --primary: #8ea2fb;
+  --primary-foreground: #111827;
+  --secondary: #2a3548;
+  --secondary-foreground: #e8eaee;
+  --muted: #2a3548;
+  --muted-foreground: #a7b0bd;
+  --accent: #2a3548;
+  --accent-foreground: #e8eaee;
+  --destructive: #f97066;
+  --border: #2e384a;
+  --input: #737e90;
+  --ring: #8ea2fb;
+  --selection: #1d2847;
+  --header-line: #374151;
+  --status-sending: #1e2852;
+  --status-sending-foreground: #aab9fd;
+  --status-retrying: #3a2a12;
+  --status-retrying-foreground: #f8c56b;
+  --status-synced: #133524;
+  --status-synced-foreground: #7fdca6;
+  --status-stopped: #3d1715;
+  --status-stopped-foreground: #fca29b;
+  --status-stopped-border: #6b2a25;
+  --status-stuck: #d92d20;
+  --status-stuck-foreground: #ffffff;
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --sidebar: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.556 0 0);
+}
+
+/* The header and landing band's ink, the same in both modes (dark mode spec, decision 3). */
+.ink {
+  color-scheme: dark;
   --background: #111827;
   --foreground: #ffffff;
   --card: #1f2937;
@@ -149,6 +200,18 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
+  --selection: #f7f9ff;
+  --status-sending: #eef2ff;
+  --status-sending-foreground: #2f4ab8;
+  --status-retrying: #fff6e5;
+  --status-retrying-foreground: #93510a;
+  --status-synced: #ecf7f0;
+  --status-synced-foreground: #1b7342;
+  --status-stopped: #fef3f2;
+  --status-stopped-foreground: #b42318;
+  --status-stopped-border: #f7d4d0;
+  --status-stuck: #d92d20;
+  --status-stuck-foreground: #ffffff;
 }
 
 @layer base {

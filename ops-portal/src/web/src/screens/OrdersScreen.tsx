@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useTheme } from "next-themes";
 import { AccountMenu } from "@/components/AccountMenu";
 import {
   FiltersBar,
@@ -6,6 +7,7 @@ import {
   type FilterReason,
 } from "@/components/FiltersBar";
 import { Header } from "@/components/Header";
+import { ModeButton } from "@/components/ModeButton";
 import {
   MerchantPicker,
   type PickerMerchant,
@@ -36,6 +38,7 @@ export type OrdersScreenProps = {
 /** The orders page (screens spec, The orders page). */
 export function OrdersScreen({ userId, name, role }: OrdersScreenProps) {
   const page = useOrdersPage();
+  const { resolvedTheme, setTheme } = useTheme();
   const filters = page.filters.filters;
 
   let countedAt: string | undefined = undefined;
@@ -156,6 +159,7 @@ export function OrdersScreen({ userId, name, role }: OrdersScreenProps) {
   return (
     <div className="min-h-screen">
       <Header
+        modeButton={<ModeButton showing={resolvedTheme} onPick={setTheme} />}
         account={<AccountMenu userId={userId} name={name} role={role} />}
       />
       <main className="flex flex-col gap-6 p-6">
@@ -224,7 +228,7 @@ export function OrdersScreen({ userId, name, role }: OrdersScreenProps) {
         onTryAgain={page.panel.refresh}
       />
       <RerunDialog {...page.rerun.dialog} />
-      <Toaster position="top-center" theme="light" />
+      <Toaster position="top-center" />
     </div>
   );
 }

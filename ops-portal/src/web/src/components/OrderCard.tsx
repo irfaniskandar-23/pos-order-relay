@@ -17,7 +17,7 @@ export type OrderCardProps = {
   onPick: () => void;
 };
 
-/** One card: a count, what it means for a person, and a press that filters the table (screens spec, Cards). */
+/** One card: a count, its meaning, and a press that filters the table (screens spec, Cards; dark mode spec, decision 4). */
 export function OrderCard({
   title,
   count,
@@ -61,7 +61,7 @@ export function OrderCard({
 
   return (
     <Button
-      variant="outline"
+      variant="secondary"
       aria-pressed={selected}
       onClick={onPick}
       className={cn(

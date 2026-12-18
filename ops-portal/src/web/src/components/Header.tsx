@@ -4,15 +4,16 @@ import { Badge } from "@/components/ui/badge";
 import { appVersion } from "@/lib/version";
 
 export type HeaderProps = {
+  modeButton: ReactNode;
   account: ReactNode;
 };
 
-/** The page's top row: the portal's name, the clock's time zone, the version and the account (screens spec, Header). */
-export function Header({ account }: HeaderProps) {
+/** The page's top row: the portal's name, the clock's time zone, the version, the mode and the account (screens spec, Header). */
+export function Header({ modeButton, account }: HeaderProps) {
   const version = appVersion();
 
   return (
-    <header className="dark bg-background text-foreground flex items-center justify-between gap-4 px-6 py-3">
+    <header className="ink bg-background text-foreground border-header-line flex items-center justify-between gap-4 border-b px-6 py-3">
       <div className="flex items-center gap-2">
         <span className="bg-foreground text-background flex size-7 items-center justify-center rounded-lg">
           <Waypoints className="size-4" aria-hidden="true" />
@@ -27,6 +28,7 @@ export function Header({ account }: HeaderProps) {
         <span className="text-muted-foreground hidden md:inline">
           {version}
         </span>
+        {modeButton}
         {account}
       </div>
     </header>

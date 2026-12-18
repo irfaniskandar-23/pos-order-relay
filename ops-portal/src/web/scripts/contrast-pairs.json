@@ -1,0 +1,443 @@
+[
+  {
+    "colour": "--foreground",
+    "on": "--background",
+    "min": 4.5,
+    "in": ["light", "dark"],
+    "where": "Text on the page"
+  },
+  {
+    "colour": "--muted-foreground",
+    "on": "--background",
+    "min": 4.5,
+    "in": ["light", "dark"],
+    "where": "Hints and labels on the page"
+  },
+  {
+    "colour": "--foreground",
+    "on": "--card",
+    "min": 4.5,
+    "in": ["light", "dark"],
+    "where": "Text on cards and panels"
+  },
+  {
+    "colour": "--muted-foreground",
+    "on": "--card",
+    "min": 4.5,
+    "in": ["light", "dark"],
+    "where": "Hints and labels on cards and panels"
+  },
+  {
+    "colour": "--foreground",
+    "on": "--popover",
+    "min": 4.5,
+    "in": ["light", "dark"],
+    "where": "Text on menus, the order panel and dialogs"
+  },
+  {
+    "colour": "--muted-foreground",
+    "on": "--popover",
+    "min": 4.5,
+    "in": ["light", "dark"],
+    "where": "Hints and labels on menus, the order panel and dialogs"
+  },
+  {
+    "colour": "--foreground",
+    "on": "--muted",
+    "min": 4.5,
+    "in": ["light", "dark"],
+    "where": "Text on hover and disabled fills"
+  },
+  {
+    "colour": "--muted-foreground",
+    "on": "--muted",
+    "min": 4.5,
+    "in": ["light", "dark"],
+    "where": "Hints and labels on hover and disabled fills"
+  },
+  {
+    "colour": "--foreground",
+    "on": "--selection",
+    "min": 4.5,
+    "in": ["light", "dark"],
+    "where": "Text on a selected card, filter or row"
+  },
+  {
+    "colour": "--muted-foreground",
+    "on": "--selection",
+    "min": 4.5,
+    "in": ["light", "dark"],
+    "where": "Hints and labels on a selected card, filter or row"
+  },
+  {
+    "colour": "--primary",
+    "on": "--background",
+    "min": 4.5,
+    "in": ["light", "dark"],
+    "where": "Blue text on the page"
+  },
+  {
+    "colour": "--primary",
+    "on": "--card",
+    "min": 4.5,
+    "in": ["light", "dark"],
+    "where": "Blue text on cards and panels"
+  },
+  {
+    "colour": "--primary",
+    "on": "--popover",
+    "min": 4.5,
+    "in": ["light", "dark"],
+    "where": "Blue text on menus, the order panel and dialogs"
+  },
+  {
+    "colour": "--destructive",
+    "on": "--background",
+    "min": 4.5,
+    "in": ["light", "dark"],
+    "where": "Red text on the page"
+  },
+  {
+    "colour": "--destructive",
+    "on": "--card",
+    "min": 4.5,
+    "in": ["light", "dark"],
+    "where": "Red text on cards and panels"
+  },
+  {
+    "colour": "--destructive",
+    "on": "--popover",
+    "min": 4.5,
+    "in": ["light", "dark"],
+    "where": "Red text on menus, the order panel and dialogs"
+  },
+  {
+    "colour": "--primary-foreground",
+    "on": "--primary",
+    "min": 4.5,
+    "in": ["light", "dark"],
+    "where": "Text on a main button"
+  },
+  {
+    "colour": "--ring",
+    "on": "--background",
+    "min": 3,
+    "in": ["light", "dark"],
+    "where": "The focus ring on the page"
+  },
+  {
+    "colour": "--ring",
+    "on": "--card",
+    "min": 3,
+    "in": ["light", "dark"],
+    "where": "The focus ring on cards and panels"
+  },
+  {
+    "colour": "--ring",
+    "on": "--popover",
+    "min": 3,
+    "in": ["light", "dark"],
+    "where": "The focus ring on menus, the order panel and dialogs"
+  },
+  {
+    "colour": "--primary",
+    "on": "--background",
+    "min": 3,
+    "in": ["light", "dark"],
+    "where": "The selected outline against the page"
+  },
+  {
+    "colour": "--primary",
+    "on": "--card",
+    "min": 3,
+    "in": ["light", "dark"],
+    "where": "The selected outline against cards and panels"
+  },
+  {
+    "colour": "--primary",
+    "on": "--selection",
+    "min": 3,
+    "in": ["light", "dark"],
+    "where": "The selected outline against a selected card, filter or row"
+  },
+  {
+    "colour": "--input",
+    "on": "--background",
+    "min": 3,
+    "in": ["light", "dark"],
+    "where": "A control's edge on the page"
+  },
+  {
+    "colour": "--input",
+    "on": "--card",
+    "min": 3,
+    "in": ["light", "dark"],
+    "where": "A control's edge on cards and panels"
+  },
+  {
+    "colour": "--input",
+    "on": "--popover",
+    "min": 3,
+    "in": ["light", "dark"],
+    "where": "A control's edge on menus, the order panel and dialogs"
+  },
+  {
+    "colour": "--input",
+    "on": "--selection",
+    "min": 3,
+    "in": ["light", "dark"],
+    "where": "A control's edge on a selected card, filter or row"
+  },
+  {
+    "colour": "--status-sending-foreground",
+    "on": "--status-sending",
+    "min": 4.5,
+    "in": ["light", "dark"],
+    "where": "The Sending pill"
+  },
+  {
+    "colour": "--status-sending-foreground",
+    "on": "--card",
+    "min": 3,
+    "in": ["light", "dark"],
+    "where": "The Sending icon on cards"
+  },
+  {
+    "colour": "--status-sending-foreground",
+    "on": "--popover",
+    "min": 3,
+    "in": ["light", "dark"],
+    "where": "The Sending icon in menus"
+  },
+  {
+    "colour": "--status-retrying-foreground",
+    "on": "--status-retrying",
+    "min": 4.5,
+    "in": ["light", "dark"],
+    "where": "The Retrying pill"
+  },
+  {
+    "colour": "--status-retrying-foreground",
+    "on": "--card",
+    "min": 3,
+    "in": ["light", "dark"],
+    "where": "The Retrying icon on cards"
+  },
+  {
+    "colour": "--status-retrying-foreground",
+    "on": "--popover",
+    "min": 3,
+    "in": ["light", "dark"],
+    "where": "The Retrying icon in menus"
+  },
+  {
+    "colour": "--status-synced-foreground",
+    "on": "--status-synced",
+    "min": 4.5,
+    "in": ["light", "dark"],
+    "where": "The Synced pill"
+  },
+  {
+    "colour": "--status-synced-foreground",
+    "on": "--card",
+    "min": 3,
+    "in": ["light", "dark"],
+    "where": "The Synced icon on cards"
+  },
+  {
+    "colour": "--status-synced-foreground",
+    "on": "--popover",
+    "min": 3,
+    "in": ["light", "dark"],
+    "where": "The Synced icon in menus"
+  },
+  {
+    "colour": "--status-stopped-foreground",
+    "on": "--status-stopped",
+    "min": 4.5,
+    "in": ["light", "dark"],
+    "where": "The Stopped pill"
+  },
+  {
+    "colour": "--status-stopped-foreground",
+    "on": "--card",
+    "min": 3,
+    "in": ["light", "dark"],
+    "where": "The Stopped icon on cards"
+  },
+  {
+    "colour": "--status-stopped-foreground",
+    "on": "--popover",
+    "min": 3,
+    "in": ["light", "dark"],
+    "where": "The Stopped icon in menus"
+  },
+  {
+    "colour": "--status-stuck-foreground",
+    "on": "--status-stuck",
+    "min": 4.5,
+    "in": ["light", "dark"],
+    "where": "The Stuck pill"
+  },
+  {
+    "colour": "--foreground",
+    "on": "--status-stopped",
+    "min": 4.5,
+    "in": ["light", "dark"],
+    "where": "Text on the Needs attention card"
+  },
+  {
+    "colour": "--muted-foreground",
+    "on": "--status-stopped",
+    "min": 4.5,
+    "in": ["light", "dark"],
+    "where": "Hints on the Needs attention card"
+  },
+  {
+    "colour": "--foreground",
+    "on": {
+      "colour": "--input",
+      "alpha": 0.3,
+      "over": "--card"
+    },
+    "min": 4.5,
+    "in": ["dark"],
+    "where": "Text in a field or outline button on a card"
+  },
+  {
+    "colour": "--muted-foreground",
+    "on": {
+      "colour": "--input",
+      "alpha": 0.3,
+      "over": "--card"
+    },
+    "min": 4.5,
+    "in": ["dark"],
+    "where": "A placeholder in a field on a card"
+  },
+  {
+    "colour": "--foreground",
+    "on": {
+      "colour": "--input",
+      "alpha": 0.5,
+      "over": "--card"
+    },
+    "min": 4.5,
+    "in": ["dark"],
+    "where": "Text in a hovered outline button on a card"
+  },
+  {
+    "colour": "--foreground",
+    "on": {
+      "colour": "--input",
+      "alpha": 0.3,
+      "over": "--background"
+    },
+    "min": 4.5,
+    "in": ["dark"],
+    "where": "Text in a field or outline button on the page"
+  },
+  {
+    "colour": "--muted-foreground",
+    "on": {
+      "colour": "--input",
+      "alpha": 0.3,
+      "over": "--background"
+    },
+    "min": 4.5,
+    "in": ["dark"],
+    "where": "A placeholder in a field on the page"
+  },
+  {
+    "colour": "--foreground",
+    "on": {
+      "colour": "--input",
+      "alpha": 0.5,
+      "over": "--background"
+    },
+    "min": 4.5,
+    "in": ["dark"],
+    "where": "Text in a hovered outline button on the page"
+  },
+  {
+    "colour": "--foreground",
+    "on": "--background",
+    "min": 4.5,
+    "in": ["ink"],
+    "where": "Text on the band"
+  },
+  {
+    "colour": "--muted-foreground",
+    "on": "--background",
+    "min": 4.5,
+    "in": ["ink"],
+    "where": "Grey text on the band"
+  },
+  {
+    "colour": "--input",
+    "on": "--background",
+    "min": 3,
+    "in": ["ink"],
+    "where": "The account pill's edge on the band"
+  },
+  {
+    "colour": "--ring",
+    "on": "--background",
+    "min": 3,
+    "in": ["ink"],
+    "where": "The focus ring on the band"
+  },
+  {
+    "colour": "--background",
+    "on": "--foreground",
+    "min": 3,
+    "in": ["ink"],
+    "where": "The mark on its white tile"
+  },
+  {
+    "colour": "--foreground",
+    "on": {
+      "colour": "--input",
+      "alpha": 0.3,
+      "over": "--background"
+    },
+    "min": 4.5,
+    "in": ["ink"],
+    "where": "Text in the account pill"
+  },
+  {
+    "colour": "--input",
+    "on": "--foreground",
+    "min": 4.5,
+    "in": ["ink"],
+    "where": "Received on a landing chit"
+  },
+  {
+    "colour": "--status-sending-foreground",
+    "on": "--foreground",
+    "min": 4.5,
+    "in": ["ink"],
+    "where": "Sending on a landing chit"
+  },
+  {
+    "colour": "--status-retrying-foreground",
+    "on": "--foreground",
+    "min": 4.5,
+    "in": ["ink"],
+    "where": "Retrying on a landing chit"
+  },
+  {
+    "colour": "--status-synced-foreground",
+    "on": "--foreground",
+    "min": 4.5,
+    "in": ["ink"],
+    "where": "Synced on a landing chit"
+  },
+  {
+    "colour": "--status-retrying-foreground",
+    "on": "--status-retrying",
+    "min": 3,
+    "in": ["ink"],
+    "where": "The retry ring on the landing page"
+  }
+]
