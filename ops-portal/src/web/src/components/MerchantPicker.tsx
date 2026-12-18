@@ -55,7 +55,7 @@ function selectedLabel(
   return merchantLabel(merchant);
 }
 
-/** Picks the merchant that scopes the whole page; searched in the browser, no counts (screens spec). */
+/** Picks the merchant that scopes the whole page; searched in the browser, no counts (screens spec; dark mode spec, decision 4). */
 export function MerchantPicker({
   merchants,
   selected,
@@ -86,8 +86,10 @@ export function MerchantPicker({
   const allSelected = selected === undefined;
   const notSetUpSelected = selected === notSetUp;
   const label = selectedLabel(merchants, selected);
+  let variant: "outline" | "secondary" = "outline";
   let look = "";
   if (!allSelected) {
+    variant = "secondary";
     look = "border-primary bg-selection hover:bg-selection border-2 px-[9px]";
   }
 
@@ -95,7 +97,7 @@ export function MerchantPicker({
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
-          variant="outline"
+          variant={variant}
           size="lg"
           role="combobox"
           aria-expanded={open}

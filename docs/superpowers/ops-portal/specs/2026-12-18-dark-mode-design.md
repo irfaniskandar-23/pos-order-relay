@@ -123,6 +123,7 @@ Claude's calls; none needed the owner.
 - **Toast:** follows the mode ([decision 1](#1-a-moon-button-in-the-header-picks-the-mode)).
 - **Waking up, the errors, no access and the crash screen:** their icons and words already use theme colours, so they follow the mode with no change.
 - **The browser's own parts** (scrollbars, built-in controls) follow the mode through `color-scheme` ([MDN](https://developer.mozilla.org/en-US/docs/Web/CSS/color-scheme)). `next-themes` sets it on `<html>`, and `.ink` sets it for the band.
+- **A button that sets its own colours uses shadcn's `secondary` variant,** found in the Chrome walk. `outline` adds `dark:bg-input/30` and `dark:border-input`, which outrank the part's own colours in dark mode, so the cards lost their alarm fill and picked outline, and the merchant picker its picked look. `secondary` has no `dark:` colours, and its words are `--foreground` in every set.
 
 ### 5. Proof: a contrast check in the build, and a walk through in Chrome
 
