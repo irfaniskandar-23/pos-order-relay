@@ -93,6 +93,15 @@ export const toneText: Record<Tone, string> = {
   stuck: "text-status-stopped-foreground",
 };
 
+/** An icon coloured by its stroke, so a highlighted list row, which recolours text, leaves it alone. */
+export const toneStroke: Record<Tone, string> = {
+  sending: "stroke-status-sending-foreground",
+  retrying: "stroke-status-retrying-foreground",
+  synced: "stroke-status-synced-foreground",
+  stopped: "stroke-status-stopped-foreground",
+  stuck: "stroke-status-stopped-foreground",
+};
+
 /** One word per order, the same on cards, rows, filters and the panel (screens spec, Statuses). */
 export function statusWord(status: string, isStuck: boolean): StatusWord {
   if (isStuck) {
@@ -124,16 +133,34 @@ export function statusWord(status: string, isStuck: boolean): StatusWord {
   };
 }
 
-/** The status filter's choices, in the spec's order; each value is one `GET /api/orders` status. */
+export type StatusChoice = {
+  value: string;
+  label: string;
+  icon: LucideIcon;
+  tone: Tone;
+};
+
+function choiceOf(value: string, word: StatusWord): StatusChoice {
+  return { value, label: word.word, icon: word.icon, tone: word.tone };
+}
+
+const needsAttention: StatusWord = {
+  word: "Needs attention",
+  tone: "stopped",
+  icon: CircleExclamationPoint,
+  meaning: "Stopped. Action required.",
+};
+
+/** The status filter's choices in the spec's order, each with its pill's icon; each value is one `GET /api/orders` status. */
 export const statusChoices = [
-  { value: "processing", label: statusWords.sending.word },
-  { value: "retrying", label: statusWords.retrying.word },
-  { value: "inPos", label: statusWords.synced.word },
-  { value: "needsAttention", label: "Needs attention" },
-  { value: "FAILED", label: statusWords.failed.word },
-  { value: "REJECTED", label: statusWords.rejected.word },
-  { value: "REQUIRE_SETUP", label: statusWords.setupRequired.word },
-  { value: "stuck", label: statusWords.stuck.word },
+  choiceOf("processing", statusWords.sending),
+  choiceOf("retrying", statusWords.retrying),
+  choiceOf("inPos", statusWords.synced),
+  choiceOf("needsAttention", needsAttention),
+  choiceOf("FAILED", statusWords.failed),
+  choiceOf("REJECTED", statusWords.rejected),
+  choiceOf("REQUIRE_SETUP", statusWords.setupRequired),
+  choiceOf("stuck", statusWords.stuck),
 ];
 
 const reasonStatuses = [

@@ -14,6 +14,7 @@ const all = "all";
 export type Choice = {
   value: string;
   label: string;
+  icon: ReactNode;
   separatorBefore: boolean;
   indented: boolean;
 };
@@ -65,6 +66,7 @@ export function ChoiceSelect({
     }
     items.push(
       <SelectItem key={choice.value} value={choice.value} className={className}>
+        {choice.icon}
         {choice.label}
       </SelectItem>,
     );
@@ -76,7 +78,7 @@ export function ChoiceSelect({
         <span className="text-muted-foreground" aria-hidden="true">
           {label} ·
         </span>
-        <span className="font-semibold">
+        <span className="font-semibold *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5">
           <SelectValue placeholder={disabledText} />
         </span>
       </SelectTrigger>
