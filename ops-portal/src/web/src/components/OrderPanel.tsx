@@ -62,8 +62,7 @@ export function OrderPanel({
   onTryAgain,
 }: OrderPanelProps) {
   let title: ReactNode = "Order";
-  let description = "";
-  let copyId: ReactNode = null;
+  let description: ReactNode = <SheetDescription />;
   let body: ReactNode = (
     <div className="flex flex-col gap-3 px-4">
       <Skeleton className="h-16 w-full" />
@@ -73,13 +72,21 @@ export function OrderPanel({
 
   if (!loading && notFound) {
     title = "Order not found";
-    description =
-      "This order isn't in the relay. Check the link, or close the panel and search again.";
+    description = (
+      <SheetDescription>
+        This order isn't in the relay. Check the link, or close the panel and
+        search again.
+      </SheetDescription>
+    );
     body = null;
   }
   if (!loading && !notFound && order === undefined) {
     title = "We couldn't load this order";
-    description = "Check your internet connection, then try again.";
+    description = (
+      <SheetDescription>
+        Check your internet connection, then try again.
+      </SheetDescription>
+    );
     body = (
       <div className="px-4">
         <Button onClick={onTryAgain}>Try again</Button>
@@ -109,14 +116,27 @@ export function OrderPanel({
         </span>
       </>
     );
-    description = `Platform order ID ${order.platformOrderId}`;
-    copyId = (
-      <CopyButton
-        key={order.platformOrderId}
-        label="Copy ID"
-        text={order.platformOrderId}
-        size="xs"
-      />
+    description = (
+      <div className="flex flex-col gap-0.5 pt-1.5">
+        <span aria-hidden="true" className="text-muted-foreground text-xs">
+          Platform order ID
+        </span>
+        <div className="flex items-center gap-1">
+          <SheetDescription>
+            <span className="sr-only">Platform order ID </span>
+            <span className="text-foreground font-medium tabular-nums">
+              {order.platformOrderId}
+            </span>
+          </SheetDescription>
+          <CopyButton
+            key={order.platformOrderId}
+            label="Copy"
+            text={order.platformOrderId}
+            size="xs"
+            variant="ghost"
+          />
+        </div>
+      </div>
     );
     body = (
       <OrderPanelBody
@@ -142,12 +162,7 @@ export function OrderPanel({
       >
         <SheetHeader>
           <SheetTitle className="flex items-center gap-2">{title}</SheetTitle>
-          <div className="flex items-center gap-2">
-            <SheetDescription className="tabular-nums">
-              {description}
-            </SheetDescription>
-            {copyId}
-          </div>
+          {description}
         </SheetHeader>
         {body}
       </SheetContent>

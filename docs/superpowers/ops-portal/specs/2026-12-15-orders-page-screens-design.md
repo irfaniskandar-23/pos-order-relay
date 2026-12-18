@@ -120,7 +120,8 @@ Opens over the right of the page, **from the top of the window to the bottom**, 
 
 Top to bottom, in the order a support agent asks: what state is it in, why, what do I do, and what happened.
 
-1. **Header:** the platform's logo and the order no. ("GF-049"), with "Platform order ID 261217-DEMO0049" under it and **Copy ID** beside it, since the platform order ID is what's pasted into a support chat or a search. No status pill: the summary says it.
+1. **Header:** the platform's logo and the order no. ("GF-049") as the title. No status pill: the summary says it.
+   - Under it, 8 px apart, the platform order ID as a field, like the summary's: "Platform order ID" small and grey above "261217-DEMO0049" in dark text, with a borderless **Copy** beside it. It's what's pasted into a support chat or a search, so it reads as a value, not as the title's subtitle.
    - The logo's alt text is the platform's name, so the panel is still announced as "GrabFood GF-049". A platform without a logo shows its name.
    - GrabFood's is Grab's green horizontal logo for screens, unchanged, from the [GrabFood brand centre](https://merchant.grab.com/en-my/brand-centre/grabfood): `GrabFood_Final_Logo_RGB_green_horizontal-01.png` in its `GrabFoodLogos.zip`, SHA-256 `4035db5c70862c624d57ad56f159ffdb3edbe4d4fed5d3340d7de9458178b0c3`. GrabFood and its logo are Grab's trademarks; the portal uses them only to name the platform an order came from.
 2. **Summary,** in a grey box:

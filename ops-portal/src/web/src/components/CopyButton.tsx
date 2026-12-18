@@ -6,10 +6,16 @@ export type CopyButtonProps = {
   label: string;
   text: string;
   size?: "sm" | "xs";
+  variant?: "outline" | "ghost";
 };
 
 /** Copies text and answers in place: "Copied", or "Couldn't copy" if the browser refuses (screens spec). */
-export function CopyButton({ label, text, size = "sm" }: CopyButtonProps) {
+export function CopyButton({
+  label,
+  text,
+  size = "sm",
+  variant = "outline",
+}: CopyButtonProps) {
   const [answer, setAnswer] = useState<string | undefined>(undefined);
 
   async function copy() {
@@ -28,7 +34,7 @@ export function CopyButton({ label, text, size = "sm" }: CopyButtonProps) {
 
   return (
     <Button
-      variant="outline"
+      variant={variant}
       size={size}
       onClick={() => void copy()}
       aria-live="polite"
