@@ -10,7 +10,7 @@ The live portal follows the [screens spec](2026-12-15-orders-page-screens-design
 ## Goals, non-goals, anti-goals
 
 - **Goals:** in 2 seconds the eye finds ① the app frame, ② whether the system is OK, ③ what needs attention, ④ the list. Every control says what it is. The page meets WCAG 2.1 AA.
-- **Non-goals:** no new screens, no new data, no API change, and no dark mode for the page.
+- **Non-goals:** no new screens, no new data, no API change. Dark mode is decided in its [own spec](2026-12-18-dark-mode-design.md).
 - **Anti-goals:** changing a decided word or the decided layout; colour that means anything but status, selection or focus; a dashboard that looks like a SaaS template (stat tiles, gradients, a sidebar).
 
 ## Constraints
@@ -62,7 +62,7 @@ shadcn's `outline` Button drew its edge in `--border` on the light page (it alre
 
 ### 3. Hierarchy: a dark frame, a light content area
 
-- **Chosen:** the header is ink `#111827`, the landing band's ink. It uses `className="dark"`, so every part in it takes the dark variables. The `.dark` block maps to the ink palette: background `#111827`, text `#FFFFFF`, secondary text `#C9CED6` (11.22:1), borders `#374151`. The landing band uses the same variables instead of its raw `bg-[#111827]`. The brand mark sits on a white tile. The account button is decision 7. Menus that open from the header (the account menu) render outside it and stay light, as the canvas drew them. On the landing page, the route's status words use the status colours, and the rest of its colours use the dark variables.
+- **Chosen:** the header is ink `#111827`, the landing band's ink. It uses `className="ink"`, so every part in it takes the band's variables, the same in light and dark mode ([dark mode spec, decision 3](2026-12-18-dark-mode-design.md#3-the-band-gets-its-own-class-ink-and-dark-means-dark-mode-only)). The `.ink` block holds the ink palette: background `#111827`, text `#FFFFFF`, secondary text `#C9CED6` (11.22:1), borders `#374151`. The landing band uses the same variables instead of its raw `bg-[#111827]`. The brand mark sits on a white tile. The account button is decision 7. Menus that open from the header (the account menu) render outside it and follow the page's mode. On the landing page, the route's status words use the status colours, and the rest of its colours use the band's variables.
 - **The same for both options:**
   - The strip leaves the header and becomes a white panel on the floor.
   - **Needs attention is the loudest card when it has orders:** stopped tint, red "3 stuck" pill, and its count in the stopped colour. At 0 it looks like the other cards.
@@ -117,7 +117,7 @@ Last order received 10:42 AM · 1 h ago  →  Last order processed 10:42 AM · 1
 
 The canvas drew the account as a borderless name with a tiny role badge. On ink, that hides three things: that it's a button, that Sign out is behind it, and the role itself (the badge is `#1F2937` on `#111827`, 1.21:1).
 
-- **Chosen:** an outlined pill, like the page's other menus. It holds the initials, the e-mail, the role as an outline chip ("Admin" or "Reviewer", white text, a `--input` border at 3.67:1) and a chevron. It uses shadcn's `outline` Button, which takes the dark variables in the header.
+- **Chosen:** an outlined pill, like the page's other menus. It holds the initials, the e-mail, the role as an outline chip ("Admin" or "Reviewer", white text, a `--input` border at 3.67:1) and a chevron. It uses shadcn's `outline` Button, which takes the band's variables in the header.
   - **The menu** shows the full e-mail, the role's name under it, and **Sign out** with its icon.
   - **The menu doesn't explain roles.** A limit is explained where someone meets it, as the order data's "Customer details are hidden for your role" note already does.
 - **Rejected:** a separate Sign out button beside the account (one more control, and it repeats the menu); everything inline with no menu (too crowded for the header on a 1366px laptop).

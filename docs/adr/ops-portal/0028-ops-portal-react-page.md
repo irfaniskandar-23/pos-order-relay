@@ -1,7 +1,7 @@
 # ADR-0028: Ops portal: the React page's build, code layout and calls to the API
 
 - **Status:** Accepted
-- **Date:** 2026-12-15. Revised 2026-12-15: the look and the parts come from shadcn/ui (§9), and the header's version is the commit (§2). Revised 2026-12-17: shadcn/ui's CLI runs from its pinned version, Claude Code gets shadcn/ui's skill, the look follows the design canvas, the font is Inter, with one look in every column (§9), and a new list loads behind the old one (§4). Revised 2026-12-18: the skill's copy keeps only the files that apply here (§9).
+- **Date:** 2026-12-15. Revised 2026-12-15: the look and the parts come from shadcn/ui (§9), and the header's version is the commit (§2). Revised 2026-12-17: shadcn/ui's CLI runs from its pinned version, Claude Code gets shadcn/ui's skill, the look follows the design canvas, the font is Inter, with one look in every column (§9), and a new list loads behind the old one (§4). Revised 2026-12-18: the skill's copy keeps only the files that apply here (§9); dark mode, and a contrast check in the build (§7, §9).
 - **Deciders:** Project owner
 
 ## Context
@@ -88,6 +88,7 @@ ops-portal/src/web/src/
 - **TypeScript stays on 5.9**, the newest version every tool accepts: typescript-eslint takes `>=4.8.4 <6.1.0` and openapi-typescript `^5.x`. Vite's template now uses TypeScript 7, the new compiler. Moving up waits for both tools.
 - **`strict` is on**, so TypeScript checks `null`.
 - **The npm `build` script runs ESLint and `prettier --check` before Vite**, so `dotnet build` fails on either (§2), like `.editorconfig` for C#.
+- **A contrast check fails the build too.** It reads the colour sets in `index.css` and fails when a listed colour pair is under WCAG 2.2 AA (4.5:1 for words, 3:1 for edges, outlines and icons), or when `.dark` or `.ink` leaves out a colour. Its own tests run on Node's built-in runner, so it adds no package ([dark mode spec, decision 5](../../superpowers/ops-portal/specs/2026-12-18-dark-mode-design.md#5-proof-a-contrast-check-in-the-build-and-a-walk-through-in-chrome)).
 - **What a tool can't check is in [the React code style](../../../.claude/rules/react-code-style.md)**: no `? :`, one step per line, `function` declarations, no `any`.
 
 ### 8. No React tests in this iteration
@@ -103,6 +104,7 @@ ops-portal/src/web/src/
 - **`shadcn init` set it up with the Radix base and the Nova preset**, with Lucide icons. [`components.json`](../../../ops-portal/src/web/components.json) records the choice.
 - **The font is Inter, from its official file**, `InterVariable.woff2` v4.1 ([rsms.me/inter](https://rsms.me/inter/)), committed in `src/assets/fonts/` with its OFL-1.1 licence, SHA-256 `693b77d4f32ee9b8bfc995589b5fad5e99adf2832738661f5402f9978429a8e3`. It's bundled into the page, never loaded from another site. **Every column reads as one font.** IDs, times and counts turn on only even-width digits (`tabular-nums`), never alternate letter shapes, which read as a second font next to plain text.
 - **The design canvas sets the layout, the words and the look.** The layout and the words are in the [screens spec](../../superpowers/ops-portal/specs/2026-12-15-orders-page-screens-design.md). Its colours are mapped onto shadcn/ui's variables in `index.css`, and the status colours are named variables used through `Badge` variants ([redesign spec](../../superpowers/ops-portal/specs/2026-12-17-portal-redesign-design.md)).
+- **Dark mode uses shadcn/ui's class approach.** `next-themes`, which shadcn/ui's toast already needs, puts `dark` on `<html>` from the person's pick, kept in the browser. A few lines in `index.html` set it before the page draws, so a dark page doesn't flash white. The header and the landing band use their own class, `.ink`, so they look the same in both modes ([dark mode spec](../../superpowers/ops-portal/specs/2026-12-18-dark-mode-design.md)).
 - **`components/ui/` and `lib/utils.ts` stay where the CLI writes them**, so `shadcn add` keeps working. ESLint and Prettier check them, but the [React code style](../../../.claude/rules/react-code-style.md) doesn't apply to them. Our own components use them.
 - **Imports name `src/` as `@/`**, set in both tsconfigs and `vite.config.ts`, as the install needs.
 - **Claude Code gets shadcn/ui's own skill**, copied into [`ops-portal/src/web/.claude/skills/shadcn/`](../../../ops-portal/src/web/.claude/skills/shadcn/SKILL.md) with `npx skills add shadcn-ui/ui --skill shadcn -p -a claude-code --copy` ([shadcn/ui: Skills](https://ui.shadcn.com/docs/skills)). `skills-lock.json` records its source and commit. ESLint and Prettier skip it.

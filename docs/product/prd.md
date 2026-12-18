@@ -185,6 +185,7 @@ Orders  Today, Sunday 14 December 2026                                   [All me
 | OPS-5 | P0 | **Order panel.** Clicking a row opens a side panel, and the URL gains `?order=` with the platform and its order ID, for example `?order=grab/123-CYNKLPCVRN5`. It opens with the order's status, its reason, and whether the reason came from the POS or the relay. Then comes its journey, oldest first: received, each attempt (time, result, reason, how long the POS call took), each edit as a new version, and each re-run ("by an admin" for reviewers). While the order is still moving, it shows the next step ("Attempt 2 scheduled 1:05:10 PM", "On hold: the POS is down, so sending is paused"). When a person must act, the catalog's explanation, the recommended action, who can fix it and whether a re-run helps come first. A Technical details switch shows the queued messages, and the HTTP status, milliseconds and raw error under each attempt. | [S6](#s6) |
 | OPS-7 | P1 | **Copy payload** copies what the person can see: raw for admins, masked for everyone else. | [S9](#s9) |
 | OPS-8 | P0 | **Masking.** Customer personal data (name, phone, address, free-text notes) is masked on the server before it reaches a reviewer's browser. Each platform has a list of the fields that are **safe** to show, and every other field is masked as `[masked: N chars]`, so a field the platform adds later is masked by default. | [S9](#s9) |
+| OPS-9 | P1 | **Light and dark mode.** A moon button in the header offers Light, Dark and Match my computer. The page matches the computer until someone picks, and remembers the pick in that browser ([dark mode spec](../superpowers/ops-portal/specs/2026-12-18-dark-mode-design.md)). | Given Dark is picked, when the page is reloaded, then it opens dark with no light flash. |
 
 ### 7.3 Re-run
 
@@ -231,7 +232,7 @@ Orders  Today, Sunday 14 December 2026                                   [All me
 | NFR-5 | P0 | Cost | The Azure bill stays at $0, with the $1 budget alert ([ADR-0008](../adr/general/0008-zero-cost-hosting.md)) |
 | NFR-6 | P0 | Observability | Every order's journey can be traced end to end across both apps ([architecture §8](../architecture/architecture.md#8-observability)) |
 | NFR-7 | P0 | Maintainability | Unit, integration and scenario tests, plus component tests for the page, running locally and in CI with no shared cloud resources ([ADR-0009](../adr/general/0009-local-development.md), [ADR-0021](../adr/order-plane/0021-order-plane-testing.md)). Every pull request follows the [AI development lifecycle](../process/ai-development-lifecycle.md). |
-| NFR-8 | P1 | Accessibility | The page meets WCAG 2.2 AA: keyboard navigation, contrast and labels |
+| NFR-8 | P1 | Accessibility | The page meets WCAG 2.2 AA in light and dark mode: keyboard navigation, contrast and labels |
 
 ## 8. Acceptance scenarios
 
