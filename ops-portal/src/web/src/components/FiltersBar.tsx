@@ -3,7 +3,12 @@ import { PeriodPicker } from "@/components/PeriodPicker";
 import { SearchBox } from "@/components/SearchBox";
 import { Button } from "@/components/ui/button";
 import type { Period } from "@/lib/period";
-import { allowsReason, statusChoices, toneStroke } from "@/lib/statuses";
+import {
+  allowsReason,
+  reasonsFor,
+  statusChoices,
+  toneStroke,
+} from "@/lib/statuses";
 
 export type FilterMerchant = {
   merchantId: number;
@@ -13,6 +18,7 @@ export type FilterMerchant = {
 export type FilterReason = {
   code: string;
   title: string;
+  statuses: string[];
 };
 
 export type FiltersBarProps = {
@@ -119,6 +125,7 @@ export function FiltersBar(props: FiltersBarProps) {
   if (!allowsReason(props.status)) {
     reasonDisabledText = "Pick Needs attention or Retrying first";
   }
+  const fittingReasons = reasonsFor(props.status, props.reasons);
   let cause: string | undefined = undefined;
   if (props.cause.length > 0) {
     cause = props.cause[0];
@@ -182,7 +189,7 @@ export function FiltersBar(props: FiltersBarProps) {
         label="Reason"
         allLabel="All reasons"
         value={cause}
-        choices={reasonChoices(props.reasons)}
+        choices={reasonChoices(fittingReasons)}
         disabledText={reasonDisabledText}
         onChange={pickCause}
       />

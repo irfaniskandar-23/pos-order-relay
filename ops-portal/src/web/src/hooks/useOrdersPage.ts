@@ -6,13 +6,18 @@ import { useReasons } from "@/hooks/useReasons";
 import { useRerun } from "@/hooks/useRerun";
 import { useSlowLoad } from "@/hooks/useSlowLoad";
 import { useSystemStatus } from "@/hooks/useSystemStatus";
+import type { ReasonStatuses } from "@/lib/statuses";
 
 /** Everything the orders page loads, and Refresh, the only way to load it again (screens spec, Status strip). */
 export function useOrdersPage() {
   const status = useSystemStatus();
   const merchants = useMerchants();
   const reasons = useReasons();
-  const filters = useFilters();
+  let reasonList: ReasonStatuses[] = [];
+  if (reasons.data !== undefined) {
+    reasonList = reasons.data.reasons;
+  }
+  const filters = useFilters(reasonList);
   const orders = useOrders(filters.filters);
   const panel = useOrderPanel(filters.filters.order);
   const ordersWaiting = orders.loading || orders.updating;
