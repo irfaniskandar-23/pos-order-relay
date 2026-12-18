@@ -1,4 +1,4 @@
-namespace DemoData;
+namespace GrabOrders;
 
 /// <summary>
 /// One demo store; a store with no POS store is one nobody has set up yet.
