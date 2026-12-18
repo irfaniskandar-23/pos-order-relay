@@ -196,21 +196,57 @@ function posNumberLine(posOrderId: number | null, version: number | null) {
   return `POS order number ${posOrderId}`;
 }
 
+function versionOf(event: TimelineEvent) {
+  if (isNumber(event.version)) {
+    return event.version;
+  }
+  return 1;
+}
+
+function hasNextAttempt(order: JourneyOrder) {
+  if (order.status === "RETRY_SCHEDULED") {
+    return true;
+  }
+  return order.isStuck && order.nextTryAt !== null;
+}
+
+function isNumbered(event: TimelineEvent, order: JourneyOrder) {
+  const version = versionOf(event);
+  const attempts = order.timeline.filter(
+    (other) =>
+      other.type === "try" &&
+      isNumber(other.tryNumber) &&
+      versionOf(other) === version,
+  );
+  let count = attempts.length;
+  const isLatest = version === latestVersion(order.timeline);
+  if (isLatest && hasNextAttempt(order)) {
+    count += 1;
+  }
+  return count > 1;
+}
+
 function attemptRows(event: TimelineEvent, order: JourneyOrder, key: string) {
   let outcome = "failed";
+  let alone = "Delivery to the POS failed";
   let icon: JourneyIcon = "failed";
   let detail = reasonSentence(event);
   if (event.resultStatus === "COMPLETED") {
     outcome = "synced";
+    alone = "Synced to the POS";
     icon = "synced";
     detail = posNumberLine(order.posOrderId, event.version);
   }
   if (event.resultStatus === "REJECTED") {
     outcome = "rejected";
+    alone = "Rejected by the POS";
     icon = "rejected";
   }
   let what = "Sent to the POS, not counted as an attempt";
   if (isNumber(event.tryNumber)) {
+    what = alone;
+  }
+  if (isNumber(event.tryNumber) && isNumbered(event, order)) {
     what = `Attempt ${event.tryNumber} ${outcome}`;
   }
   const row = step(key, event.at, icon, what);
