@@ -7,6 +7,11 @@ public static class AdminRoutes
 {
     public const string Rerun = "ops/orders/rerun";
 
+    /// <summary>
+    /// The warm-up before a demo: answers once the relay database does (ADR-0008).
+    /// </summary>
+    public const string Ready = "health/ready";
+
     public const string AdminRole = "Orders.Admin";
 
     /// <summary>

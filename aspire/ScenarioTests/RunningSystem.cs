@@ -20,6 +20,10 @@ public sealed class RunningSystem : IAsyncLifetime
 
     public string SwitchKey { get; private set; } = "";
 
+    public string AdminKey { get; private set; } = "";
+
+    public string AdminAudience { get; private set; } = "";
+
     private readonly Dictionary<int, string> _posKeys = [];
 
     /// <summary>
@@ -35,6 +39,8 @@ public sealed class RunningSystem : IAsyncLifetime
         ClientSecret = appHost.Configuration["LocalOAuthClient:Secret"]!;
         PosKey = appHost.Configuration["LocalPosKey:Key"]!;
         SwitchKey = appHost.Configuration["LocalSwitchKey:Key"]!;
+        AdminKey = appHost.Configuration["LocalAdminKey:Key"]!;
+        AdminAudience = appHost.Configuration["LocalAdminKey:Audience"]!;
         _posKeys[TestStores.DemoCustomer] = PosKey;
         foreach (IConfigurationSection customer in appHost.Configuration.GetSection("ScenarioPosKeys").GetChildren())
         {

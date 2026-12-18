@@ -14,7 +14,7 @@ namespace Microsoft.Extensions.Hosting;
 public static class AdminExtensions
 {
     /// <summary>
-    /// The admin door's token check and the re-run (ADR-0022 §4, ADR-0014 §4).
+    /// The admin door's token check, the re-run and the warm-up (ADR-0022 §4, ADR-0014 §4, ADR-0008).
     /// </summary>
     public static IHostApplicationBuilder AddAdmin(this IHostApplicationBuilder builder)
     {
@@ -24,6 +24,8 @@ public static class AdminExtensions
         builder.Services.AddSingleton(services => CreateAdminTokenCheck(services, isDevelopment));
         builder.Services.AddScoped<IRerunRepository, RerunRepository>();
         builder.Services.AddScoped<RerunService>();
+        builder.Services.AddScoped<IReadyRepository, ReadyRepository>();
+        builder.Services.AddScoped<ReadyService>();
 
         return builder;
     }
