@@ -64,16 +64,18 @@ Everything the merchant and store pickers need, loaded once. React searches it i
 
 ### `GET /api/reasons`
 
-The reason filter's choices: every code in the error catalog with its title, loaded once.
+The reason filter's choices: every code in the error catalog that can explain an order's status, with its title and the Status filter values it can appear under, loaded once.
 
 ```json
 {
   "reasons": [
-    { "code": "ALREADY_IN_POS", "title": "Already in the POS" },
-    { "code": "POS_ERROR", "title": "The POS returned an error" }
+    { "code": "POS_ERROR", "title": "The POS returned an error", "statuses": ["retrying", "needsAttention", "FAILED", "stuck"] },
+    { "code": "POS_REJECTED", "title": "The POS rejected the order", "statuses": ["needsAttention", "REJECTED"] }
   ]
 }
 ```
+
+- **`statuses` comes from the catalog's `statuses`**, the order statuses each code can explain, turned into the Status filter's values by the same groups as the cards. A code that explains no status, such as `ALREADY_IN_POS` (a synced order keeps no reason), isn't listed.
 
 - **Read from the catalog in `shared/ErrorCatalog`, never the database**, so it costs no wake ([ADR-0008](../../../adr/general/0008-zero-cost-hosting.md)).
 - **Sorted by title**, as the filter lists them. A reason no order has yet still shows; picking it gives the "Filters match nothing" empty state ([screens](2026-12-15-orders-page-screens-design.md#table)).

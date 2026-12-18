@@ -3,7 +3,7 @@ using OpsPortal.Api.Models;
 
 namespace OpsPortal.Api.Services;
 
-/// <summary>Every reason in the error catalog, so it never wakes the database (API contract, <c>GET /api/reasons</c>).</summary>
+/// <summary>Each catalog reason that can explain a status, so it never wakes the database (API contract, <c>GET /api/reasons</c>).</summary>
 public sealed class ReasonsService(Catalog catalog) : IReasonsService
 {
     public ReasonsDto Get()
@@ -12,7 +12,13 @@ public sealed class ReasonsService(Catalog catalog) : IReasonsService
         foreach (string code in catalog.Codes)
         {
             CatalogEntry entry = catalog.Find(code);
-            reasons.Add(new ReasonDto(code, entry.Title));
+            IReadOnlyList<string> statuses = StatusGroups.ValuesFor(entry.Statuses);
+            if (statuses.Count == 0)
+            {
+                continue;
+            }
+
+            reasons.Add(new ReasonDto(code, entry.Title, statuses));
         }
 
         var inTitleOrder = reasons

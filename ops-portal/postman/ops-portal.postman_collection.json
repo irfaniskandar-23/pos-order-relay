@@ -93,7 +93,7 @@
           "request": {
             "method": "GET",
             "url": "{{baseUrl}}/api/reasons",
-            "description": "Every error catalog reason with its title, sorted by title. Never wakes the database."
+            "description": "Each error catalog reason that can explain an order's status, with its title and the Status filter values it can appear under, sorted by title. Never wakes the database."
           }
         }
       ]
