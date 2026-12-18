@@ -102,7 +102,7 @@ The Needs attention card's tint carries text at 13.09:1 and hints at 7.20:1. `--
 
 ### 3. The band gets its own class, `.ink`, and `.dark` means dark mode only
 
-- **Claude's call: a new class `.ink`** holds today's `.dark` values, the header's ink. It also holds the light status colours and every other variable, so the band never borrows from the page.
+- **Claude's call: a new class `.ink`** holds today's `.dark` values, the header's ink. It also holds the light status colours and every other variable except `--header-line`, so the band borrows nothing else from the page.
   - `Header.tsx` and `LandingScreen.tsx` use `ink` instead of `dark`.
   - Colours come from the closest element that sets them, so the band looks the same whatever mode the page is in.
   - **Why:** with `.dark` shared, every dark mode colour would repaint the band. The worst case: the landing page's white chits draw their status words in the status colours, so a dark mode green such as `#7FDCA6` on white paper is 1.58:1, on the first page every visitor sees.
@@ -111,7 +111,7 @@ The Needs attention card's tint carries text at 13.09:1 and hints at 7.20:1. `--
 - **`.ink` sets `color-scheme: dark`,** so anything the browser draws inside it is dark too.
 - **The owner's choice: the header stays the darkest band in both modes,** with a thin line under it in dark mode.
   - The line is `--header-line`: transparent in light, so the light header doesn't change, and `#374151` in dark. It's a variable, not a `dark:` override.
-  - **The line is drawn just below the header, outside the band.** Inside the band, `--header-line` would come from `.ink` and look the same in both modes.
+  - **The header draws the line as its own bottom edge, and `.ink` leaves `--header-line` out,** so the header takes it from the page, as CSS variables pass down from the element around them. If `.ink` set it, the line would look the same in both modes. This needs no extra element, and no colour override on shadcn's `Separator`.
   - **Rejected (the owner):** the header taking the page's colour in dark mode. The band the owner approved would only exist in light.
   - **Rejected (Claude):** a header lighter than the page. A lighter surface reads as raised, like a card, and competes with the order cards.
 - **Menus that open from the header follow the page's mode.** They render outside the header, so they take the page's `--popover`. The redesign said these "stay light"; in dark mode they're dark.
@@ -135,7 +135,7 @@ The owner chose both.
 
 - A Node script with no new package, run by the npm `build` script before `vite build`, so `dotnet build` fails on it like ESLint and Prettier ([ADR-0028 §7](../../../adr/ops-portal/0028-ops-portal-react-page.md#7-eslint-reacts-hook-rules-and-prettier-fail-the-build)).
 - It reads `:root`, `.dark` and `.ink` from `index.css`. The colours it checks are hex, as ours already are.
-- **It fails when `.dark` or `.ink` leaves out a variable `:root` defines,** except `--radius`, the one that isn't a colour. That catches a slip like `--selection` with no list to keep up. `.dark` and `.ink` come after `:root` in the file, so their values win.
+- **It fails when `.dark` or `.ink` leaves out a variable `:root` defines,** except `--radius`, the one that isn't a colour, and `--header-line` in `.ink`, which the band takes from the page. That catches a slip like `--selection` with no list to keep up. `.dark` and `.ink` come after `:root` in the file, so their values win.
 - **It fails when a listed pair is under its minimum,** in each set the list names for it (the page's pairs in `:root` and `.dark`, the band's in `.ink`):
   - 4.5:1 for words, placeholders included ([WCAG 1.4.3](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html));
   - 3:1 for control edges, the focus ring, the selected outline and meaningful icons ([WCAG 1.4.11](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html));
@@ -167,7 +167,6 @@ The owner chose both.
 
 - Final colour values, within the check and the Chrome walk.
 - Where the script and its pairs list sit, and their format.
-- Whether the header's line is a border or shadcn's `Separator`.
 - The words in the check's failure message, as long as it names the pair, both colours, the ratio and the minimum.
 
 ## How it's checked
