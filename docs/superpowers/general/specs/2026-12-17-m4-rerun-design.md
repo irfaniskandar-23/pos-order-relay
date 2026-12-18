@@ -82,8 +82,11 @@ WHERE Platform = @platform AND PlatformOrderId = @id AND Status IN ('FAILED','RE
 
 ### 5. The React page
 
-- **The order panel:** admins see **Re-run** on a `FAILED` or `REJECTED` order. The confirmation shows the reason; for a "fix first" reason it shows the catalog's action and says a re-run repeats the failure until the cause is fixed (RUN-1). The result shows "Queued as re-run 2" or the skip reason.
-- **The table:** when the filter is one re-runnable status plus one cause, admins see **Re-run all N matching**. It asks the server for the selection, confirms with the count, the cause and whether a re-run helps, then sends that list. The result shows "4 queued, 1 skipped". The page refreshes after either (RUN-2).
+- **The order panel:** admins see **Re-run** on a `FAILED` or `REJECTED` order. The confirmation shows the reason; for a "fix first" reason it shows the catalog's action and says a re-run repeats the failure until the cause is fixed (RUN-1).
+- **The table:** when the filter is one re-runnable status plus one cause, admins see **Re-run all N matching**. It asks the server for the selection, confirms with the count, the cause and whether a re-run helps, then sends that list (RUN-2).
+- **While it sends,** the dialog keeps the question and the reason. The confirm button shows a spinner and "Re-running", and Cancel becomes Close, because a sent re-run can't be taken back; closing only stops waiting. After 3 seconds one line says "Waking up after a quiet period. This can take up to 90 seconds. The result shows here.", because the audit log's database may be waking ([screens spec, Waking up](../../ops-portal/specs/2026-12-15-orders-page-screens-design.md#waking-up)).
+- **When the portal answers,** the order plane has queued the orders and the audit entries are written. The dialog closes, the page refreshes, and a toast at the top of the page says what happened: "Queued as re-run 2" with "It reaches the POS in a few seconds.", or "4 queued, 1 skipped" with "They reach the POS in a few seconds.". When nothing was queued, a plain toast says "Not re-run" with the skip reason, or "0 queued, 3 skipped". A toast means queued, never synced: the POS's answer shows later in the order's journey.
+- **When it doesn't answer** (a 502, or nothing in 2 minutes), no toast: the dialog stays open with what to check and the reference, until the admin closes it.
 - Reviewers see neither button.
 
 ### 6. The Entra setup

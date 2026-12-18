@@ -9,17 +9,12 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Spinner } from "@/components/ui/spinner";
 
 export type RerunReason = {
   title: string;
   rerun: string;
   action: string;
-};
-
-export type RerunResult = {
-  outcome: string;
-  rerunNumber: number | null;
-  reason: string | null;
 };
 
 export type RerunDialogProps = {
@@ -30,9 +25,7 @@ export type RerunDialogProps = {
   reason: RerunReason | null;
   refusal: string | undefined;
   sending: boolean;
-  queued: number | undefined;
-  skipped: number | undefined;
-  results: RerunResult[];
+  slow: boolean;
   failed: boolean;
   traceId: string | undefined;
   onConfirm: () => void;
@@ -56,14 +49,7 @@ function adviceFor(reason: RerunReason | null, isCause: boolean) {
   return `A re-run should help. ${goesAgain}`;
 }
 
-function oneResultWords(result: RerunResult) {
-  if (result.outcome === "QUEUED") {
-    return `Queued as re-run ${result.rerunNumber}. It reaches the POS in a few seconds.`;
-  }
-  return `Not re-run: ${result.reason}`;
-}
-
-/** Confirms a re-run, then says what it did (PRD RUN-1, RUN-2; M4 design, The page). */
+/** Confirms a re-run and waits for it; a failure stays here, a result becomes a toast (PRD RUN-1, RUN-2; M4 design, The React page). */
 export function RerunDialog({
   open,
   isCause,
@@ -72,9 +58,7 @@ export function RerunDialog({
   reason,
   refusal,
   sending,
-  queued,
-  skipped,
-  results,
+  slow,
   failed,
   traceId,
   onConfirm,
@@ -91,6 +75,12 @@ export function RerunDialog({
     <div className="flex flex-col gap-2 text-sm">
       {reason !== null && <p className="font-medium">{reason.title}</p>}
       <p>{adviceFor(reason, isCause)}</p>
+      {slow && (
+        <p role="status" className="text-muted-foreground">
+          Waking up after a quiet period. This can take up to 90 seconds. The
+          result shows here.
+        </p>
+      )}
     </div>
   );
   let canConfirm = true;
@@ -115,17 +105,6 @@ export function RerunDialog({
     canConfirm = false;
   }
   if (sending) {
-    body = <Skeleton className="h-16 w-full" />;
-    canConfirm = false;
-  }
-  if (queued !== undefined && skipped !== undefined) {
-    title = "Re-run sent";
-    let summary = `${queued} queued, ${skipped} skipped.`;
-    const one = results[0];
-    if (!isCause && one !== undefined) {
-      summary = oneResultWords(one);
-    }
-    body = <p className="text-sm">{summary}</p>;
     canConfirm = false;
     closeWord = "Close";
   }
@@ -166,6 +145,12 @@ export function RerunDialog({
             {closeWord}
           </Button>
           {canConfirm && <Button onClick={onConfirm}>{confirmWord}</Button>}
+          {sending && (
+            <Button disabled>
+              <Spinner data-icon="inline-start" />
+              Re-running
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

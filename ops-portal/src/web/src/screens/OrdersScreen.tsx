@@ -23,6 +23,7 @@ import { RerunDialog } from "@/components/RerunDialog";
 import { StatusStrip } from "@/components/StatusStrip";
 import { StoreChips, type ChipMerchant } from "@/components/StoreChips";
 import { WakingUpNote } from "@/components/WakingUpNote";
+import { Toaster } from "@/components/ui/sonner";
 import { useOrdersPage } from "@/hooks/useOrdersPage";
 import { traceIdOf } from "@/lib/problems";
 
@@ -223,6 +224,7 @@ export function OrdersScreen({ userId, name, role }: OrdersScreenProps) {
         onTryAgain={page.panel.refresh}
       />
       <RerunDialog {...page.rerun.dialog} />
+      <Toaster position="top-center" theme="light" />
     </div>
   );
 }
