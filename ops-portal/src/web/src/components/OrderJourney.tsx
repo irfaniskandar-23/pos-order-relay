@@ -1,6 +1,5 @@
 import {
   Ban,
-  CircleArrowDown,
   CircleCheck,
   CircleDashed,
   CircleDot,
@@ -24,7 +23,7 @@ import { formatClock, formatDay, malaysianDate } from "@/lib/time";
 import { cn } from "@/lib/utils";
 
 const icons: Record<JourneyIcon, LucideIcon> = {
-  received: CircleArrowDown,
+  received: CircleCheck,
   synced: CircleCheck,
   failed: CircleExclamationPoint,
   stopped: CircleX,
@@ -36,7 +35,7 @@ const icons: Record<JourneyIcon, LucideIcon> = {
 };
 
 const iconColours: Record<JourneyIcon, string> = {
-  received: "fill-input text-card",
+  received: "fill-status-synced-foreground text-card",
   synced: "fill-status-synced-foreground text-card",
   failed: "fill-status-retrying-foreground text-card",
   stopped: "fill-status-stopped-foreground text-card",

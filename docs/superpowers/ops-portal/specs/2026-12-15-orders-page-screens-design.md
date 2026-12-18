@@ -146,7 +146,7 @@ Top to bottom, in the order a support agent asks: what state is it in, why, what
    - **Re-run order,** for admins, on Failed and Rejected orders ([RUN-1](../../../product/prd.md#73-re-run)): filled when the catalog says the order can be re-run now, outlined when the cause must be fixed first.
 4. **Tabs:** Journey │ Order data (arrow keys move between them), with a **Technical details** switch on the right. The switch starts off each time the panel opens.
    - **Journey:** Time │ Event │ Duration, **oldest first**, so it reads in the order things happened. Each row has an icon on a line.
-     - "Received from GrabFood"; for version 2 on, "Update received from GrabFood". Each has "View order data" under it.
+     - "Received from GrabFood"; for version 2 on, "Update received from GrabFood". Each has a green tick, since the relay has the order, and "View order data" under it.
      - "Attempt 1 synced" with the POS order number, or "Attempt 1 failed" or "Attempt 1 rejected" with the reason's title. Its duration is the POS call's, `PosCallDurationMs`. A call that didn't count as an attempt says "Sent to the POS, not counted as an attempt".
      - "Automatic retries stopped" and "3 attempts made." after the attempt that failed the order.
      - When the POS wasn't called: "Rejected by order validation" or "On hold", with the reason's title and "No attempt made."
