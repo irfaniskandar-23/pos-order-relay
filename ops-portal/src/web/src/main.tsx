@@ -11,7 +11,7 @@ if (rootElement === null) {
   throw new Error("index.html has no element with the id 'root'.");
 }
 
-// index.html sets the mode before the first paint, so next-themes' own script is marked as data.
+// public/mode.js sets the mode before the first paint, so next-themes' own script is marked as data.
 const themeScriptProps = { type: "application/json" };
 
 const root = createRoot(rootElement);

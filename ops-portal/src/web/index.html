@@ -4,13 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Order Relay Ops</title>
-    <script>
-      // Puts dark on before the first paint, so a dark pick opens without a light flash (docs/superpowers/ops-portal/specs/2026-12-18-dark-mode-design.md, decision 1).
-      if (localStorage.getItem("theme") === "dark") {
-        document.documentElement.classList.add("dark");
-        document.documentElement.style.colorScheme = "dark";
-      }
-    </script>
+    <script src="/mode.js"></script>
   </head>
   <body>
     <div id="root"></div>
