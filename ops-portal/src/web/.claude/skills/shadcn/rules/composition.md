@@ -56,7 +56,7 @@ This applies to all group-based components:
 | `Bubble` (stacked) | `BubbleGroup` |
 | `Attachment` (in a row) | `AttachmentGroup` |
 
-Chat components nest in a fixed order (`MessageScrollerProvider` → `MessageScroller` → `MessageScrollerViewport` → `MessageScrollerContent` → `MessageScrollerItem`). See [chat.md](./chat.md).
+Chat components nest in a fixed order (`MessageScrollerProvider` → `MessageScroller` → `MessageScrollerViewport` → `MessageScrollerContent` → `MessageScrollerItem`).
 
 ---
 
@@ -100,7 +100,7 @@ toast.add({
 })
 ```
 
-For UI SDK projects, render `Toaster` once in the app root and call `toast()` from the same component. See [ui-sdk.md](./ui-sdk.md#toast).
+For UI SDK projects, render `Toaster` once in the app root and call `toast()` from the same component.
 
 ```tsx
 import { toast } from "@/components/ui/toast"

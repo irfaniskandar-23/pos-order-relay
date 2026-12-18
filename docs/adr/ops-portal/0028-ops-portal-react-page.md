@@ -1,7 +1,7 @@
 # ADR-0028: Ops portal: the React page's build, code layout and calls to the API
 
 - **Status:** Accepted
-- **Date:** 2026-12-15. Revised 2026-12-15: the look and the parts come from shadcn/ui (§9), and the header's version is the commit (§2). Revised 2026-12-17: shadcn/ui's CLI runs from its pinned version, Claude Code gets shadcn/ui's skill, the look follows the design canvas, the font is Inter, with one look in every column (§9), and a new list loads behind the old one (§4).
+- **Date:** 2026-12-15. Revised 2026-12-15: the look and the parts come from shadcn/ui (§9), and the header's version is the commit (§2). Revised 2026-12-17: shadcn/ui's CLI runs from its pinned version, Claude Code gets shadcn/ui's skill, the look follows the design canvas, the font is Inter, with one look in every column (§9), and a new list loads behind the old one (§4). Revised 2026-12-18: the skill's copy keeps only the files that apply here (§9).
 - **Deciders:** Project owner
 
 ## Context
@@ -107,6 +107,7 @@ ops-portal/src/web/src/
 - **Imports name `src/` as `@/`**, set in both tsconfigs and `vite.config.ts`, as the install needs.
 - **Claude Code gets shadcn/ui's own skill**, copied into [`ops-portal/src/web/.claude/skills/shadcn/`](../../../ops-portal/src/web/.claude/skills/shadcn/SKILL.md) with `npx skills add shadcn-ui/ui --skill shadcn -p -a claude-code --copy` ([shadcn/ui: Skills](https://ui.shadcn.com/docs/skills)). `skills-lock.json` records its source and commit. ESLint and Prettier skip it.
 - **Our copy changes two things the skills.sh audits flagged** ([Socket](https://skills.sh/shadcn-ui/ui/shadcn/security/socket), [Snyk](https://skills.sh/shadcn-ui/ui/shadcn/security/snyk)): it runs no command by itself when it loads, and it pre-approves no shadcn command, so each one still asks first. `npx skills update` brings both back, so they're made again after an update.
+- **Our copy keeps only the files that apply here:** `SKILL.md`, `cli.md`, `customization.md` and the base-vs-radix, composition, forms, icons and styling rules. It drops what this page never uses: OpenAI's agent settings, shadcn's own evals and icons, and the guides for the MCP server, registries, chat screens, the UI SDK base and building a design system from a DESIGN.md, with their sample code and the links to them. `npx skills update` brings those back too, so they're removed again after an update.
 - **The shadcn MCP server isn't used.** The CLI searches and adds parts the same way and needs nothing set up ([shadcn/ui: MCP](https://ui.shadcn.com/docs/mcp)).
 
 ## Options considered
