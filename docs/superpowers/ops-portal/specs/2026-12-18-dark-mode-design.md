@@ -11,7 +11,7 @@ The ops page is light only. This spec adds a dark mode that a support agent pick
 ## Goals, non-goals, anti-goals
 
 - **Goals:**
-  - A support agent picks Light, Dark or Match my computer from the header, and the whole page follows: cards, table, filters, menus, the order panel, dialogs and the toast.
+  - A support agent switches between light and dark with one click in the header, and the whole page follows: cards, table, filters, menus, the order panel, dialogs and the toast.
   - Every word, edge, outline and meaningful icon passes WCAG 2.2 AA in both modes ([NFR-8](../../../product/prd.md#77-non-functional-requirements)), and the build proves it.
 - **Non-goals:** no high-contrast mode, no pick saved on the account, no new screen, no change to the landing page's look.
 - **Anti-goals:**
@@ -42,25 +42,22 @@ Each is marked as the owner's choice or Claude's call. The owner settled theirs 
 
 ```
 ◆ Order Relay  Ops      Malaysia time (UTC+8)   v1.4.0   [☾]   (NA  name@…  Admin ▾)
-                                                          ├ ○ Light
-                                                          ├ ● Dark
-                                                          └ ○ Match my computer
+                                                          └ one click: light ⇄ dark
 ```
 
-- **The owner's choice:** a small moon button in the header, on the right before the account button. It opens a menu with the choices.
+- **The owner's choice:** a small moon button in the header, on the right before the account button. One click switches between light and dark. There's no menu and no "Match my computer" choice, so the switch stays easy.
   - **Rejected:** the choices inside the account menu. They'd be hidden behind the account, and the no-access screen's header has no account menu.
+  - **Rejected:** a menu with Light, Dark and Match my computer, the first build. Every switch took two clicks.
 - **Claude's calls:**
-  - **Three choices: Light, Dark, Match my computer.** A one-click moon can't offer the third. "Match my computer" replaces shadcn's "System".
-  - **Until someone picks, the page matches the computer.**
+  - **Until someone clicks, the page matches the computer.** The first click stores light or dark, and the page keeps it from then on, whatever the computer does.
   - **The pick is kept in this browser** (`localStorage`), never on the account. Nothing is built on the server, and nothing wakes the database.
-  - **The menu shows which one is on.** It uses shadcn's `DropdownMenuRadioGroup` and `DropdownMenuRadioItem`. shadcn's own sample uses plain items, which don't mark the current pick.
-  - **The button shows Lucide's `Moon` while the page is light and `Sun` while it's dark**, so the moon the owner asked for is what most people see. It's an outline icon button, like the account pill, named "Light or dark mode" for screen readers. The icon has no size class ([icons rule](../../../../ops-portal/src/web/.claude/skills/shadcn/rules/icons.md)), so shadcn's sample isn't copied as is.
+  - **The button shows Lucide's `Moon` while the page is light and `Sun` while it's dark:** the icon is the mode a click switches to, and the moon the owner asked for is what most people see. It's an outline icon button, like the account pill. Its screen-reader name says what a click does: "Switch to dark mode" or "Switch to light mode". The icon has no size class ([icons rule](../../../../ops-portal/src/web/.claude/skills/shadcn/rules/icons.md)), so shadcn's sample isn't copied as is.
   - **It appears wherever the header does:** the orders page and the no-access screen. The landing page has no button, because it looks the same in both modes ([decision 3](#3-the-band-gets-its-own-class-ink-and-dark-means-dark-mode-only)).
-  - **It follows the React rules** ([ops-portal/CLAUDE.md](../../../../ops-portal/CLAUDE.md#rules-1), rules 2 and 3): the two screens read the mode with `next-themes`' `useTheme` and pass it to `Header`, which passes it to the button. The button only draws from its props. The radio items show `theme`, the pick ("system" for Match my computer). The icon follows `resolvedTheme`, what's showing.
+  - **It follows the React rules** ([ops-portal/CLAUDE.md](../../../../ops-portal/CLAUDE.md#rules-1), rules 2 and 3): the two screens read the mode with `next-themes`' `useTheme` and pass it to `Header`, which passes it to the button. The button only draws from its props: it gets `resolvedTheme`, what's showing, and calls `setTheme` with the other mode.
 - **The mode comes from `next-themes`** (Claude's call). Its `ThemeProvider` wraps the whole page in `main.tsx` with `attribute="class"`, `defaultTheme="system"`, `enableSystem` and `disableTransitionOnChange`.
-  - **Why:** shadcn's toast already reads the mode through it, so one mode reaches every part. It keeps the pick in `localStorage` under the key `theme`, follows the computer when the pick is "system", keeps tabs in step, and sets the browser's `color-scheme` ([next-themes](https://github.com/pacocoursey/next-themes)). Its README answers "Can I use this package with Gatsby or CRA?" with "Yes, starting from the 0.3.0 version", so it isn't tied to Next.js.
+  - **Why:** shadcn's toast already reads the mode through it, so one mode reaches every part. It keeps the pick in `localStorage` under the key `theme`, follows the computer until someone clicks, keeps tabs in step, and sets the browser's `color-scheme` ([next-themes](https://github.com/pacocoursey/next-themes)). Its README answers "Can I use this package with Gatsby or CRA?" with "Yes, starting from the 0.3.0 version", so it isn't tied to Next.js.
   - **Rejected:** shadcn's [Vite recipe](https://ui.shadcn.com/docs/dark-mode/vite), its own `ThemeProvider` of about 50 lines. It would be a second mode system beside the one the toast reads, and it reads the computer's setting only when the pick changes, so it misses the computer switching while the page is open.
-- **No flash on load.** `next-themes` avoids a flash by adding a script to Next.js's `<head>`, which a Vite page doesn't have. So `index.html` gets a few lines in `<head>`, from [Tailwind's dark mode page](https://tailwindcss.com/docs/dark-mode). Before the page draws, they put `dark` on `<html>` when the stored pick is `dark`, or when it's `system` or missing and the computer is dark. They read the same `theme` key that `next-themes` writes. Tailwind's sample treats only a missing pick as "follow the computer", but `next-themes` stores `system`, so the sample alone would flash for anyone on Match my computer with a dark computer. No Content-Security-Policy on the portal blocks an inline script.
+- **No flash on load.** `next-themes` avoids a flash by adding a script to Next.js's `<head>`, which a Vite page doesn't have. So `index.html` gets a few lines in `<head>`, from [Tailwind's dark mode page](https://tailwindcss.com/docs/dark-mode). Before the page draws, they put `dark` on `<html>` when the stored pick is `dark`, or when nothing is stored and the computer is dark. They read the same `theme` key that `next-themes` writes, and treat a stored `system` like nothing stored, as `next-themes` does: it still writes `system` itself, for example when another tab clears the key. No Content-Security-Policy on the portal blocks an inline script.
 - **The toast follows the mode.** `theme="light"` comes off the `Toaster` in `OrdersScreen.tsx`, and `sonner.tsx` takes the mode from `next-themes` as shadcn wrote it.
 
 ### 2. Hand-picked dark colours
@@ -144,23 +141,23 @@ The owner chose both.
 - **The pairs list sits beside the script,** one line per pairing the page draws: words on each surface, statuses on their fills and as icons on cards and in menus, red and blue text, outlines, control edges, and the band's chits. Disabled controls are left out, because WCAG exempts inactive components.
 - **What it can't prove:** a pairing nobody listed. The Chrome walk looks for those, and each one found joins the list.
 
-**The Chrome walk** covers Light, Dark, and Match my computer with the computer set each way. Screenshots of each go to the owner.
+**The Chrome walk** covers light and dark, and a first visit with the computer set each way. Screenshots of each go to the owner.
 
 - The orders page, with Needs attention picked, a filter set, and the disabled Store filter.
-- Every menu: merchant, Status with its icons, Reason, account, and the mode menu.
+- Every menu: merchant, Status with its icons, Reason and account.
 - The order panel's Timeline, Order data and Technical details.
 - As Admin: the re-run dialog and the toast.
 - Waking up, both errors, no access, and the landing page.
 - Keyboard focus on cards, filters and rows.
 - A reload in dark shows no white flash.
-- A pick in one tab changes the other.
+- A click in one tab changes the other.
 
 ## Documents this changes
 
-- **[PRD §7.2](../../../product/prd.md#72-ops-portal-page):** a new OPS-9, "Light and dark mode". A moon button in the header offers Light, Dark and Match my computer. The page matches the computer until someone picks, and remembers the pick in that browser. Acceptance: given Dark is picked, when the page is reloaded, then it opens dark with no light flash.
+- **[PRD §7.2](../../../product/prd.md#72-ops-portal-page):** a new OPS-9, "Light and dark mode". A moon button in the header switches between light and dark with one click. The page matches the computer until someone clicks, and remembers the choice in that browser. Acceptance: given dark mode is on, when the page is reloaded, then it opens dark with no light flash.
 - **[PRD §7.7](../../../product/prd.md#77-non-functional-requirements), NFR-8:** "The page meets WCAG 2.2 AA **in light and dark mode**: keyboard navigation, contrast and labels."
 - **[Redesign spec](2026-12-17-portal-redesign-design.md):** the non-goal "no dark mode for the page" goes. Decision 3's header uses `.ink`, not `.dark`, and "Menus that open from the header … stay light" becomes "follow the page's mode".
-- **[Screens spec](2026-12-15-orders-page-screens-design.md#header):** the header gains the mode button and its menu. The rule "A filled colour means status" holds in both modes.
+- **[Screens spec](2026-12-15-orders-page-screens-design.md#header):** the header gains the mode button. The rule "A filled colour means status" holds in both modes.
 - **[ADR-0028](../../../adr/ops-portal/0028-ops-portal-react-page.md):** §7 adds the contrast check to the build. §9 adds dark mode: shadcn's class approach, `next-themes` and why, `.ink` for the band, and the lines in `index.html`.
 
 ## Left to the builder

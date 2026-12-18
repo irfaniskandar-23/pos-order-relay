@@ -4,12 +4,12 @@ import { Badge } from "@/components/ui/badge";
 import { appVersion } from "@/lib/version";
 
 export type HeaderProps = {
-  modeMenu: ReactNode;
+  modeButton: ReactNode;
   account: ReactNode;
 };
 
 /** The page's top row: the portal's name, the clock's time zone, the version, the mode and the account (screens spec, Header). */
-export function Header({ modeMenu, account }: HeaderProps) {
+export function Header({ modeButton, account }: HeaderProps) {
   const version = appVersion();
 
   return (
@@ -28,7 +28,7 @@ export function Header({ modeMenu, account }: HeaderProps) {
         <span className="text-muted-foreground hidden md:inline">
           {version}
         </span>
-        {modeMenu}
+        {modeButton}
         {account}
       </div>
     </header>
