@@ -13,7 +13,7 @@ The demo is built around an outage, not the happy path. The POS goes down, yet n
 
 ## The outage script
 
-`demo.ps1 outage` can target either the local stack or Azure.
+`simulators/demo.ps1 outage` runs these steps in order, against the local stack or Azure ([running it](#running-the-demo)).
 
 0. **Warm-up.** Call `/health/ready` until it returns 200. This wakes the free-tier SQL database, which can take up to about a minute.
 1. Send a lunch-rush burst of orders. Each one is acknowledged within 10 seconds ([S1](../product/prd.md#s1)).
@@ -25,9 +25,16 @@ The demo is built around an outage, not the happy path. The POS goes down, yet n
 7. Send orders with the item code `ZZERR1`, which the POS always fails while answering everything else. Those orders end as `FAILED`.
 8. **On the ops page:** filter to Needs attention. The cards add up, the `FAILED` orders share one cause, and the invalid order says "fix first". Open one order and copy its payload ([S6](../product/prd.md#s6), [S7](../product/prd.md#s7)).
 9. As admin, choose "Re-run all N matching" for the `FAILED` cause and confirm. After a refresh, every recoverable order is in the POS exactly once, with one audit entry each ([S8](../product/prd.md#s8)).
-10. A final tally prints how many orders were sent, how many are in the POS, how many are failed or waiting with a reason, and how many were lost: zero ([SM-2](../product/prd.md#9-success-metrics)).
+10. A final tally prints how many orders were sent, how many are in the POS with their newest edit, how many were kept out on purpose by cause, and how many were lost: zero ([SM-2](../product/prd.md#9-success-metrics)). The ops page shows each kept-out order's reason.
 
 Every step except the alert e-mail is also an automated test, so on every commit the CI badge proves what the demo shows.
+
+## Running the demo
+
+- **Locally:** `aspire run`, then press Start on `demo-data` in the Aspire dashboard, which writes the Kopi Kita stores and the demo day. Then run `./simulators/demo.ps1`. It pauses before the POS comes back, and for steps 8 and 9.
+- **On Azure:** `./simulators/demo.ps1 -Target Azure`, signed in with `az login`, with access to the Key Vault and the `Orders.Admin` role. Retries and health checks are minutes apart there, so the tally waits up to 20 minutes.
+- **One scenario at a time:** `./simulators/demo.ps1 <command>`, in any order and on either target. `help` lists the commands ([the simulator's design](../superpowers/general/specs/2026-12-18-grab-simulator-and-demo-script-design.md#the-two-pieces)).
+- **The tally** checks every order sent since the last `clear`. Each outage run gets its own record. Run `clear` after restarting the stack, because the mock POS forgets its orders.
 
 ## Live environment
 

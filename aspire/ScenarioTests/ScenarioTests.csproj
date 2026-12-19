@@ -15,6 +15,7 @@
   <ItemGroup>
     <ProjectReference Include="..\AppHost\AppHost.csproj" />
     <ProjectReference Include="..\..\simulators\GrabOrders\GrabOrders.csproj" />
+    <ProjectReference Include="..\..\simulators\GrabSimulator\GrabSimulator.csproj" />
     <ProjectReference Include="..\..\shared\PosApi\PosApi.csproj" />
   </ItemGroup>
 

@@ -2,6 +2,19 @@
 
   <ItemGroup>
     <ProjectReference Include="..\GrabOrders\GrabOrders.csproj" />
+    <ProjectReference Include="..\..\shared\AdminApi\AdminApi.csproj" />
+    <ProjectReference Include="..\..\shared\PosApi\PosApi.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" />
+    <!-- Lifts the token library's copy to the patched version (CVE-2026-128145). -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" />
+  </ItemGroup>
+
+  <!-- The local keys keep one home, the AppHost's settings; the simulator reads a copy (M5 simulator design). -->
+  <ItemGroup>
+    <None Include="..\..\aspire\AppHost\appsettings.json" Link="local-settings.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <PropertyGroup>

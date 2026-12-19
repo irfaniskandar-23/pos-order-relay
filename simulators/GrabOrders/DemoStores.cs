@@ -1,4 +1,4 @@
-namespace DemoData;
+namespace GrabOrders;
 
 /// <summary>
 /// Three merchants and five stores with fixed IDs, so a regenerate replaces the same stores (M5 design).

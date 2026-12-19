@@ -1,0 +1,76 @@
+# One Grab order by hand, against the stack from `aspire run` (ADR-0021).
+# The client is the AppHost's local one (aspire/AppHost/appsettings.json): it works only locally.
+
+@orderPlane = http://localhost:7071
+
+### Grab's token
+# @name token
+POST {{orderPlane}}/oauth/token
+Content-Type: application/json
+
+{
+  "client_id": "0b219ddd3d04424eb670e24ec1388cad",
+  "client_secret": "local-only-not-a-real-secret-123",
+  "grant_type": "client_credentials",
+  "scope": "food.partner_api"
+}
+
+### One order for Kopi Kita Bangsar. Send it again to see Grab's resend: still one POS order.
+POST {{orderPlane}}/webhooks/grab/orders
+Authorization: Bearer {{token.response.body.$.access_token}}
+Content-Type: application/json
+
+{
+  "orderID": "100000001-CHTTPFILE01",
+  "shortOrderNumber": "GF-101",
+  "merchantID": "1-CYNGRUNGSBCCC",
+  "partnerMerchantID": "store-kl-01",
+  "paymentType": "CASHLESS",
+  "cutlery": false,
+  "orderTime": "2026-12-19T04:30:00Z",
+  "submitTime": null,
+  "completeTime": null,
+  "scheduledTime": "",
+  "orderState": "",
+  "currency": { "code": "MYR", "symbol": "RM", "exponent": 2 },
+  "featureFlags": {
+    "orderAcceptedType": "AUTO",
+    "orderType": "DeliveredByGrab",
+    "isMexEditOrder": false
+  },
+  "items": [
+    {
+      "id": "BV001",
+      "grabItemID": "MYITE2026120100001",
+      "quantity": 2,
+      "price": 450,
+      "tax": 0,
+      "specifications": "kurang manis, less sweet",
+      "modifiers": []
+    }
+  ],
+  "campaigns": null,
+  "promos": null,
+  "price": {
+    "subtotal": 900,
+    "tax": 0,
+    "merchantChargeFee": 0,
+    "serviceChargeFee": 0,
+    "grabFundPromo": 0,
+    "merchantFundPromo": 0,
+    "basketPromo": 0,
+    "deliveryFee": 500,
+    "smallOrderFee": 0,
+    "eaterPayment": 1400,
+    "total": 1400,
+    "merchantEarning": 900
+  },
+  "dineIn": null,
+  "receiver": {
+    "name": "Nur Aina",
+    "phones": "60123456700",
+    "address": { "unitNumber": "12-3", "address": "Jalan Ampang, Kuala Lumpur", "postcode": "50450" }
+  },
+  "orderReadyEstimation": null,
+  "membershipID": ""
+}

@@ -40,7 +40,7 @@ public static class RelayDatabaseExtensions
     }
 
     /// <summary>
-    /// A health check could wake the free database; <c>/health/ready</c> decides that later (ADR-0008).
+    /// A health check could wake the free database, so only <c>/health/ready</c> touches it, when asked (ADR-0008).
     /// </summary>
     private static void TurnOffHealthCheck(MicrosoftEntityFrameworkCoreSqlServerSettings settings)
     {
