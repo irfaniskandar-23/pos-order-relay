@@ -43,7 +43,8 @@ public sealed class Tally(OrderRecord record, MockPosClient mockPos, TimeSpan wa
     private async Task<List<SentOrder>> WaitForPosAsync(List<SentOrder> orders, CancellationToken cancellationToken)
     {
         int minutes = (int)wait.TotalMinutes;
-        output.WriteLine($"Waiting up to {minutes} min for {orders.Count} orders to reach the POS.");
+        string count = Words.Counted(orders.Count, "order", "orders");
+        output.WriteLine($"Waiting up to {minutes} min for {count} to reach the POS.");
         var timer = Stopwatch.StartNew();
         List<SentOrder> waiting = orders;
         int lastCount = -1;
@@ -122,7 +123,8 @@ public sealed class Tally(OrderRecord record, MockPosClient mockPos, TimeSpan wa
     private void Print(TallyResult result, List<SentOrder> keptOut)
     {
         int resendsAndEdits = result.Webhooks - result.OrdersSent;
-        output.WriteLine($"Orders sent:   {result.OrdersSent} ({result.Webhooks} webhooks, {resendsAndEdits} of them resends and edits)");
+        string webhooks = Words.Counted(result.Webhooks, "webhook", "webhooks");
+        output.WriteLine($"Orders sent:   {result.OrdersSent} ({webhooks}, {resendsAndEdits} of them resends and edits)");
 
         string inPos = $"{result.InPos} of {result.ExpectedInPos}, each once";
         if (result.OldVersion == 0)

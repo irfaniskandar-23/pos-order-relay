@@ -58,13 +58,16 @@ public sealed class Scenarios : IDisposable
     /// </summary>
     public async Task BurstAsync(int count, CancellationToken cancellationToken)
     {
-        _output.WriteLine($"A lunch rush: {count} orders to {_settings.Stores.Count} stores.");
+        string orders = Words.Counted(count, "order", "orders");
+        string stores = Words.Counted(_settings.Stores.Count, "store", "stores");
+        _output.WriteLine($"A lunch rush: {orders} to {stores}.");
         for (int number = 1; number <= count; number++)
         {
             PlannedOrder order = _orders.NewOrder();
             TimeSpan took = await SendAsync(order, Burst, true, order.Lines(), cancellationToken);
             int milliseconds = (int)took.TotalMilliseconds;
-            _output.WriteLine($"  {order.Details.OrderId} at {order.Details.StoreId}: {order.Details.Items.Count} items, saved in {milliseconds} ms");
+            string items = Words.Counted(order.Details.Items.Count, "item", "items");
+            _output.WriteLine($"  {order.Details.OrderId} at {order.Details.StoreId}: {items}, saved in {milliseconds} ms");
         }
     }
 
