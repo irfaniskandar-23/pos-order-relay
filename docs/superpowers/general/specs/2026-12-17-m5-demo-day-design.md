@@ -31,7 +31,7 @@ Fixed IDs, so a regenerate replaces the same stores. The first store is the live
 | — (not set up) | — | `1-NEWSTORENOSET` |
 
 - Customers and stores are added when missing, and the names updated. The setup rows are never deleted.
-- Live, only customer 1042 has a POS key, so every order the system will still act on belongs to it.
+- Live, every merchant has a POS key (1042, 1043 and 1044), so each one's orders reach the POS and can be re-run, as locally. The owner gave 1043 and 1044 theirs on 2026-12-19.
 
 ## The day
 
