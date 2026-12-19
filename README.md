@@ -1,26 +1,45 @@
 # POS Order Relay
 
-Get delivery-platform orders into a restaurant POS reliably, and give support a clear view of every order. Built on Azure Functions, Azure Service Bus, Azure SQL and an ASP.NET Core + React ops portal.
+**Delivery-platform orders into the restaurant POS. None lost, and support can see why.**
 
-> **Status: M2 done, M3 next.** M0 set up the local run and CI/CD. M1 built the orders flow: the token endpoint, the webhook, the outbox, the processor, the Grab adapter and the mock POS, proven end to end by scenarios S1, S3 and S4 in CI. M2 added recovery: retries, the circuit breaker, the sweep, alerts and the daily check, proven by S2, S5 and S7's check. M3 builds the ops portal ([release plan](docs/product/prd.md#10-release-plan)).
+## The problem
 
-## The problem in one paragraph
+A delivery platform recorded 2,000 orders in a day. The restaurant's POS captured 500, and nobody could say which were missing, or why ([discovery](docs/product/discovery.md#a2)).
 
-Restaurants take orders from delivery platforms such as GrabFood. The platform sends each order to a webhook and expects a reply within seconds, while creating the order in the POS is slower and sometimes fails. A queue between the two is the standard fix. On its own, though, it still lets orders get lost, duplicated or stuck without anyone noticing. Support then can't see why, merchants reconcile by hand, and every question lands on one engineer. The full problem is in the [PRD](docs/product/prd.md#2-problem-statement).
+- Orders fail silently: lost, duplicated or stuck, and nobody knows until a customer complains.
+- Merchants reconcile platform reports against the POS by hand, every day.
+- Every question lands on the one engineer who knows the integration.
 
-## What Phase 1 builds
+## Why an operations portal
 
-1. **The order plane:** a fault-tolerant message-queue integration on .NET. It has a transactional outbox, idempotent processing, a per-store circuit breaker, failure classification, alerting and tracing ([ADR-0003](docs/adr/order-plane/0003-order-plane.md)).
-2. **The ops portal:** one page where support sees every order, why it failed and what to do next. An engineer can re-run failed orders there, with one confirmed and audited action ([ADR-0014](docs/adr/ops-portal/0014-ops-portal.md)).
+So support answers "what happened to order X?" alone, without SQL: each order's status, the reason in plain words, and the next step. An engineer is pulled in only when an order truly needs one, with its details attached.
 
-An AI support assistant comes in Phase 2.
+![An order moving through POS Order Relay: saved first, then published, delivered once, and retried when the POS is down](docs/images/architecture.svg)
 
-The project also demonstrates an **AI-driven development lifecycle**: AI proposes, and a human decides and reads every line. The decisions are recorded, including those where the human overruled the AI ([inception log](docs/process/inception-log.md)).
+## Proven live
 
-## Documentation
+On Azure, the [outage script](docs/engineering/demo.md#the-outage-script) took the POS down in the middle of a rush:
 
-Start with the [documentation map](docs/README.md). The [architecture](docs/architecture/architecture.md) has a big-picture diagram for each product.
+| Orders sent | In the POS, exactly once | Kept out, with a reason | Lost |
+|---|---|---|---|
+| 22 (27 webhooks, with resends and late edits) | 18 of 18 | 4 | **0** |
 
-## Disclaimer
+## What's inside
 
-GrabFood is simulated from its public Partner API documentation (v1.1.3). This project isn't affiliated with Grab, and the POS is a mock.
+- **Order plane** (Azure Functions, Service Bus, Azure SQL): transactional outbox, idempotent delivery, retries with backoff, a circuit breaker per store, alerts ([ADR-0003](docs/adr/order-plane/0003-order-plane.md)).
+- **Operations portal** (ASP.NET Core, React): every order, why it failed and the next step, an audited admin re-run, sign-in with roles and masking ([ADR-0014](docs/adr/ops-portal/0014-ops-portal.md)).
+- **Tested end to end:** scenario tests run the whole system on Aspire against real SQL Server, and CI/CD deploys it with Bicep.
+- **Built with AI, decided by a human:** every decision is recorded, including where the human overruled the AI ([inception log](docs/process/inception-log.md)).
+- **Next, Phase 2:** an AI support assistant that answers "what happened to order X?" from live data ([PRD](docs/product/prd.md#10-release-plan)).
+
+## Run it
+
+```
+aspire run
+```
+
+Needs .NET 10, Docker Desktop and Azure Functions Core Tools ([developer guide](docs/engineering/developer-experience.md#running-locally)).
+
+[Documentation map](docs/README.md) · [Architecture](docs/architecture/architecture.md) · [Decisions](docs/adr/README.md)
+
+GrabFood is simulated from its public Partner API documentation (v1.1.3), and the POS is a mock. This project isn't affiliated with Grab.

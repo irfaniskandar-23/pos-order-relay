@@ -132,6 +132,7 @@ public sealed class OrdersService(
             row.Platform,
             row.PlatformOrderId,
             row.PlatformShortOrderNumber,
+            row.MerchantName,
             row.StoreName,
             row.PlatformStoreId,
             row.CreatedAt,
