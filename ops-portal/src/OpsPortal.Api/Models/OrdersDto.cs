@@ -80,6 +80,8 @@ public sealed record OrderRowDto(
 
     string? ShortNumber,
 
+    string? MerchantName,
+
     string? StoreName,
 
     string PlatformStoreId,
