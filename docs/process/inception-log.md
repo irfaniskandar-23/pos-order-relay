@@ -188,3 +188,9 @@ Scope only, with nothing technical decided. The human started from five rough id
 | Escalation for reviewers | Reviewers see the draft only, a demo channel, or no escalation | The draft only. The human asked whether reviewers then miss the cycle; they see both ends, and the recording shows the middle | [PRD Phase 2 scope](../product/prd.md#phase-2-scope-the-ai-support-assistant) |
 | GrabFood answers | Answers that cite Grab's page | The human asked for a plain-words summary first, with the link only as its source | [AI-2](../product/prd.md#phase-2-scope-the-ai-support-assistant) |
 | Outages and Sentry | A separate outage feature | No separate feature: the status strip covers "right now" and AI-4 covers "earlier". The human moved Sentry to future considerations | [PRD future considerations](../product/prd.md#future-considerations-p2) |
+
+## 2026-12-20: the assistant's AI provider
+
+| Topic | What was on the table | Human's decision | Recorded in |
+|---|---|---|---|
+| Cost and G5 | The AI recommended a $5 prepaid balance on a paid provider, which changes G5's $0 a month. It had set aside Gemini's free tier because Google may read free-tier prompts. | The human asked whether any provider has a free allowance that pauses instead of billing, like the Azure SQL free offer. The AI checked Claude, OpenAI, Azure OpenAI and GitHub Models (none), and agreed the reading concern is small for made-up demo data. Gemini's free tier, G5 unchanged. | [ADR-0029](../adr/ops-portal/0029-assistant-ai-provider.md) |

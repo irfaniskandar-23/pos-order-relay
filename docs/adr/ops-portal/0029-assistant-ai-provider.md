@@ -1,0 +1,56 @@
+# ADR-0029: Ops portal: the assistant's AI model runs on Gemini's free tier
+
+- **Status:** Accepted
+- **Date:** 2026-12-20
+- **Deciders:** Project owner
+
+## Context
+
+Phase 2 adds an AI support assistant to the ops portal ([PRD Phase 2 scope](../../product/prd.md#phase-2-scope-the-ai-support-assistant)). Every question to it is a call to an AI model, and model providers charge per token. Phase 1 runs for $0 a month ([G5](../../product/prd.md#4-goals), [ADR-0008](../general/0008-zero-cost-hosting.md)). This ADR decides which provider the assistant calls, and how its cost stays at $0. Which model on that provider, and how the assistant reaches live data ([Q27](../../open-questions.md#to-decide)), are decided in the Phase 2 design.
+
+**Forces**
+- **G5: $0 a month, and the Azure bill proves it** ([SM-6](../../product/prd.md#9-success-metrics)). A model billed to the Azure subscription would end that proof.
+- **Anyone with a Microsoft account can sign in as a reviewer** ([ACC-2](../../product/prd.md#74-access-and-roles)), so the worst case must cost nothing, not just a little.
+- **All demo data is made up:** the merchants, stores and orders are seeded, and GrabFood is simulated. No real customer's data reaches the model.
+- **Prefer the option that needs nothing built** ([CLAUDE.md](../../../CLAUDE.md) rule 6).
+
+## Decision
+
+### 1. The assistant calls Google's Gemini API on its free tier
+
+- **The free tier's Flash models cost nothing.** Input and output tokens are *"Free of charge"* ([Gemini pricing](https://aistudio.google.com/docs/pricing)).
+- **It never turns paid by itself.** A project moves to a paid tier only when someone clicks **Set up billing** and prepays ([Gemini billing](https://aistudio.google.com/docs/billing)). The project stays without billing, so G5 holds.
+
+### 2. The free quota is the cost cap
+
+- **Google limits requests per minute, tokens per minute and requests per day, per project** ([Gemini rate limits](https://aistudio.google.com/docs/rate-limits)). Every user of the demo shares one project's quota.
+- **At a limit, the call is refused, not billed.** The daily count resets at midnight Pacific time, about 3–4 pm in Malaysia. The assistant then says it's resting until the quota refills.
+- **The per-person daily allowance from the scope still applies**, so one person can't use up the shared day for everyone. Its number is [Q28](../../open-questions.md#to-decide).
+- **The PRD's monthly cap is this quota.** No spending limit needs building.
+
+### 3. Free-tier prompts may be read by Google, so only demo data goes to it
+
+- Google uses free-tier content *"to provide, improve, and develop Google products"*, and *"human reviewers may read"* it ([Gemini terms](https://aistudio.google.com/docs/terms)).
+- That's accepted for made-up demo data. **The assistant must move to a paid tier before it ever reads real merchant data.** Paid-tier prompts aren't used to improve Google's products (same page).
+
+## Options considered
+
+| Option | Rejected, and why |
+|---|---|
+| **Claude API** | No free tier and no free credits; the first call needs at least $5 of prepaid credit ([Anthropic pricing](https://platform.claude.com/docs/en/about-claude/pricing#frequently-asked-questions)). The owner's Claude Pro plan doesn't include API credits (Max, Ultra and Team do). |
+| **OpenAI API** | Its "Free" usage tier is a spending limit, not free credit ([OpenAI rate limits](https://developers.openai.com/api/docs/guides/rate-limits)). API credits come with ChatGPT Pro and Business, not the owner's Plus plan ([OpenAI API credits](https://developers.openai.com/api/docs/guides/chatgpt-api-credits)). |
+| **Azure OpenAI in Microsoft Foundry** | "Free tier (Tier 0)" is a quota level, and usage is billed per token ([Learn: quota tiers](https://learn.microsoft.com/azure/foundry/openai/quotas-limits#quota-tiers), [Learn: billing](https://learn.microsoft.com/azure/foundry/concepts/billing-concepts#billing-models)). It would also land on the Azure bill that proves G5. |
+| **GitHub Models** | Retired on 30 July 2026 ([GitHub docs](https://docs.github.com/en/github-models/use-github-models/prototyping-with-ai-models)). |
+| **A paid provider on a $5 prepaid balance** | A good fallback, and the first one to try if the free models fail the test questions. It would change G5. |
+
+## Consequences
+
+- G5 and SM-6 stay as they are: Phase 2 adds no cost.
+- Only Gemini's free models are available, not Google's top models. The Phase 2 test questions ([done when](../../product/prd.md#phase-2-scope-the-ai-support-assistant)) show whether they're good enough. If not, the fallback above changes G5, and this ADR is edited first.
+- Google can change the free limits. The worst case is that the assistant pauses until the quota resets.
+- Google publishes the free-tier numbers only on AI Studio's dashboard, not in its docs ([V9](../../open-questions.md#to-verify-during-the-build)).
+
+## Action items
+
+1. [ ] Create the Gemini API project and key in AI Studio, without billing. Where the key is kept follows the Phase 2 design.
+2. [ ] Read the free-tier numbers for the Flash models from AI Studio's dashboard (V9).

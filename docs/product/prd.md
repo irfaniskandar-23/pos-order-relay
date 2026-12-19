@@ -318,7 +318,7 @@ The first test question, and the first preset question on the page: *"How do I s
 
 **Where it lives.** An **Assistant** page in the menu, with preset questions, for general questions. An **Ask the assistant about this** button in the order panel opens the page already knowing the order and store.
 
-**Who can use it.** Everyone who signs in, with a daily allowance of questions per person and a monthly cap that switches the assistant off with a friendly message ([ADR-0008](../adr/general/0008-zero-cost-hosting.md)). Reviewers see an escalation draft but can't send it. Support and admins can. The demo recording shows the whole AI-5 loop.
+**Who can use it.** Everyone who signs in, with a daily allowance of questions per person. The model runs on a free tier whose quota is the cost cap: when the quota or a person's allowance runs out, the assistant pauses with a friendly message until it refills, and nothing is billed ([ADR-0029](../adr/ops-portal/0029-assistant-ai-provider.md)). Reviewers see an escalation draft but can't send it. Support and admins can. The demo recording shows the whole AI-5 loop.
 
 **What it knows.** The error catalog, live order data, GrabFood's partner documentation, setup guides written for support in Phase 2, and approved engineering answers.
 
@@ -328,14 +328,14 @@ The first test question, and the first preset question on the page: *"How do I s
 - on a fixed set of test questions, every answer shows its source, and none is made up: each question outside the sources gets an escalation draft instead;
 - an escalated question, once its answer is approved, is answered with that source the next time it's asked;
 - counts in answers and reports match the ops page for the same store and period;
-- the month's assistant cost stays under the cap.
+- the assistant adds nothing to the $0 a month ([G5](#4-goals)).
 
 **Non-goals for Phase 2:** the assistant taking any action (re-runs, setup changes, sending to Slack); platforms other than GrabFood; reports sent to merchants as they are; live outage detection.
 
 **Guardrails: Phase 2 has failed if any of these is true**
 - Support passes a wrong answer with no source to a merchant.
 - A reviewer sees unmasked data through the assistant.
-- The assistant's cost passes the monthly cap.
+- The assistant costs money, or reads real merchant data while on the free tier ([ADR-0029 §3](../adr/ops-portal/0029-assistant-ai-provider.md#3-free-tier-prompts-may-be-read-by-google-so-only-demo-data-goes-to-it)).
 
 ### Future considerations (P2)
 
