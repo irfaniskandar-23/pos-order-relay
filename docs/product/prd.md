@@ -272,7 +272,7 @@ Each scenario is written in EARS style ("WHEN … THE SYSTEM SHALL …"), so it 
 | Phase | Delivers | Answers |
 |---|---|---|
 | **1** | The order plane (GrabFood), the ops portal (one page), admin re-run with an audit log, the daily check and alerts, the error catalog, sign-in and roles, seeded demo data with failure modes, and CI/CD | A2, A3, B1, B3, P1–P6, G1–G5 |
-| **2** | The AI support assistant: a chat panel on the ops page that answers setup and "what happened?" questions from live data and the documentation, with a knowledge base written for non-engineers. It reuses Phase 1's queries and masker. Its design is decided after Phase 1. | A1, B1, B2 |
+| **2** | The AI support assistant: an Assistant page, opened from the menu or from an order, that answers setup, GrabFood and "what happened?" questions from live data and a knowledge base written for non-engineers, and drafts an escalation to engineering when it can't. Its scope is [below](#phase-2-scope-the-ai-support-assistant). Its design is decided after Phase 1. | A1, B1, B2 |
 | **Later** | The future considerations below | — |
 
 ### Phase 1 milestones
@@ -295,6 +295,48 @@ Each milestone ends with its scenarios passing in CI.
 
 There are no hard deadlines. Phase 1 scope is fixed: new ideas go to the list below.
 
+### Phase 2 scope: the AI support assistant
+
+**Goal:** support answers setup, GrabFood and "what happened?" questions alone, instead of asking the one engineer who knows ([A1](discovery.md#a1), [B1](discovery.md#b1), [B2](discovery.md#b2)). This section decides what the assistant does. How it's built is decided after Phase 1, and what's still open is in [open-questions.md](../open-questions.md#to-decide).
+
+| ID | Support asks | The assistant |
+|---|---|---|
+| AI-1 | "Why are this store's orders rejected, and how do I fix its setup?" | Explains the reason from the store's orders and the [error catalog](#75-error-catalog), and walks through the fix from the setup guide. It links to the ops page filtered to the orders an admin should re-run once the setup is fixed. |
+| AI-2 | "How does GrabFood handle …?" | Answers with a plain-words summary of GrabFood's partner documentation, with the link to Grab's page underneath as its source. A link alone is never an answer. |
+| AI-3 | "What do we tell the merchant, and how do we stop it happening again?" | Drafts the explanation and the steps that prevent a repeat, which are mostly setup. Support writes and sends the final message. |
+| AI-4 | "What happened to this store between … and …?" | Writes an incident report for support: POS outages (orders held, then delivered) and processing stalls (Stuck orders), with times, counts and causes. It says plainly that orders which never reached the webhook aren't in our data. It's for support only, never sent to a merchant as it is. |
+| AI-5 | A question its sources don't answer | Says so, and drafts a message to the engineering team's Slack channel. Support or an admin sends it. The engineer's reply becomes a suggested knowledge-base entry in plain words, which the engineer approves, edits or rejects in one click. An approved answer names its source, for example "Learned from engineering, approved 12 Dec". |
+
+The first test question, and the first preset question on the page: *"How do I set up a GrabFood store so its orders sync to the POS?"* Answering it needs the GrabFood setup guide, so that guide is Phase 2's first piece of work.
+
+**Rules**
+- **Guidance only.** The assistant explains and drafts, and a person acts. Re-running stays the admin's button ([RUN-1](#73-re-run)), setup is done where it's done today, and sending to Slack is a person's click.
+- **Numbers come from data, never from the AI.** Counts and times in answers and reports come from Phase 1's queries, and match the ops page for the same store and period.
+- **It sees only what the person sees.** Live data reaches it through the same roles and masking as the page ([ACC-2](#74-access-and-roles)). What goes to Slack is masked for every role, because Slack messages get forwarded.
+- **Every answer shows its source:** a catalog entry, a setup guide, a GrabFood page, live data or an approved engineering answer. With no source, it says so and offers AI-5.
+- **GrabFood only**, like Phase 1.
+
+**Where it lives.** An **Assistant** page in the menu, with preset questions, for general questions. An **Ask the assistant about this** button in the order panel opens the page already knowing the order and store.
+
+**Who can use it.** Everyone who signs in, with a daily allowance of questions per person and a monthly cap that switches the assistant off with a friendly message ([ADR-0008](../adr/general/0008-zero-cost-hosting.md)). Reviewers see an escalation draft but can't send it. Support and admins can. The demo recording shows the whole AI-5 loop.
+
+**What it knows.** The error catalog, live order data, GrabFood's partner documentation, setup guides written for support in Phase 2, and approved engineering answers.
+
+**Outages.** There's no separate outage feature. "Is anything down right now?" is the page's [status strip](../superpowers/ops-portal/specs/2026-12-15-orders-page-screens-design.md#status-strip). "What happened earlier?" is AI-4.
+
+**Phase 2 is done when:**
+- on a fixed set of test questions, every answer shows its source, and none is made up: each question outside the sources gets an escalation draft instead;
+- an escalated question, once its answer is approved, is answered with that source the next time it's asked;
+- counts in answers and reports match the ops page for the same store and period;
+- the month's assistant cost stays under the cap.
+
+**Non-goals for Phase 2:** the assistant taking any action (re-runs, setup changes, sending to Slack); platforms other than GrabFood; reports sent to merchants as they are; live outage detection.
+
+**Guardrails: Phase 2 has failed if any of these is true**
+- Support passes a wrong answer with no source to a merchant.
+- A reviewer sees unmasked data through the assistant.
+- The assistant's cost passes the monthly cap.
+
 ### Future considerations (P2)
 
 These are out of scope for Phase 1, but the design shouldn't block them:
@@ -302,11 +344,11 @@ These are out of scope for Phase 1, but the design shouldn't block them:
 - Store health badges, sync rate and a 7-day trend
 - Ticking individual orders for a re-run, and marking an order "handled outside the system"
 - CSV export of a store's failed orders
-- Escalating an order to engineering from the page: one click posts the order's details to the engineering team's channel (for example Slack), so the whole team sees it, instead of support pasting it into a chat by hand
 - Semantic versions, release notes and a releases page ([B3](discovery.md#b3))
 - A foodpanda adapter ([ADR-0007](../adr/order-plane/0007-platform-adapters.md)), order cancellations, and accepting or rejecting orders back to the platform
 - Merchant self-service
 - An animated assistant on the landing page, once the Phase 2 assistant exists
+- Sentry incidents in the assistant's answers and incident reports ([AI-4](#phase-2-scope-the-ai-support-assistant)), once Sentry's free plan is checked for it
 - Company accounts only for sign-in ([ADR-0023 §2](../adr/ops-portal/0023-ops-portal-security.md#2-roles-in-the-portal))
 - Browser telemetry: the page's JavaScript errors and load times in Sentry, joined to the API call they caused, through a separate browser project. Until then, the page catches a crash with a "Something went wrong" screen and reports nothing.
 
