@@ -32,6 +32,7 @@ Anyone can run one Grab scenario at a time, in any order, against the local stac
 | `pos-error [count]` | Orders with item `ZZERR1`, which the mock POS always fails, so they end `FAILED`; 3 by default | — |
 | `pos-outage on` / `off` | Turns the mock POS's outage switch on or off for customer 1042 | [S2](../../../product/prd.md#s2) |
 | `tally` | Checks every order the simulator sent at the mock POS | [SM-2](../../../product/prd.md#9-success-metrics) |
+| `clear` | Starts a new record | — |
 
 - **The orders** go to the two Kopi Kita stores (customer 1042), with items from their menu and made-up Malaysian customers. Customer 1042 is the only one with a POS key live, so the orders complete in both places ([demo day](2026-12-17-m5-demo-day-design.md#the-merchants-and-stores)).
 - *Claude's call:* **the demo store list moves from `simulators/DemoData` to `simulators/GrabOrders`**, so the simulator and the demo day use one list. GrabOrders is already the library both reference ([CLAUDE.md](../../../../CLAUDE.md#rules), rule 4).
@@ -62,6 +63,7 @@ Anyone can run one Grab scenario at a time, in any order, against the local stac
 ## The tally
 
 - **The simulator records every order it sends**, with what should become of it: in the POS, or kept out (the invalid order and the `ZZERR1` orders). Each run of `demo.ps1 outage` gets its own record. Single commands share one record per target, and `tally` names its file.
+- *Claude's call:* **`clear` starts a new record.** The mock POS keeps its orders in memory, so after the stack restarts an old record's orders would show as lost.
 - **`tally` asks the mock POS for each recorded order** (`GET /orders/{orderID}` with customer 1042's key). It waits until every order that should be in the POS is there, or until time runs out: 3 minutes locally, 20 on Azure, where retries and health checks are minutes apart. Then it prints:
 
 ```
@@ -87,13 +89,9 @@ Lost:          0
 
 ## Tests
 
-- **Scenario tests** ([ADR-0021](../../../adr/order-plane/0021-order-plane-testing.md)) drive the simulator's own code against the running system:
-  - `/health/ready` answers 200 with an admin token, and 401 without one;
-  - a burst is tallied in the POS with none lost;
-  - a resend and an edit leave one POS order holding the newest edit;
-  - the invalid and `ZZERR1` orders are tallied as kept out.
-- The tests send to their own stores, so no other test sees their orders. The outage switch is left to M2's tests: the simulator only calls it.
-- **By hand:** `demo.ps1 outage` against the local stack, start to finish.
+- **Scenario tests** ([ADR-0021](../../../adr/order-plane/0021-order-plane-testing.md)): `/health/ready` answers 200 with an admin token, and 401 without one.
+- **The simulator has no automated tests:** the owner's call. The scenarios it sends are already proven by the S1–S5 scenario tests, and the simulator is a demo tool that's never deployed.
+- **By hand:** `demo.ps1 outage` against the local stack, start to finish, ending in a clean tally.
 
 ## Not in this PR
 

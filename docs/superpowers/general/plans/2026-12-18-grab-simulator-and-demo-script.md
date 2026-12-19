@@ -61,21 +61,16 @@
 
 **Files:**
 - Modify: `simulators/GrabSimulator/GrabSimulator.csproj` (references `GrabOrders`, `shared/AdminApi`, `shared/PosApi`; package `Microsoft.IdentityModel.JsonWebTokens`; links `aspire/AppHost/appsettings.json` as `local-settings.json`)
-- Create in `simulators/GrabSimulator/`: `Program.cs` (replaces Hello World), `SimulatorSettings.cs`, `GrabClient.cs`, `ScenarioOrders.cs`, `SentOrder.cs`, `OrderRecord.cs`, `MockPosClient.cs`, `ReadyCheck.cs`, `LocalAdminToken.cs`, `Tally.cs`, `TallyResult.cs`, `Scenarios.cs`
-- Test: `aspire/ScenarioTests/SimulatorTests.cs`, with `ScenarioTests.csproj` referencing `GrabSimulator`
+- Create in `simulators/GrabSimulator/`: `Program.cs` (replaces Hello World), `Commands.cs`, `SimulatorSettings.cs`, `SimulatorException.cs`, `GrabClient.cs`, `ScenarioOrders.cs`, `PlannedOrder.cs`, `PosLine.cs`, `SentOrder.cs`, `OrderRecord.cs`, `MockPosClient.cs`, `ReadyCheck.cs`, `LocalAdminToken.cs`, `Tally.cs`, `TallyResult.cs`, `Scenarios.cs`, and the `TokenRequestDto`, `TokenResponseDto` and `SwitchRequestDto` wire types
+- Test: none. The owner dropped the simulator's automated tests; Task 4's local run proves it.
 
 **Interfaces:**
-- Produces: `SimulatorSettings.Load(IReadOnlyDictionary<string,string?> environment) : SimulatorSettings`; `Scenarios(SimulatorSettings settings, TextWriter output)` with `BurstAsync(int count)`, `ResendAsync()`, `EditAsync()`, `InvalidAsync()`, `PosErrorAsync(int count)`, `PosOutageAsync(bool on)`, `ReadyAsync()`, `TallyAsync() : Task<TallyResult>`; `TallyResult(int OrdersSent, int Webhooks, int InPos, int ExpectedInPos, int KeptOut, int Lost, int WronglyInPos)` with `IsClean`.
-- Settings come from the local file, overridden by `GrabSimulator__*` environment variables: `OrderPlaneUrl`, `MockPosUrl`, `ClientId`, `ClientSecret`, `PosKey`, `SwitchKey`, `AdminToken`, `RecordFile`, `TallyWait`, `Stores` (comma-separated Grab store IDs).
+- Produces: `SimulatorSettings.Load(IReadOnlyDictionary<string,string?> environment) : SimulatorSettings`; `Scenarios(SimulatorSettings settings, TextWriter output)` with `BurstAsync(int count)`, `ResendAsync()`, `EditAsync()`, `InvalidAsync()`, `PosErrorAsync(int count)`, `PosOutageAsync(bool on)`, `ReadyAsync()`, `TallyAsync() : Task<TallyResult>`, `Clear()`; `TallyResult(int OrdersSent, int Webhooks, int ExpectedInPos, int InPos, int OldVersion, int Lost, int KeptOut, int WronglyInPos)` with `IsClean`.
+- Settings come from the local file, overridden by `GrabSimulator__*` environment variables: `OrderPlaneUrl`, `MockPosUrl`, `ClientId`, `ClientSecret`, `PosCustomerId`, `PosKey`, `SwitchKey`, `AdminToken`, `RecordFile`, `TallyWait`, `Stores` (comma-separated Grab store IDs).
 
-- [ ] **Step 1: Write the failing tests** in `SimulatorTests`, each with its own store from `TestStores.AddAsync` and its own record file:
-  - `A_burst_is_tallied_in_the_pos_with_none_lost`: `BurstAsync(3)`, then `TallyAsync()` gives `OrdersSent 3, InPos 3, Lost 0`, `IsClean`.
-  - `A_resend_and_an_edit_leave_one_pos_order_holding_the_newest_edit`: `ResendAsync()`, `EditAsync()`, then the tally gives `OrdersSent 2, Webhooks 7, InPos 2, Lost 0`, `IsClean`.
-  - `Invalid_and_pos_error_orders_are_tallied_as_kept_out`: `InvalidAsync()`, `PosErrorAsync(2)`, then `KeptOut 3, WronglyInPos 0`, `IsClean`.
-- [ ] **Step 2: Run them.** `dotnet test aspire/ScenarioTests --filter "FullyQualifiedName~SimulatorTests"`. Expected: FAIL (the types don't exist).
-- [ ] **Step 3: Implement** the settings, the Grab client (token cached for its lifetime, `POST /webhooks/grab/orders`, reply time), the scenario orders (Grab-like IDs, Kopi Kita menu, made-up Malaysian customers, `GrabOrderSamples.Order`), the record (JSON lines, one per webhook, appended), the mock POS client (`GET /orders/{id}` with `X-Api-Key`, `PUT /switches/pos-outage` with `X-Switch-Key` for customer 1042), the ready check (5-second steps, 2 minutes), the local admin token, the tally (polls every 5 seconds until settled or `TallyWait`), and `Program.cs`'s commands with exit code 1 on a refused call or an unclean tally.
-- [ ] **Step 4: Run them again.** Expected: PASS.
-- [ ] **Step 5: Commit** `feat(simulators): send each Grab scenario on command and tally the orders at the POS`.
+- [ ] **Step 1: Implement** the settings, the Grab client (one token per run, `POST /webhooks/grab/orders`, reply time), the scenario orders (Grab-like IDs, Kopi Kita menu, made-up Malaysian customers, `GrabOrderSamples.Order`), the record (JSON lines, one per webhook, appended; `clear` deletes it), the mock POS client (`GET /orders/{id}` with `X-Api-Key`, `PUT /switches/pos-outage` with `X-Switch-Key` for customer 1042), the ready check (5-second steps, 2 minutes), the local admin token, the tally (polls every 5 seconds until settled or `TallyWait`), and the commands: exit 0 when it went well, 1 on a refused call, an unreachable stack or an unclean tally, 2 for a typo.
+- [ ] **Step 2: Build** `dotnet build simulators/GrabSimulator`. Expected: 0 errors. Then `help` exits 0, `burst 1` with the stack stopped prints "Is the stack running?" and exits 1, and `burst zero` exits 2.
+- [ ] **Step 3: Commit** `feat(simulators): send each Grab scenario on command and tally the orders at the POS`.
 
 ### Task 4: the story, by hand and in docs
 
