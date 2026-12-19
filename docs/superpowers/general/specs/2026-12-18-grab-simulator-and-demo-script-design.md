@@ -34,7 +34,7 @@ Anyone can run one Grab scenario at a time, in any order, against the local stac
 | `tally` | Checks every order the simulator sent at the mock POS | [SM-2](../../../product/prd.md#9-success-metrics) |
 | `clear` | Starts a new record | — |
 
-- **The orders** go to the two Kopi Kita stores (customer 1042), with items from their menu and made-up Malaysian customers. Customer 1042 is the only one with a POS key live, so the orders complete in both places ([demo day](2026-12-17-m5-demo-day-design.md#the-merchants-and-stores)).
+- **The orders** go to the two Kopi Kita stores (customer 1042), with items from their menu and made-up Malaysian customers. `GrabSimulator__Stores` sends to any other demo store instead; every demo merchant has a POS key, locally and live ([demo day](2026-12-17-m5-demo-day-design.md#the-merchants-and-stores)). The tally holds only Kopi Kita's key, so it checks Kopi Kita's orders.
 - *Claude's call:* **the demo store list moves from `simulators/DemoData` to `simulators/GrabOrders`**, so the simulator and the demo day use one list. GrabOrders is already the library both reference ([CLAUDE.md](../../../../CLAUDE.md#rules), rule 4).
 - **A `.http` file** next to the simulator sends one order by hand against the local stack ([ADR-0021](../../../adr/order-plane/0021-order-plane-testing.md#stand-ins-for-grab-and-the-pos)).
 

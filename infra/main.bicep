@@ -665,7 +665,7 @@ resource mockPos 'Microsoft.Web/sites@2024-11-01' = {
   }
 
   // The POS key the mock accepts, read from Key Vault by App Service: the code only reads configuration (ADR-0022 §3).
-  // Customer 1042 is the data model's example; infra/secrets.ps1 -Action PosKey creates the key.
+  // One key per demo merchant: 1042 Kopi Kita, 1043 Nasi Lemak Bonda, 1044 Roti Corner (M5). infra/secrets.ps1 -Action PosKey creates each.
   // The switch key guards the failure switches; infra/secrets.ps1 -Action SwitchKey creates it (M2).
   // After the role, so App Service can read the secret on its first try: a failed read is cached for 24 hours.
   resource settings 'config' = {
@@ -675,6 +675,8 @@ resource mockPos 'Microsoft.Web/sites@2024-11-01' = {
     ]
     properties: {
       PosKeys__1042: '@Microsoft.KeyVault(VaultName=${vault.name};SecretName=PosKeys--1042)'
+      PosKeys__1043: '@Microsoft.KeyVault(VaultName=${vault.name};SecretName=PosKeys--1043)'
+      PosKeys__1044: '@Microsoft.KeyVault(VaultName=${vault.name};SecretName=PosKeys--1044)'
       MockPos__SwitchKey: '@Microsoft.KeyVault(VaultName=${vault.name};SecretName=MockPos--SwitchKey)'
     }
   }
