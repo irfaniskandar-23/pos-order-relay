@@ -1,7 +1,7 @@
 # ADR-0021: Order plane: local tooling and testing
 
 - **Status:** Accepted
-- **Date:** 2026-12-02. Revised 2026-12-03: became the order plane's testing ADR, taking in the testing parts of [ADR-0009](../general/0009-local-development.md) and the Grab simulator. Revised 2026-12-06: the parked test ideas were accepted as the data model tests, and services gained unit tests with fakes ([ADR-0026](0026-order-plane-code-structure.md)). Revised 2026-12-08: the mock POS keeps its orders in memory and answers at random. Revised 2026-12-10: the switch key, and Azurite in the integration tests (M2). Revised 2026-12-17: the demo day is written straight to the database by `simulators/DemoData` (M5).
+- **Date:** 2026-12-02. Revised 2026-12-03: became the order plane's testing ADR, taking in the testing parts of [ADR-0009](../general/0009-local-development.md) and the Grab simulator. Revised 2026-12-06: the parked test ideas were accepted as the data model tests, and services gained unit tests with fakes ([ADR-0026](0026-order-plane-code-structure.md)). Revised 2026-12-08: the mock POS keeps its orders in memory and answers at random. Revised 2026-12-10: the switch key, and Azurite in the integration tests (M2). Revised 2026-12-17: the demo day is written straight to the database by `simulators/DemoData` (M5). Revised 2026-12-19: the Grab simulator's commands and tally, its run against Azure, and no tests of its own (M5).
 - **Deciders:** Project owner
 
 ## Context
@@ -16,18 +16,20 @@ Some behaviour only shows up with a real broker: locks, retries, dead-lettering 
 
 1. **Unit tests** cover the rules (failure classification, status changes), the platform adapters' mapping and the access checks, with no queue. They also cover each service's branches, with fakes in place of every piece that touches the outside world ([ADR-0026 §4](0026-order-plane-code-structure.md#4-tests)).
 2. **Integration tests use Testcontainers** to start the Service Bus emulator, SQL Server and the Queue Storage emulator (Azurite, for sweep requests) in Docker for each run, both locally and in CI.
-3. **Scenario tests** run the acceptance scenarios against the whole system started by Aspire, with the Grab simulator sending the orders.
+3. **Scenario tests** run the acceptance scenarios against the whole system started by Aspire, sending orders built by `simulators/GrabOrders`, the builder the Grab simulator uses.
 
 The commands, and the emulators' limits, are in [developer-experience.md](../../engineering/developer-experience.md#test-layers).
 
 ### Stand-ins for Grab and the POS
 
 - **The Grab simulator is a small console tool in `simulators/`** ([ADR-0024](../general/0024-monorepo-layout.md)), with no UI. It's never deployed.
-  - It gets a token the way Grab does ([ADR-0022 §5](0022-order-plane-security.md#5-the-simulators-secret)), builds Grab-shaped orders, and sends them to the webhook: a burst, a resend, an edit followed by an older edit, or an invalid order.
+  - It gets a token the way Grab does ([ADR-0022 §5](0022-order-plane-security.md#5-the-simulators-secret)), builds Grab-shaped orders, and sends them to the webhook, one scenario per command, in any order: a burst, a resend, an edit followed by an older edit, an invalid order, or orders the POS always fails.
+  - It also turns the mock POS's outage switch on and off, wakes the database through `/health/ready`, and tallies the orders it sent at the mock POS ([SM-2](../../product/prd.md#9-success-metrics)).
   - Orders use the seeded demo stores' IDs and menu items, so they don't all end up `REQUIRE_SETUP` or `REJECTED`. Only the customers, quantities and times vary.
   - The tests use the same order builder, `simulators/GrabOrders`, so Grab's payload shape exists in one place.
-  - It runs when asked, and `aspire run` doesn't start it. The demo script, `demo.ps1`, tells the story and calls the simulator to send orders ([demo](../../engineering/demo.md#the-outage-script)).
+  - It runs when asked, and `aspire run` doesn't start it. The demo script, `simulators/demo.ps1`, tells the story and calls the simulator, against the local stack or Azure ([demo](../../engineering/demo.md#the-outage-script)). For Azure it reads the addresses and secrets with the presenter's `az login`, so nothing about Azure is committed.
   - A `.http` file next to it sends a single request by hand.
+  - It has no automated tests of its own: the scenarios it sends are the acceptance scenarios, already tested. A local run of `demo.ps1` proves it.
 - **The demo day is written straight to the relay database by `simulators/DemoData`**, a console tool that's never deployed ([M5 design](../../superpowers/general/specs/2026-12-17-m5-demo-day-design.md)).
   - A day sent through the webhook would all be received "now", and Retrying and Stuck orders would move on within seconds. Written as rows, a day runs from morning to evening and every status stays on the page.
   - The rows are what the order plane itself writes: versions, outbox messages and one result per POS try. Payloads come from `simulators/GrabOrders`.
@@ -111,7 +113,7 @@ Option A costs a Docker dependency and some start-up time per integration run. I
 ## Action items
 
 1. [ ] Create a Testcontainers fixture shared by the integration tests.
-2. [ ] Build the Grab simulator and `simulators/GrabOrders`, the order builder it shares with the tests.
+2. [x] Build the Grab simulator and `simulators/GrabOrders`, the order builder it shares with the tests (M5).
 3. [x] Measure the scenario tests' duration and reliability on GitHub-hosted runners: about 2½ minutes for the job, green twice ([measured](../../engineering/developer-experience.md#continuous-integration)).
 4. [x] Decide how the mock POS's failure-mode switches are protected: a switch key (M2).
 5. [x] Accept, change or drop each parked idea before M1: all accepted, as the [data model tests](#data-model-tests).
