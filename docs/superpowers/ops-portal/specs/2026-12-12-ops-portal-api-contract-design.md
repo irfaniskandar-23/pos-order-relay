@@ -111,7 +111,7 @@ Status values, each a set of orders:
 | `RECEIVED`, `QUEUED`, `RETRY_SCHEDULED`, `COMPLETED`, `REJECTED`, `REQUIRE_SETUP`, `FAILED` | That status, stuck or not |
 
 - Only the service holds these rules. A card click replaces the selection with its group, so the table count equals the card.
-- **`orderId` keeps the merchant and platform filters,** so a search under one merchant never shows another merchant's order. It ignores store, status and cause. It matches `PlatformOrderId`, `PosOrderId` when it's a number, or `PlatformShortOrderNumber`. A short number repeats every day, so it's matched within the period or date only; the two IDs are unique, so they're matched on every day ([screens](2026-12-15-orders-page-screens-design.md#filters-and-search)).
+- **`orderId` keeps the merchant and platform filters,** so a search under one merchant never shows another merchant's order. It ignores status and cause. It matches `PlatformOrderId`, `PosOrderId` when it's a number, or `PlatformShortOrderNumber`. A short number repeats across merchants, stores and days, so it's matched within the store and the period or date only; the two IDs are unique, so they're matched in every store, on every day ([screens](2026-12-15-orders-page-screens-design.md#filters-and-search)).
 - **Rows are newest first:** `ORDER BY CreatedAt DESC, OrderId DESC`.
 - An unknown ID gives an empty list. A badly formed value gives a 400 Problem Details.
 

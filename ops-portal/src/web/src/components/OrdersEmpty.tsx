@@ -32,7 +32,7 @@ export function OrdersEmpty({
   if (orderId !== undefined) {
     title = `No order matches "${orderId}"`;
     text =
-      "An order no. such as GF-720 repeats every day, so it is searched in the chosen period only. Platform order IDs and POS order numbers are searched on every day.";
+      "An order no. such as GF-720 repeats every day, so it is searched in the chosen store and period only. Platform order IDs and POS order numbers are searched on every day.";
     action = "Clear search";
     onAction = onClearSearch;
   }

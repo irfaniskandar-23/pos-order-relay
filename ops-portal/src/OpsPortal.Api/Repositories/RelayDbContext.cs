@@ -43,7 +43,10 @@ public sealed class RelayDbContext(DbContextOptions<RelayDbContext> options) : D
         payloads.HasNoKey();
         payloads.ToView("OrderPayloads", OpsSchema);
 
-        modelBuilder.Entity<OrderListRow>().HasNoKey();
+        EntityTypeBuilder<OrderListRow> orderRows = modelBuilder.Entity<OrderListRow>();
+        orderRows.HasNoKey();
+        orderRows.Property(row => row.PlatformOrderId).HasMaxLength(64).IsUnicode(false);
+        orderRows.Property(row => row.PlatformShortOrderNumber).HasMaxLength(32).IsUnicode(false);
         DbFunctionBuilder orderList = modelBuilder.HasDbFunction(() => OrderList(default, default, default));
         orderList.HasSchema(OpsSchema);
     }

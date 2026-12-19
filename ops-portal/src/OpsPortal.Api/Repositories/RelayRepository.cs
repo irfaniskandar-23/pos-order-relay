@@ -19,9 +19,10 @@ public sealed class RelayRepository(RelayDbContext context) : IRelayRepository
     public async Task<OrderListPage> GetOrderListAsync(OrderListFilter filter, CancellationToken cancellationToken)
     {
         IQueryable<OrderListRow> orders = OrdersAt(filter.Scope);
+        orders = ForMerchant(orders, filter.Scope);
         if (filter.OrderId is not null)
         {
-            orders = WithOrderId(orders, filter.OrderId, filter.PosOrderId);
+            orders = WithOrderId(orders, filter.Scope, filter.OrderId, filter.PosOrderId);
         }
         else
         {
@@ -47,6 +48,7 @@ public sealed class RelayRepository(RelayDbContext context) : IRelayRepository
     {
         IQueryable<OrderListRow> orders = OrdersAt(scope);
         orders = InPeriod(orders, scope);
+        orders = ForMerchant(orders, scope);
         orders = ForStore(orders, scope);
 
         List<OrderCount> counts = await orders
@@ -60,6 +62,7 @@ public sealed class RelayRepository(RelayDbContext context) : IRelayRepository
     public async Task<DateTimeOffset?> GetLatestOrderAtAsync(OrderScope scope, CancellationToken cancellationToken)
     {
         IQueryable<OrderListRow> orders = OrdersAt(scope);
+        orders = ForMerchant(orders, scope);
         orders = ForStore(orders, scope);
 
         DateTimeOffset? latest = await orders.MaxAsync(order => (DateTimeOffset?)order.CreatedAt, cancellationToken);
@@ -114,7 +117,10 @@ public sealed class RelayRepository(RelayDbContext context) : IRelayRepository
         return orders.Where(order => order.CreatedAt >= scope.From && order.CreatedAt < scope.To);
     }
 
-    private static IQueryable<OrderListRow> ForStore(IQueryable<OrderListRow> orders, OrderScope scope)
+    /// <summary>
+    /// Every read keeps the merchant and platform, a search too, so one merchant never sees another's orders.
+    /// </summary>
+    private static IQueryable<OrderListRow> ForMerchant(IQueryable<OrderListRow> orders, OrderScope scope)
     {
         if (scope.MerchantNotSetUp)
         {
@@ -126,14 +132,19 @@ public sealed class RelayRepository(RelayDbContext context) : IRelayRepository
             orders = orders.Where(order => order.PosCustomerId == scope.PosCustomerId);
         }
 
-        if (scope.PosStoreId is not null)
-        {
-            orders = orders.Where(order => order.PosStoreId == scope.PosStoreId);
-        }
-
         if (scope.Platform is not null)
         {
             orders = orders.Where(order => order.Platform == scope.Platform);
+        }
+
+        return orders;
+    }
+
+    private static IQueryable<OrderListRow> ForStore(IQueryable<OrderListRow> orders, OrderScope scope)
+    {
+        if (scope.PosStoreId is not null)
+        {
+            orders = orders.Where(order => order.PosStoreId == scope.PosStoreId);
         }
 
         if (scope.PlatformStoreId is not null)
@@ -164,13 +175,21 @@ public sealed class RelayRepository(RelayDbContext context) : IRelayRepository
         return orders.Where(order => order.ReasonCode != null && causes.Contains(order.ReasonCode));
     }
 
-    private static IQueryable<OrderListRow> WithOrderId(IQueryable<OrderListRow> orders, string orderId, int? posOrderId)
+    /// <summary>
+    /// Unique IDs match on any day; a short number repeats across stores and days, so it keeps both (OPS-2).
+    /// </summary>
+    private static IQueryable<OrderListRow> WithOrderId(IQueryable<OrderListRow> orders, OrderScope scope, string orderId, int? posOrderId)
     {
-        if (posOrderId is null)
+        IQueryable<OrderListRow> byShortNumber = orders.Where(order => order.PlatformShortOrderNumber == orderId);
+        byShortNumber = InPeriod(byShortNumber, scope);
+        byShortNumber = ForStore(byShortNumber, scope);
+
+        IQueryable<OrderListRow> byId = orders.Where(order => order.PlatformOrderId == orderId);
+        if (posOrderId is not null)
         {
-            return orders.Where(order => order.PlatformOrderId == orderId);
+            byId = orders.Where(order => order.PlatformOrderId == orderId || order.PosOrderId == posOrderId);
         }
 
-        return orders.Where(order => order.PlatformOrderId == orderId || order.PosOrderId == posOrderId);
+        return byId.Union(byShortNumber);
     }
 }
