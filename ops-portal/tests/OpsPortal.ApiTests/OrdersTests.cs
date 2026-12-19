@@ -27,6 +27,7 @@ public sealed class OrdersTests(PortalFactory portal) : IClassFixture<PortalFact
         PlatformOrderId = "287038745-CVRQCUC2H57",
         PlatformShortOrderNumber = "GF-571",
         PlatformStoreId = "ABC123",
+        MerchantName = "Kopi Kita",
         StoreName = "Demo Store KL",
         Status = "FAILED",
         ReasonCode = "POS_ERROR",
@@ -60,6 +61,7 @@ public sealed class OrdersTests(PortalFactory portal) : IClassFixture<PortalFact
         Assert.Equal(10, orders.Orders.PageSize);
         Assert.Equal(4, orders.Orders.TotalPages);
         Assert.Equal("GF-571", orders.Orders.Items[0].ShortNumber);
+        Assert.Equal("Kopi Kita", orders.Orders.Items[0].MerchantName);
         Assert.Equal("The POS returned an error", orders.Orders.Items[0].ReasonTitle);
         Assert.Null(orders.LatestDayWithOrders);
     }

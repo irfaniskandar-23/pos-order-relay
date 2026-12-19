@@ -17,6 +17,7 @@ export type OrderRow = {
   platform: string;
   platformOrderId: string;
   shortNumber: string | null;
+  merchantName: string | null;
   storeName: string | null;
   platformStoreId: string;
   receivedAt: string;
@@ -33,6 +34,7 @@ export type OrdersTableProps = {
   openOrder: string | undefined;
   totalCount: number | undefined;
   search: string | undefined;
+  showMerchant: boolean;
   pager: ReactNode;
   onOpen: (platform: string, platformOrderId: string) => void;
 };
@@ -48,6 +50,14 @@ function titleText(totalCount: number, search: string | undefined) {
   return title;
 }
 
+/** An order from a store that isn't set up has no merchant yet. */
+function MerchantCell({ name }: { name: string | null }) {
+  if (name === null) {
+    return <TableCell className="text-muted-foreground">Not set up</TableCell>;
+  }
+  return <TableCell>{name}</TableCell>;
+}
+
 /** One page of orders in a titled panel, newest first. A row opens its panel; the order no. is its button for the keyboard (screens spec, Table). */
 export function OrdersTable({
   rows,
@@ -57,10 +67,17 @@ export function OrdersTable({
   openOrder,
   totalCount,
   search,
+  showMerchant,
   pager,
   onOpen,
 }: OrdersTableProps) {
   const titleId = useId();
+  let columnCount = 7;
+  let merchantHead: ReactNode = null;
+  if (showMerchant) {
+    columnCount = 8;
+    merchantHead = <TableHead>Merchant</TableHead>;
+  }
   const lines: ReactNode[] = [];
   for (const row of rows) {
     const key = `${row.platform}/${row.platformOrderId}`;
@@ -77,6 +94,10 @@ export function OrdersTable({
     let reason = "";
     if (row.reasonTitle !== null) {
       reason = row.reasonTitle;
+    }
+    let merchant: ReactNode = null;
+    if (showMerchant) {
+      merchant = <MerchantCell name={row.merchantName} />;
     }
     let rowState: string | undefined = undefined;
     if (key === openOrder) {
@@ -106,6 +127,7 @@ export function OrdersTable({
           </button>
         </TableCell>
         <TableCell className="tabular-nums">{row.platformOrderId}</TableCell>
+        {merchant}
         <TableCell>{store}</TableCell>
         <TableCell className="tabular-nums">
           {formatTime(row.receivedAt, countedAt)}
@@ -119,7 +141,7 @@ export function OrdersTable({
     for (const line of [1, 2, 3, 4, 5]) {
       lines.push(
         <TableRow key={line}>
-          <TableCell colSpan={7}>
+          <TableCell colSpan={columnCount}>
             <Skeleton className="h-5 w-full" />
           </TableCell>
         </TableRow>,
@@ -161,6 +183,7 @@ export function OrdersTable({
             <TableHead>Platform</TableHead>
             <TableHead>Order no.</TableHead>
             <TableHead>Platform order ID</TableHead>
+            {merchantHead}
             <TableHead>Store</TableHead>
             <TableHead>Received at</TableHead>
             <TableHead>Reason</TableHead>

@@ -83,6 +83,7 @@ export function OrdersScreen({ userId, name, role }: OrdersScreenProps) {
         openOrder={undefined}
         totalCount={undefined}
         search={filters.orderId}
+        showMerchant={filters.merchant === undefined}
         pager={null}
         onOpen={page.filters.openOrder}
       />
@@ -121,6 +122,7 @@ export function OrdersScreen({ userId, name, role }: OrdersScreenProps) {
         openOrder={filters.order}
         totalCount={orders.orders.totalCount}
         search={filters.orderId}
+        showMerchant={filters.merchant === undefined}
         pager={pager}
         onOpen={page.filters.openOrder}
       />
