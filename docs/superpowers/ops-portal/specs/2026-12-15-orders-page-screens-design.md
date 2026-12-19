@@ -100,7 +100,8 @@ Changing the merchant resets the store. **Clear filters** keeps the merchant. Ea
 
 ### Table
 
-- **Columns:** Status (leftmost, for scanning) │ Platform │ Order no. (bold, not a link colour) │ Platform order ID │ Store │ Received at │ Reason.
+- **Columns:** Status (leftmost, for scanning) │ Platform │ Order no. (bold, not a link colour) │ Platform order ID │ Merchant │ Store │ Received at │ Reason.
+- **Merchant shows only when no merchant is picked,** because one order no. can belong to several merchants. An order whose store isn't set up shows "Not set up" in grey. Once a merchant is picked, every row is theirs, so the column hides.
 - **Status:** a pill with the [status's](#statuses) icon and word.
 - **The list sits in a white panel with a title** that counts what it shows: "23 orders", "1 order", or `5 orders matching "GF-720"` during a search. Beside it: "Newest first. Select an order to view its details." The pager sits inside the panel, under the rows. Its **Rows per page** list offers 10, 25 or 50, 10 by default ([shadcn's data table](https://ui.shadcn.com/docs/components/data-table#pagination-1)). Changing it goes back to page 1 and keeps the count's moment, so no number moves. The choice lives in the address as `pageSize`, and isn't saved between visits. The pager shows whenever there are more than 10 orders, so the list never disappears after picking 50.
 - **A change keeps what's on screen.** A new page, page size, filter, search or Refresh keeps the cards and rows until the new answer arrives, then swaps them in place. If it takes longer than 0.3 s, the table dims and tells screen readers it's busy. Grey bars are for the first load only.

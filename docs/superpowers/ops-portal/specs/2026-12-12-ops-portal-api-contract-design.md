@@ -145,6 +145,7 @@ Status values, each a set of orders:
         "platform": "grab",
         "platformOrderId": "287038745-CVRQCUC2H57",
         "shortNumber": "GF-571",
+        "merchantName": "Kopi Kita",
         "storeName": "Demo Store KL",
         "platformStoreId": "ABC123",
         "receivedAt": "2026-12-12T04:58:10.120+00:00",
@@ -165,6 +166,7 @@ Status values, each a set of orders:
 
 - **The cards count the period, merchant and store, but not `status` or `cause`.** So they stay a summary while the table narrows.
 - `storesNeedingAttention` holds the top 5 stores.
+- `merchantName` is `null` for an order whose store isn't set up yet.
 - `latestDayWithOrders` is a Malaysian date, such as `"2026-12-11"`. It's set only when the period has no orders ([PRD OPS-4](../../../product/prd.md#72-ops-portal-page)).
 - `reasonTitle` is the reason's title from the error catalog in `shared/ErrorCatalog` ([ADR-0024 §3](../../../adr/general/0024-monorepo-layout.md#3-code-two-projects-need-goes-into-a-small-project-of-its-own)). A code missing from the catalog shows as `"Unclassified"` ([PRD CAT-2](../../../product/prd.md#75-error-catalog)), and an order with no reason has `null`.
 

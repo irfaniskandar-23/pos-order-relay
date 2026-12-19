@@ -2,6 +2,18 @@
 
 **Delivery-platform orders into the restaurant POS. None lost, and support can see why.**
 
+## The problem
+
+A delivery platform recorded 2,000 orders in a day. The restaurant's POS captured 500, and nobody could say which were missing, or why ([discovery](docs/product/discovery.md#a2)).
+
+- Orders fail silently: lost, duplicated or stuck, and nobody knows until a customer complains.
+- Merchants reconcile platform reports against the POS by hand, every day.
+- Every question lands on the one engineer who knows the integration.
+
+## Why an operations portal
+
+So support answers "what happened to order X?" alone, without SQL: each order's status, the reason in plain words, and the next step. An engineer is pulled in only when an order truly needs one, with its details attached.
+
 ![An order moving through POS Order Relay: saved first, then published, delivered once, and retried when the POS is down](docs/images/architecture.svg)
 
 ## Proven live
