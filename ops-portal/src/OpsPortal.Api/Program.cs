@@ -34,6 +34,19 @@ builder.Configuration.GetSection(OrderPlaneSettings.SectionName).Bind(orderPlane
 builder.Services.AddSingleton(orderPlane);
 builder.Services.AddSingleton(OrderPlaneCredential(orderPlane, builder.Environment));
 builder.Services.AddHttpClient<IOrderPlaneClient, OrderPlaneClient>(http => UseOrderPlane(http, orderPlane));
+
+IConfigurationSection geminiSection = builder.Configuration.GetSection(GeminiSettings.SectionName);
+builder.Services.Configure<GeminiSettings>(geminiSection);
+builder.Services.AddHttpClient<IGeminiClient, GeminiClient>()
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+builder.Services.AddSingleton<AssistantAllowance>();
+builder.Services.AddSingleton(_ => StoreSetupGuide.Load());
+builder.Services.AddSingleton<AssistantSources>();
+builder.Services.AddScoped(services => new Lazy<IOrderPanelService>(services.GetRequiredService<IOrderPanelService>));
+builder.Services.AddScoped<IAssistantHistoryRepository, AssistantHistoryRepository>();
+builder.Services.AddScoped(services => new Lazy<IAssistantHistoryRepository>(services.GetRequiredService<IAssistantHistoryRepository>));
+builder.Services.AddScoped<IAssistantService, AssistantService>();
+
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton(Catalog.Load());
 builder.Services.AddSingleton<Masker>();

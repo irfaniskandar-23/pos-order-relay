@@ -64,6 +64,20 @@ App Service's sign-in exists only in Azure, so on a laptop a pretend person sign
 
 `GET /api/me` shows who you are.
 
+### Connecting Gemini to the local demo
+
+The Assistant is disabled by default. Use a Gemini project configured for the free tier and run the portal with the synthetic demo data. [`appsettings.Development.json`](../../ops-portal/src/OpsPortal.Api/appsettings.Development.json) sets the default model to `gemini-3.5-flash-lite`. The first command prompts for the demo key and saves it in [ASP.NET Core user secrets](https://learn.microsoft.com/aspnet/core/security/app-secrets). Replace the remaining placeholders with positive daily limits. The production allowance numbers remain [Q28](../open-questions.md#to-decide).
+
+```powershell
+$portalProject = 'ops-portal/src/OpsPortal.Api'
+@{ 'Gemini:ApiKey' = (Read-Host 'Demo Gemini API key' -MaskInput) } | ConvertTo-Json -Compress | dotnet user-secrets set --project $portalProject
+dotnet user-secrets set 'Gemini:ReviewerDailyLimit' '<reviewer-limit>' --project $portalProject
+dotnet user-secrets set 'Gemini:AdminDailyLimit' '<admin-limit>' --project $portalProject
+dotnet user-secrets set 'Gemini:DemoEnabled' 'true' --project $portalProject
+```
+
+Restart the local stack and open **Assistant** in the portal. Use **Store setup** to check that a reply links to the relevant guide section. Use **Error catalog** to check an exact reason code. The public GrabFood documentation lookup remains behind [V10](../open-questions.md#to-verify-during-the-build).
+
 ### The order plane on its own
 
 To step through the order plane in a debugger without Docker, run it alone. It reads its settings from `order-plane/src/OrderPlane.Functions/local.settings.json`, which git ignores, so create it once:

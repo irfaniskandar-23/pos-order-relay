@@ -1,7 +1,7 @@
-# ADR-0014: Ops portal: a separate app with one page, reading the relay database's views
+# ADR-0014: Ops portal: a separate app reading the relay database's views
 
 - **Status:** Accepted
-- **Date:** 2026-11-29. Revised 2026-11-30: template, flow diagrams and the audit-log shape added, and per-merchant counts became per-store counts. Revised 2026-12-03: sign-in moved to ADR-0023, and the safe-field lists to `shared/SafeFields`. Revised 2026-12-05: the F1 plan is this project's own ([ADR-0008](../general/0008-zero-cost-hosting.md#decision)). Revised 2026-12-08: two databases, not three, since the mock POS has none. Revised 2026-12-12: "as of" became "Counted at". Revised 2026-12-15: only admins see raw data, the server builds the evidence pack (§5), and the page's one animation package (§1). Revised 2026-12-16: the evidence pack is dropped; copying the payload is the only copy (§5). Revised 2026-12-17: the re-run endpoint is `/ops/orders/rerun` ([ADR-0022 §4](../order-plane/0022-order-plane-security.md#4-ops-app-and-owners-laptop--admin-endpoints-and-healthready)).
+- **Date:** 2026-11-29. Revised 2026-11-30: template, flow diagrams and the audit-log shape added, and per-merchant counts became per-store counts. Revised 2026-12-03: sign-in moved to ADR-0023, and the safe-field lists to `shared/SafeFields`. Revised 2026-12-05: the F1 plan is this project's own ([ADR-0008](../general/0008-zero-cost-hosting.md#decision)). Revised 2026-12-08: two databases, not three, since the mock POS has none. Revised 2026-12-12: "as of" became "Counted at". Revised 2026-12-15: only admins see raw data, the server builds the evidence pack (§5), and the page's one animation package (§1). Revised 2026-12-16: the evidence pack is dropped; copying the payload is the only copy (§5). Revised 2026-12-17: the re-run endpoint is `/ops/orders/rerun` ([ADR-0022 §4](../order-plane/0022-order-plane-security.md#4-ops-app-and-owners-laptop--admin-endpoints-and-healthready)). Revised 2026-12-20: Phase 2 adds the Assistant page (§2).
 - **Deciders:** Project owner
 
 ## Context
@@ -20,7 +20,7 @@ Support needs to see every order, why it failed and what to do next. Engineers n
 
 ```mermaid
 flowchart LR
-    B["Browser<br/>(React page)"] -- "session cookie,<br/>same-origin" --> API["Ops API (BFF)<br/>roles · masker · audit"]
+    B["Browser<br/>(React)"] -- "session cookie,<br/>same-origin" --> API["Ops API (BFF)<br/>roles · masker · audit"]
     API -- "SELECT on ops.* only" --> V[("Relay DB<br/>ops views")]
     API -- "Entra token,<br/>Orders.Admin" --> ADM["Order plane<br/>admin endpoint"]
     API -- "audit entries" --> ODB[("Ops DB<br/>audit log")]
@@ -28,14 +28,14 @@ flowchart LR
 
 ### 1. A separate app on the free App Service F1 plan
 
-- One **ASP.NET Core** app holds the API (a backend for frontend, or BFF) and serves a **React + TypeScript** page from the same origin.
+- One **ASP.NET Core** app holds the API (a backend for frontend, or BFF) and serves the **React + TypeScript** frontend from the same origin.
 - It's **separate from the order plane's Function App**, so a portal deploy or crash can't touch ingestion. The F1 plan already hosts the mock POS, and it allows up to 10 apps.
 - **The frontend stays thin.** Filtering, counting, masking and role checks all happen on the server. React only shows what the API returns.
 - **One animation package, for the server-error picture only:** `@lottiefiles/dotlottie-react`. The animation file ships inside the app and is never fetched from another site, and React shows a still picture when the person has asked for reduced motion ([screens](../../superpowers/ops-portal/specs/2026-12-15-orders-page-screens-design.md#errors)). Whether the player downloads its engine from a CDN is checked before it's used ([V8](../../open-questions.md#to-verify-during-the-build)).
 
 ### 2. One page, loaded on demand
 
-- The page is one table of orders, with filters, summary cards and a side panel for one order ([PRD OPS-1 to OPS-5](../../product/prd.md#72-ops-portal-page)).
+- **Phase 1 has one Orders page**, with a table, filters, summary cards and a side panel for one order ([PRD OPS-1 to OPS-5](../../product/prd.md#72-ops-portal-page)).
 - **One request returns the cards and the first page of rows**, so loading the page wakes the database at most once.
 - **Pagination happens on the server.** Every count, including "Re-run all N matching", is worked out on the server, never from the rows in the browser.
 - **Nothing refreshes by itself.** Every view shows "Counted at HH:MM" and a Refresh button. Filters live in the URL, so a view can be bookmarked and shared.
@@ -53,9 +53,11 @@ sequenceDiagram
     API->>V: One query: summary cards + first page of rows
     Note over V: If the database was asleep, this query wakes it (about a minute)
     V-->>API: Cards, rows, total count
-    API->>API: Mask payload fields unless support or admin
+    API->>API: Mask payload fields for roles other than Admin
     API-->>U: JSON, "Counted at 13:05"
 ```
+
+**Phase 2 adds the Assistant page to the same app.** Its entry points are defined in the [PRD Phase 2 scope](../../product/prd.md#phase-2-scope-the-ai-support-assistant), and its order reads follow [ADR-0030](0030-assistant-live-order-data.md).
 
 ### 3. Reads come straight from the relay database's `ops` views
 
@@ -115,13 +117,15 @@ sequenceDiagram
 - The order panel reads the audit entries only for orders with a re-run count above zero, so viewing orders rarely wakes this database.
 - The table, `AuditEntries`, is defined in the [data model](../../architecture/data-model.md#dboauditentries). One confirmed action shares one batch ID across its entries, and the portal's identity can only insert and read, so entries can't be changed.
 
+Phase 2 also stores completed Assistant turns in `ops`. Each conversation belongs to the signed-in user. The portal loads saved chats on the Assistant page and opens a transcript on request. Chat reads and writes use the same free database allowance as the audit log. See the [chat history data model](../../architecture/data-model.md#assistant-chat-history).
+
 ## Options considered
 
 ### Option A: A separate app reading the relay database's views directly (chosen)
 
 | Dimension | Assessment |
 |---|---|
-| Complexity | Low: one app, one data path, one page |
+| Complexity | Low: one app and one data path |
 | Cost | $0: the free F1 plan, plus a third free database for the audit log |
 | Scalability | Demo scale. Reviewer traffic shares the relay database's wake budget. |
 | Team familiarity | High for ASP.NET Core. Medium for React and TypeScript. |
@@ -200,7 +204,7 @@ Option A keeps the portal small and current, at the cost of one accepted risk: r
 ## Consequences
 
 - **Easier:**
-  - One page and one data path keep the frontend small enough to read line by line.
+  - One app and one data path keep the portal small enough to read line by line.
   - The portal can be stopped, redeployed or broken without affecting orders (scenario [S10](../../product/prd.md#s10)).
 - **Harder:**
   - The order plane gains a batch re-run endpoint and an `ops` schema of read objects. Both are part of its contract with the portal, so changing them needs a change on both sides.

@@ -109,7 +109,7 @@ There's **no `CreatedBy` or `UpdatedBy`.** The order plane stores no people; who
 | Database | Used by | Holds |
 |---|---|---|
 | `relay` | The order plane, which reads and writes; the ops portal, which only reads | The order plane's tables in `dbo`, and the portal's read objects in `ops` |
-| `ops` | The ops portal | The re-run audit entries |
+| `ops` | The ops portal | Re-run audit entries and saved Assistant chats |
 
 Both are free-tier databases on one logical server, and each one sleeps, wakes and is billed on its own ([ADR-0008](../adr/general/0008-zero-cost-hosting.md)). Each app signs in with its own managed identity and gets only what it needs ([ADR-0010 §1](../adr/general/0010-security-boundaries.md#1-our-code--azure-resources-managed-identity)). Schema changes run under the deployment's identity, never an app's. The user names are fixed: each user is tied to its app's identity by that identity's client ID, so no directory lookup is needed and the deployer, itself a service principal, can create them ([CREATE USER, example K](https://learn.microsoft.com/sql/t-sql/statements/create-user-transact-sql#examples)):
 
@@ -127,6 +127,9 @@ GRANT SELECT ON SCHEMA::ops TO [app-ops-portal];     -- no access to dbo at all
 -- ops
 CREATE USER [app-ops-portal] WITH SID = <client ID>, TYPE = E;
 GRANT SELECT, INSERT ON dbo.AuditEntries TO [app-ops-portal];   -- no UPDATE or DELETE: entries can't be changed
+GRANT SELECT, INSERT ON dbo.AssistantConversations TO [app-ops-portal];
+GRANT UPDATE ON dbo.AssistantConversations (UpdatedAt) TO [app-ops-portal];
+GRANT SELECT, INSERT ON dbo.AssistantTurns TO [app-ops-portal];
 ```
 
 ## Order plane: `relay` database
@@ -914,6 +917,15 @@ GRANT SELECT, INSERT ON dbo.AuditEntries TO [app-ops-portal];   -- no UPDATE or 
 - **`UserId` is the provider's ID in the form `provider|tenant|object`**, never an e-mail address, which can be spoofed ([ADR-0023 §2](../adr/ops-portal/0023-ops-portal-security.md#2-roles-in-the-portal)). No display name is stored. Reviewers see "re-run by an admin".
 - **Insert-only by permissions,** like the order plane's history tables. The portal's identity can only insert and read, so even a bug in the portal can't rewrite who did what.
 - **The order panel reads entries only for orders with `RerunCount > 0`,** so viewing orders rarely wakes this database. `IX_AuditEntries_PlatformOrderId_Platform` serves that lookup, in the same column order as the key on `Orders`.
+
+### Assistant chat history
+
+| Table | Columns | Rules |
+|---|---|---|
+| `dbo.AssistantConversations` | `Id`, `OwnerUserId`, `Title`, `UpdatedAt` | The owner is the portal's signed-in user ID. The owner's newest chats are listed by `UpdatedAt`. |
+| `dbo.AssistantTurns` | `Id`, `ConversationId`, `Number`, `Question`, `Answer`, `SourcesJson`, `UsageNote`, `CreatedAt` | Each row contains one completed question and reply. Turn IDs are stable across retries. The conversation ID and turn number are unique together. |
+
+The portal writes a turn and updates its conversation in one save. Reopening a chat loads the displayed text and citations. When answering a follow-up, the API takes the most recent four turns from the signed-in user's chat. Order-panel attachments stay in the active page, and raw tool results stay out of the transcript tables. See [ADR-0014 §6](../adr/ops-portal/0014-ops-portal.md#6-audit-log-in-its-own-free-database).
 
 ## DBA notes
 

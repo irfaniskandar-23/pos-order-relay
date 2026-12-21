@@ -6,7 +6,7 @@
 
 ## Context
 
-Phase 2 adds an AI support assistant to the ops portal ([PRD Phase 2 scope](../../product/prd.md#phase-2-scope-the-ai-support-assistant)). Every question to it is a call to an AI model, and model providers charge per token. Phase 1 runs for $0 a month ([G5](../../product/prd.md#4-goals), [ADR-0008](../general/0008-zero-cost-hosting.md)). This ADR decides which provider the assistant calls, and how its cost stays at $0. Which model on that provider, and how the assistant reaches live data ([Q27](../../open-questions.md#to-decide)), are decided in the Phase 2 design.
+Phase 2 adds an AI support assistant to the ops portal ([PRD Phase 2 scope](../../product/prd.md#phase-2-scope-the-ai-support-assistant)). Every question to it is a call to an AI model, and model providers charge per token. Phase 1 runs for $0 a month ([G5](../../product/prd.md#4-goals), [ADR-0008](../general/0008-zero-cost-hosting.md)). This ADR decides which provider the assistant calls, and how its cost stays at $0. The Phase 2 design still needs to pick a model. [ADR-0030](0030-assistant-live-order-data.md) covers how the assistant reads live data.
 
 **Forces**
 - **G5: $0 a month, and the Azure bill proves it** ([SM-6](../../product/prd.md#9-success-metrics)). A model billed to the Azure subscription would end that proof.
@@ -24,6 +24,14 @@ Phase 2 adds an AI support assistant to the ops portal ([PRD Phase 2 scope](../.
 ### 2. The free quota is the cost cap
 
 - **Google limits requests per minute, tokens per minute and requests per day, per project** ([Gemini rate limits](https://aistudio.google.com/docs/rate-limits)). Every user of the demo shares one project's quota.
+- **Planning figures from 2026-12-20**, from the demo project's [AI Studio dashboard](https://aistudio.google.com/rate-limit):
+
+  | Model | Requests per minute | Input tokens per minute | Requests per day |
+  |---|---:|---:|---:|
+  | Gemini 3.5 Flash-Lite | 15 | 250,000 | 500 |
+  | Gemini 3.8 Flash | 5 | 250,000 | 20 |
+
+  The [model's active limits](../../open-questions.md#to-verify-during-the-build) are checked again when the model is selected.
 - **At a limit, the call is refused, not billed.** The daily count resets at midnight Pacific time, about 3–4 pm in Malaysia. The assistant then says it's resting until the quota refills.
 - **The per-person daily allowance from the scope still applies**, so one person can't use up the shared day for everyone. Its number is [Q28](../../open-questions.md#to-decide).
 - **The PRD's monthly cap is this quota.** No spending limit needs building.
@@ -32,6 +40,7 @@ Phase 2 adds an AI support assistant to the ops portal ([PRD Phase 2 scope](../.
 
 - Google uses free-tier content *"to provide, improve, and develop Google products"*, and *"human reviewers may read"* it ([Gemini terms](https://aistudio.google.com/docs/terms)).
 - That's accepted for made-up demo data. **The assistant must move to a paid tier before it ever reads real merchant data.** Paid-tier prompts aren't used to improve Google's products (same page).
+- The portal's model connection is off by default. Enable it on a synthetic demo instance with `Gemini:DemoEnabled`, a server-side key and model ID, and explicit daily limits for both roles. The first integration tracks allowance in the API process, so restarting that process clears the per-person count. Google's project quota still applies.
 
 ## Options considered
 
@@ -48,9 +57,9 @@ Phase 2 adds an AI support assistant to the ops portal ([PRD Phase 2 scope](../.
 - G5 and SM-6 stay as they are: Phase 2 adds no cost.
 - Only Gemini's free models are available, not Google's top models. The Phase 2 test questions ([done when](../../product/prd.md#phase-2-scope-the-ai-support-assistant)) show whether they're good enough. If not, the fallback above changes G5, and this ADR is edited first.
 - Google can change the free limits. The worst case is that the assistant pauses until the quota resets.
-- Google publishes the free-tier numbers only on AI Studio's dashboard, not in its docs ([V9](../../open-questions.md#to-verify-during-the-build)).
+- The project's active free-tier numbers are shown in the [AI Studio dashboard](https://aistudio.google.com/rate-limit) ([V9](../../open-questions.md#to-verify-during-the-build)).
 
 ## Action items
 
-1. [ ] Create the Gemini API project and key in AI Studio, without billing. Where the key is kept follows the Phase 2 design.
-2. [ ] Read the free-tier numbers for the Flash models from AI Studio's dashboard (V9).
+1. [x] Create the Gemini API project and key in AI Studio, without billing. Where the key is kept follows the Phase 2 design.
+2. [ ] Confirm the free-tier limits for the selected Flash model in AI Studio ([V9](../../open-questions.md#to-verify-during-the-build)).

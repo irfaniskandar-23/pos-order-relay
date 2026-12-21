@@ -189,8 +189,12 @@ Scope only, with nothing technical decided. The human started from five rough id
 | GrabFood answers | Answers that cite Grab's page | The human asked for a plain-words summary first, with the link only as its source | [AI-2](../product/prd.md#phase-2-scope-the-ai-support-assistant) |
 | Outages and Sentry | A separate outage feature | No separate feature: the status strip covers "right now" and AI-4 covers "earlier". The human moved Sentry to future considerations | [PRD future considerations](../product/prd.md#future-considerations-p2) |
 
-## 2026-12-20: the assistant's AI provider
+## 2026-12-20: the assistant's AI provider and source lookups
 
 | Topic | What was on the table | Human's decision | Recorded in |
 |---|---|---|---|
 | Cost and G5 | The AI recommended a $5 prepaid balance on a paid provider, which changes G5's $0 a month. It had set aside Gemini's free tier because Google may read free-tier prompts. | The human asked whether any provider has a free allowance that pauses instead of billing, like the Azure SQL free offer. The AI checked Claude, OpenAI, Azure OpenAI and GitHub Models (none), and agreed the reading concern is small for made-up demo data. Gemini's free tier, G5 unchanged. | [ADR-0029](../adr/ops-portal/0029-assistant-ai-provider.md) |
+| Live order data | Tools in the portal API, a separate MCP server, or a fixed set of facts per use case | Tools in the portal API, using the existing read services under the person's sign-in | [ADR-0030](../adr/ops-portal/0030-assistant-live-order-data.md) |
+| Document lookup | Portal lookup by reason code or topic, all guides sent with each question, or Gemini File Search | Portal lookup. The catalog supplies the reason explanation and a topic lookup supplies the relevant guide or GrabFood text with its source. | [ADR-0031](../adr/ops-portal/0031-assistant-document-lookup.md) |
+| GrabFood's public guide | The AI proposed a portal fetch or reviewed notes. The human asked why the assistant couldn't cite Grab's guide directly. | Give Gemini the official URL and use URL Context to read the guide directly and cite the relevant section. Verify the retry FAQ during the build. | [ADR-0031](../adr/ops-portal/0031-assistant-document-lookup.md), [V10](../open-questions.md#to-verify-during-the-build) |
+| Incident report scope | Report on relay data or compare against GrabFood's List orders. The original scope also included POS outages. | Use relay records only, and report outages caused by the order plane. GrabFood is a documentation source only. | [AI-4](../product/prd.md#phase-2-scope-the-ai-support-assistant), [ADR-0030](../adr/ops-portal/0030-assistant-live-order-data.md) |

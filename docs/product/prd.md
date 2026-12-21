@@ -304,7 +304,7 @@ There are no hard deadlines. Phase 1 scope is fixed: new ideas go to the list be
 | AI-1 | "Why are this store's orders rejected, and how do I fix its setup?" | Explains the reason from the store's orders and the [error catalog](#75-error-catalog), and walks through the fix from the setup guide. It links to the ops page filtered to the orders an admin should re-run once the setup is fixed. |
 | AI-2 | "How does GrabFood handle …?" | Answers with a plain-words summary of GrabFood's partner documentation, with the link to Grab's page underneath as its source. A link alone is never an answer. |
 | AI-3 | "What do we tell the merchant, and how do we stop it happening again?" | Drafts the explanation and the steps that prevent a repeat, which are mostly setup. Support writes and sends the final message. |
-| AI-4 | "What happened to this store between … and …?" | Writes an incident report for support: POS outages (orders held, then delivered) and processing stalls (Stuck orders), with times, counts and causes. It says plainly that orders which never reached the webhook aren't in our data. It's for support only, never sent to a merchant as it is. |
+| AI-4 | "What happened to this store between … and …?" | Writes an incident report for support about outages or processing stalls caused by the order plane. It gives times, counts and causes supported by the relay's records. It states that the report covers only orders the relay received. |
 | AI-5 | A question its sources don't answer | Says so, and drafts a message to the engineering team's Slack channel. Support or an admin sends it. The engineer's reply becomes a suggested knowledge-base entry in plain words, which the engineer approves, edits or rejects in one click. An approved answer names its source, for example "Learned from engineering, approved 12 Dec". |
 
 The first test question, and the first preset question on the page: *"How do I set up a GrabFood store so its orders sync to the POS?"* Answering it needs the GrabFood setup guide, so that guide is Phase 2's first piece of work.
@@ -312,20 +312,22 @@ The first test question, and the first preset question on the page: *"How do I s
 **Rules**
 - **Guidance only.** The assistant explains and drafts, and a person acts. Re-running stays the admin's button ([RUN-1](#73-re-run)), setup is done where it's done today, and sending to Slack is a person's click.
 - **Numbers come from data, never from the AI.** Counts and times in answers and reports come from Phase 1's queries, and match the ops page for the same store and period.
-- **It sees only what the person sees.** Live data reaches it through the same roles and masking as the page ([ACC-2](#74-access-and-roles)). What goes to Slack is masked for every role, because Slack messages get forwarded.
-- **Every answer shows its source:** a catalog entry, a setup guide, a GrabFood page, live data or an approved engineering answer. With no source, it says so and offers AI-5.
+- **Live order answers use only the relay's records.** The assistant's access to GrabFood is limited to its public partner documentation ([ADR-0031](../adr/ops-portal/0031-assistant-document-lookup.md)).
+- **It sees only what the person sees.** Live data reaches it through the same roles and masking as the page ([ACC-2](#74-access-and-roles), [ADR-0030](../adr/ops-portal/0030-assistant-live-order-data.md)). What goes to Slack is masked for every role, because Slack messages get forwarded.
+- **Every Order Relay answer shows its source:** a catalog entry, a setup guide, a GrabFood page, live data or an approved engineering answer. With no source, it says so and offers AI-5. The assistant can briefly answer general questions and greetings. The portal shows a usage note on those replies because they count toward the person's daily allowance and the project's shared Gemini quota.
 - **GrabFood only**, like Phase 1.
 
 **Where it lives.** An **Assistant** page in the menu, with preset questions, for general questions. An **Ask the assistant about this** button in the order panel opens the page already knowing the order and store.
 
 **Who can use it.** Everyone who signs in, with a daily allowance of questions per person. The model runs on a free tier whose quota is the cost cap: when the quota or a person's allowance runs out, the assistant pauses with a friendly message until it refills, and nothing is billed ([ADR-0029](../adr/ops-portal/0029-assistant-ai-provider.md)). Reviewers see an escalation draft but can't send it. Support and admins can. The demo recording shows the whole AI-5 loop.
 
-**What it knows.** The error catalog, live order data, GrabFood's partner documentation, setup guides written for support in Phase 2, and approved engineering answers.
+**What it knows.** The error catalog, live order data, GrabFood's partner documentation, setup guides written for support in Phase 2, and approved engineering answers. [ADR-0031](../adr/ops-portal/0031-assistant-document-lookup.md) defines document lookup.
 
-**Outages.** There's no separate outage feature. "Is anything down right now?" is the page's [status strip](../superpowers/ops-portal/specs/2026-12-15-orders-page-screens-design.md#status-strip). "What happened earlier?" is AI-4.
+**Outages.** The page's [status strip](../superpowers/ops-portal/specs/2026-12-15-orders-page-screens-design.md#status-strip) shows current status. AI-4 covers past order-plane incidents supported by relay records.
 
 **Phase 2 is done when:**
-- on a fixed set of test questions, every answer shows its source, and none is made up: each question outside the sources gets an escalation draft instead;
+- on a fixed set of Order Relay test questions, each supported answer cites its source and each unsupported question gets an escalation draft.
+- a general question gets a short reply and the portal shows the usage note.
 - an escalated question, once its answer is approved, is answered with that source the next time it's asked;
 - counts in answers and reports match the ops page for the same store and period;
 - the assistant adds nothing to the $0 a month ([G5](#4-goals)).

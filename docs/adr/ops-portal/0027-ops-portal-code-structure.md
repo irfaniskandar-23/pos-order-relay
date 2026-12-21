@@ -55,7 +55,7 @@ OpsPortal.Api/
 - **Controllers depend on service interfaces, and services on repository interfaces**, such as `IOrderListService` and `IOpsReadRepository`. Each layer can then be tested with a fake of the one below it. The interface sits next to its class.
 - **The masker and the catalog lookup have no interface.** They're pure, so they're always tested as themselves, like the order plane's rules.
 - **A service gets the signed-in person as a plain value** (who, and which role), never the headers. Middleware reads it once per request into a scoped `SignedInUser`, which controllers and services ask for in their constructor, so no method passes it along. Masking depends on the role, so the service decides what the person sees.
-- **One repository per database:** `RelayRepository` for the relay database's `ops` objects, and `AuditRepository` for the ops database's audit log.
+- **The relay has one read repository.** `RelayRepository` reads its `ops` objects. The portal's own database has `AuditRepository` for re-run audits and `AssistantHistoryRepository` for saved chat history.
 - **Controllers, not minimal APIs.** Learn recommends minimal APIs for new projects, and lists controllers for teams familiar with the MVC pattern ([Learn](https://learn.microsoft.com/aspnet/core/fundamentals/apis#choosing-between-approaches)). The owner chose controllers for that familiarity. The routes sit under `/api`.
 
 ### 2. Data access: EF Core over the `ops` objects
@@ -66,7 +66,7 @@ OpsPortal.Api/
 - **The `ops` objects are built in the same branch as the portal code that first reads them,** because a migration and the code that first uses it are one reviewable outcome.
 - **Retries are on**, through EF Core's retrying execution strategy, because the free database may be asleep ([Learn](https://learn.microsoft.com/ef/core/miscellaneous/connection-resiliency)).
 - **The order list returns the cards and the first page of rows from one service call,** so one page load wakes the database at most once ([ADR-0014 §2](0014-ops-portal.md#2-one-page-loaded-on-demand)).
-- **The ops database is the portal's own:** `OpsDbContext` and its migrations in `Repositories/Migrations/` create the audit log, and the deploy applies them like the relay's ([ADR-0026 §3](../order-plane/0026-order-plane-code-structure.md#3-schema-changes-ef-core-migrations-applied-by-the-deploy)).
+- **The ops database is the portal's own:** `OpsDbContext` and its migrations in `Repositories/Migrations/` create the audit log and Assistant history. The deploy applies them like the relay's ([ADR-0026 §3](../order-plane/0026-order-plane-code-structure.md#3-schema-changes-ef-core-migrations-applied-by-the-deploy)).
 
 ### 3. Access: the identity headers become the signed-in person
 

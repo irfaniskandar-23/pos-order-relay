@@ -8,7 +8,7 @@ The system is **two products**:
 - **The order plane** (one Azure Function App) gets delivery-platform orders into the POS, exactly once, and recovers from failures by itself.
 - **The ops portal** (one App Service app) lets people see every order, understand failures, and re-run failed orders.
 
-They share three things, listed in [how the two products talk](#how-the-two-products-talk): read-only views in the relay database, one admin endpoint, and each platform's list of fields that are safe to show. Phase 1 covers both. The AI support assistant comes in Phase 2 and isn't designed yet ([PRD §10](../product/prd.md#10-release-plan)).
+They share three things, listed in [how the two products talk](#how-the-two-products-talk): read-only views in the relay database, one admin endpoint, and each platform's list of fields that are safe to show. Phase 1 covers both. The ops portal adds the AI support assistant in Phase 2 ([PRD Phase 2 scope](../product/prd.md#phase-2-scope-the-ai-support-assistant)). It reads live orders through the portal's existing services ([ADR-0030](../adr/ops-portal/0030-assistant-live-order-data.md)).
 
 | Driver | Target | Shapes |
 |---|---|---|
@@ -186,7 +186,7 @@ flowchart LR
 | Component | Responsibility | Detail |
 |---|---|---|
 | **App Service sign-in** | Signs people in with a Microsoft account, and keeps an HttpOnly session cookie. The browser never holds a token. | [ADR-0023 §1](../adr/ops-portal/0023-ops-portal-security.md#1-people--ops-portal-sign-in-bff-and-csrf) |
-| **React page** | The one page: filters, summary cards, the order table and the order panel. Shows what the API returns and holds no business logic. | [PRD §7.2](../product/prd.md#72-ops-portal-page) |
+| **React frontend** | The Orders page shows filters, summary cards, the order table and the order panel. Phase 2 adds the Assistant page. The frontend shows what the API returns and holds no business logic. | [PRD §7.2](../product/prd.md#72-ops-portal-page), [ADR-0014 §2](../adr/ops-portal/0014-ops-portal.md#2-one-page-loaded-on-demand) |
 | **Ops API (BFF)** | Checks the role from app settings, queries the `ops` views, masks personal data, fixes bulk re-run sets, calls the admin endpoint, and writes the audit log | [ADR-0014](../adr/ops-portal/0014-ops-portal.md) |
 | **`ops` views** | Read-only views in the relay database, shaped for the page: the order list with Stuck worked out, one order's timeline, and counts per store and merchant | [ADR-0014 §3](../adr/ops-portal/0014-ops-portal.md#3-reads-come-straight-from-the-relay-databases-ops-views) |
 | **Ops DB** | Data the portal owns. In Phase 1 that's only the audit log. | [ADR-0014 §6](../adr/ops-portal/0014-ops-portal.md#6-audit-log-in-its-own-free-database) |

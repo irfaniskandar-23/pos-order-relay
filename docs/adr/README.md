@@ -33,11 +33,13 @@ An ADR records one significant technical decision: its context, the options cons
 
 | ADR | Decision |
 |---|---|
-| [0014](ops-portal/0014-ops-portal.md) | Architecture: a separate app with one page, reading the relay database's views; masking, re-run and audit |
+| [0014](ops-portal/0014-ops-portal.md) | Architecture: a separate app reading the relay database's views; Orders and Assistant pages, masking, re-run and audit |
 | [0023](ops-portal/0023-ops-portal-security.md) | Security: sign-in, BFF, CSRF and roles |
 | [0027](ops-portal/0027-ops-portal-code-structure.md) | Code structure: controller → service → repository, with interfaces, in five folders; EF Core over the `ops` views; identity headers read by an authentication handler; Problem Details for errors |
 | [0028](ops-portal/0028-ops-portal-react-page.md) | The React page: Vite, built and published through an `.esproj`; types from the OpenAPI document with openapi-fetch; our own hooks for calls and URL filters; folders by pattern; ESLint, React's hook rules and Prettier in the build |
 | [0029](ops-portal/0029-assistant-ai-provider.md) | The assistant's AI model: Gemini's free tier, whose quota is the cost cap; only demo data goes to it |
+| [0030](ops-portal/0030-assistant-live-order-data.md) | The assistant's live order data: read-only tools in the portal API using the existing services |
+| [0031](ops-portal/0031-assistant-document-lookup.md) | The assistant's document lookup: the portal supplies relevant catalog entries and document text with sources |
 
 The ops portal's React tests come after the page's code ([ADR-0028 §8](ops-portal/0028-ops-portal-react-page.md#8-no-react-tests-in-this-iteration)). The runner is an [open question](../open-questions.md) (Q10).
 

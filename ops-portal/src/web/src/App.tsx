@@ -1,4 +1,5 @@
 import { useMe } from "@/hooks/useMe";
+import { AssistantScreen } from "@/screens/AssistantScreen";
 import { LandingScreen } from "@/screens/LandingScreen";
 import { NoAccessScreen } from "@/screens/NoAccessScreen";
 import { NotReachedScreen } from "@/screens/NotReachedScreen";
@@ -19,6 +20,15 @@ function App() {
   }
   if (me.data === undefined) {
     return <NotReachedScreen onTryAgain={me.refresh} />;
+  }
+  if (new URLSearchParams(window.location.search).get("view") === "assistant") {
+    return (
+      <AssistantScreen
+        userId={me.data.userId}
+        name={me.data.name}
+        role={me.data.role}
+      />
+    );
   }
   return (
     <OrdersScreen
