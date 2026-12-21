@@ -24,3 +24,6 @@ BEGIN
 END;
 
 GRANT SELECT, INSERT ON dbo.AuditEntries TO [app-ops-portal];   -- no UPDATE or DELETE: entries can't be changed
+GRANT SELECT, INSERT ON dbo.AssistantConversations TO [app-ops-portal];
+GRANT UPDATE ON dbo.AssistantConversations (UpdatedAt) TO [app-ops-portal];
+GRANT SELECT, INSERT ON dbo.AssistantTurns TO [app-ops-portal];

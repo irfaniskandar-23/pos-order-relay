@@ -122,6 +122,12 @@ jobs:
           --resource-group pos-order-relay
           --template-file infra/main.bicep
           --parameters sqlAdminGroupId="${{ secrets.AZURE_SQL_ADMIN_GROUP_ID }}"
+          opsPortalSignInClientId="${{ vars.OPS_PORTAL_SIGN_IN_CLIENT_ID }}"
+          opsPortalAdminUserId="${{ vars.OPS_PORTAL_ADMIN_USER_ID }}"
+          sentryOrderPlaneDsn="${{ vars.SENTRY_DSN_ORDER_PLANE }}"
+          sentryOpsPortalDsn="${{ vars.SENTRY_DSN_OPS_PORTAL }}"
+          adminApiClientId="${{ vars.ADMIN_API_CLIENT_ID }}"
+          opsPortalGeminiEnabled="${{ vars.OPS_PORTAL_GEMINI_ENABLED == 'true' }}"
           --validation-level ProviderNoRbac
 
   # The one check the ruleset requires (ADR-0025 §2), so adding a job never means editing the ruleset.

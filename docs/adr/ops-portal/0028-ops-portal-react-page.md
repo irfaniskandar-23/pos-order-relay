@@ -13,7 +13,7 @@
 - **The deploy uploads one folder** ([deploy.yml](../../../.github/workflows/deploy.yml), `dotnet publish ops-portal/src/OpsPortal.Api`). Azure builds nothing, so the built page must be in that folder.
 - **Every call can cost a database wake** ([ADR-0008](../general/0008-zero-cost-hosting.md)). Nothing may poll, and one page load wakes the database at most once ([ADR-0014 §2](0014-ops-portal.md#2-one-page-loaded-on-demand)).
 - **Anything the local build can check, it must**, like `.editorconfig` today.
-- **One page, one address.** The landing page, no access and the orders page are chosen by the `/api/me` answer ([screens](../../superpowers/ops-portal/specs/2026-12-15-orders-page-screens-design.md#which-screen-shows)), not by the path. Only the query string changes.
+- **One page, one address in Phase 1.** The landing page, no access and the orders page are chosen by the `/api/me` answer ([screens](../../superpowers/ops-portal/specs/2026-12-15-orders-page-screens-design.md#which-screen-shows)), not by the path. Only the query string changes. Phase 2 adds the Assistant page ([ADR-0014 §2](0014-ops-portal.md#2-one-page-loaded-on-demand)).
 - **The owner is new to React**, so fewer libraries is better.
 
 ## Decision
@@ -61,6 +61,8 @@ Microsoft's React and ASP.NET Core template does this ([Learn](https://learn.mic
 - **An open order panel is in the URL as `order=<platform>/<platformOrderId>`**, so a link opens straight onto that order and Back closes the panel. `platform` is already a list filter, hence its own name. `useFilters` leaves `order` out of the list call, so opening or closing a panel never reloads the list.
 
 ### 6. Code layout: folders by pattern, like the API
+
+**Phase 2 Assistant.** The signed-in portal opens the Assistant from navigation or an order panel. Presets send their question to the portal API. The order shortcut attaches the order for the current visit and waits for a question. The page shows the API's answer, source links, and remaining allowance. The sidebar lists the user's saved chats and opens a transcript on selection. A development-only layout preview opens with a sample identity and no API calls. The animated receipt printer respects reduced motion. See [the document lookup decision](0031-assistant-document-lookup.md) and [local Gemini setup](../../engineering/developer-experience.md#connecting-gemini-to-the-local-demo).
 
 ```
 ops-portal/src/web/src/

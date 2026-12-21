@@ -172,3 +172,36 @@ The human settled the order plane's code structure and the rest of M1's blockers
 | POS sign-in (Q12) | One key per POS customer, or one identity for the relay | Keep one key per customer | [ADR-0022 §3](../adr/order-plane/0022-order-plane-security.md#3-processor--pos-the-poss-contract) |
 | Signing tokens locally | A key in memory in Development, or a real Key Vault for local runs | A key in memory, in Development only | [ADR-0022 §1](../adr/order-plane/0022-order-plane-security.md#1-grab--order-plane-oauth-client-credentials-in-grabs-dialect) |
 | Parked test ideas | Accept, change or drop each one | Accept all eight | [ADR-0021](../adr/order-plane/0021-order-plane-testing.md#data-model-tests) |
+
+## 2026-12-19: scoping the Phase 2 assistant
+
+Scope only, with nothing technical decided. The human started from five rough ideas: a menu page, a chat with preset questions, error explanations, "is there an outage today?", and a floating assistant on the order panel. Their own last questions sent to an engineer then became the use cases.
+
+| Topic | What was on the table | Human's decision | Recorded in |
+|---|---|---|---|
+| Use cases | The AI flagged that error explanations already exist in the order panel, and that "is it down right now?" has one right answer, so a screen shows it better than a chatbot | Five use cases, taken from real escalations: rejected orders and setup, GrabFood questions, what to tell the merchant, incident reports, and escalation | [PRD Phase 2 scope](../product/prd.md#phase-2-scope-the-ai-support-assistant) |
+| Recovering old orders | Explain only, explain and link, or the assistant re-runs them | Explain and link: re-running stays the admin's button | [PRD Phase 2 scope](../product/prd.md#phase-2-scope-the-ai-support-assistant) |
+| Incident report | For support, for the merchant as it is, or both | Support only | [AI-4](../product/prd.md#phase-2-scope-the-ai-support-assistant) |
+| Where it lives | A menu page with an "Ask about this" button, a side panel (the PRD's first idea), or a floating bubble | A menu page with the button | [PRD Phase 2 scope](../product/prd.md#phase-2-scope-the-ai-support-assistant) |
+| Who can use it | Everyone with an allowance, admins only, or everyone without limits | Everyone signed in, with a daily allowance and a monthly cap | [ADR-0029 §2](../adr/ops-portal/0029-assistant-ai-provider.md#2-the-free-quota-is-the-cost-cap) |
+| Learning from engineers | The human wanted engineers' Slack replies fed into the knowledge base automatically. The AI showed how a one-off reply would become policy. | A suggested entry the engineer approves in one click | [AI-5](../product/prd.md#phase-2-scope-the-ai-support-assistant) |
+| Escalation for reviewers | Reviewers see the draft only, a demo channel, or no escalation | The draft only. The human asked whether reviewers then miss the cycle; they see both ends, and the recording shows the middle | [PRD Phase 2 scope](../product/prd.md#phase-2-scope-the-ai-support-assistant) |
+| GrabFood answers | Answers that cite Grab's page | The human asked for a plain-words summary first, with the link only as its source | [AI-2](../product/prd.md#phase-2-scope-the-ai-support-assistant) |
+| Outages and Sentry | A separate outage feature | No separate feature: the status strip covers "right now" and AI-4 covers "earlier". The human moved Sentry to future considerations | [PRD future considerations](../product/prd.md#future-considerations-p2) |
+
+## 2026-12-20: the assistant's AI provider and source lookups
+
+| Topic | What was on the table | Human's decision | Recorded in |
+|---|---|---|---|
+| Cost and G5 | The AI recommended a $5 prepaid balance on a paid provider, which changes G5's $0 a month. It had set aside Gemini's free tier because Google may read free-tier prompts. | The human asked whether any provider has a free allowance that pauses instead of billing, like the Azure SQL free offer. The AI checked Claude, OpenAI, Azure OpenAI and GitHub Models (none), and agreed the reading concern is small for made-up demo data. Gemini's free tier, G5 unchanged. | [ADR-0029](../adr/ops-portal/0029-assistant-ai-provider.md) |
+| Live order data | Tools in the portal API, a separate MCP server, or a fixed set of facts per use case | Tools in the portal API, using the existing read services under the person's sign-in | [ADR-0030](../adr/ops-portal/0030-assistant-live-order-data.md) |
+| Document lookup | Portal lookup by reason code or topic, all guides sent with each question, or Gemini File Search | Portal lookup. The catalog supplies the reason explanation and a topic lookup supplies the relevant guide or GrabFood text with its source. | [ADR-0031](../adr/ops-portal/0031-assistant-document-lookup.md) |
+| GrabFood's public guide | The AI proposed a portal fetch or reviewed notes. The human asked why the assistant couldn't cite Grab's guide directly. | Give Gemini the official URL and use URL Context to read the guide directly and cite the relevant section. Verify the retry FAQ during the build. | [ADR-0031](../adr/ops-portal/0031-assistant-document-lookup.md), [V10](../open-questions.md#to-verify-during-the-build) |
+| Incident report scope | Report on relay data or compare against GrabFood's List orders. The original scope also included POS outages. | Use relay records only, and report outages caused by the order plane. GrabFood is a documentation source only. | [AI-4](../product/prd.md#phase-2-scope-the-ai-support-assistant), [ADR-0030](../adr/ops-portal/0030-assistant-live-order-data.md) |
+
+## 2026-12-21: Gemini settings for the Azure demo
+
+| Topic | What was on the table | Human's decision | Recorded in |
+|---|---|---|---|
+| Daily allowance (Q28) | Size the shared free quota for one admin and four active reviewers | Use Gemini 3.5 Flash-Lite with 50 questions per admin and 40 per reviewer | [ADR-0029 §2](../adr/ops-portal/0029-assistant-ai-provider.md#2-the-free-quota-is-the-cost-cap) |
+| Azure configuration | Add settings directly in App Service or follow the existing Bicep and Key Vault pattern | Use Bicep for settings and a Key Vault reference for the API key. The live portal serves synthetic demo orders. | [Azure demo setup](../engineering/developer-experience.md#connecting-gemini-to-the-azure-demo) |

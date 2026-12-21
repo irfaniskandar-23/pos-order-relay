@@ -1,5 +1,7 @@
 import { useId, useState } from "react";
 import { Detail } from "@/components/Detail";
+import { MessageCircle } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { OrderAction } from "@/components/OrderAction";
 import { OrderData } from "@/components/OrderData";
 import { OrderJourney } from "@/components/OrderJourney";
@@ -46,6 +48,11 @@ export function OrderPanelBody({ order, now, onRerun }: OrderPanelBodyProps) {
   const [showTechnical, setShowTechnical] = useState(false);
   const detailsId = useId();
   const technicalId = useId();
+  const assistantParams = new URLSearchParams({
+    view: "assistant",
+    order: `${order.platform}/${order.platformOrderId}`,
+    storeName: order.store.name ?? order.store.platformStoreId,
+  });
 
   function viewVersion(picked: number) {
     setVersion(picked);
@@ -66,6 +73,12 @@ export function OrderPanelBody({ order, now, onRerun }: OrderPanelBodyProps) {
       <span className="sr-only">Order {shortNumber}</span>
       <OrderSummary order={order} />
       <OrderAction order={order} onRerun={onRerun} />
+      <Button asChild variant="outline">
+        <a href={`/?${assistantParams}`}>
+          <MessageCircle />
+          Ask the assistant about this
+        </a>
+      </Button>
       <Tabs value={tab} onValueChange={setTab}>
         <div className="flex items-center justify-between gap-3">
           <TabsList>

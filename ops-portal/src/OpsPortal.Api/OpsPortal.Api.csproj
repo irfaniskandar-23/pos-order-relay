@@ -3,6 +3,7 @@
   <PropertyGroup>
     <OpenApiDocumentsDirectory>.</OpenApiDocumentsDirectory>
     <OpenApiGenerateDocumentsOnBuild>true</OpenApiGenerateDocumentsOnBuild>
+    <UserSecretsId>pos-order-relay-ops-portal</UserSecretsId>
   </PropertyGroup>
   <!-- On a laptop, dotnet run also starts Vite's dev server; nothing of it is published (ADR-0028 §1). -->
   <PropertyGroup>
@@ -10,6 +11,9 @@
     <SpaProxyLaunchCommand>npm run dev</SpaProxyLaunchCommand>
     <SpaProxyServerUrl>http://localhost:5173</SpaProxyServerUrl>
   </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\..\docs\engineering\store-setup-guide.md" LogicalName="store-setup-guide.md" />
+  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Aspire.Microsoft.EntityFrameworkCore.SqlServer" />
     <PackageReference Include="Azure.Identity" />

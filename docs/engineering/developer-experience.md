@@ -64,6 +64,26 @@ App Service's sign-in exists only in Azure, so on a laptop a pretend person sign
 
 `GET /api/me` shows who you are.
 
+### Connecting Gemini to the local demo
+
+The Assistant is disabled by default. Use a Gemini project configured for the free tier and run the portal with the synthetic demo data. [`appsettings.Development.json`](../../ops-portal/src/OpsPortal.Api/appsettings.Development.json) sets the default model to `gemini-3.5-flash-lite`. The first command prompts for the demo key and saves it in [ASP.NET Core user secrets](https://learn.microsoft.com/aspnet/core/security/app-secrets). Replace the remaining placeholders with positive daily limits.
+
+```powershell
+$portalProject = 'ops-portal/src/OpsPortal.Api'
+@{ 'Gemini:ApiKey' = (Read-Host 'Demo Gemini API key' -MaskInput) } | ConvertTo-Json -Compress | dotnet user-secrets set --project $portalProject
+dotnet user-secrets set 'Gemini:ReviewerDailyLimit' '<reviewer-limit>' --project $portalProject
+dotnet user-secrets set 'Gemini:AdminDailyLimit' '<admin-limit>' --project $portalProject
+dotnet user-secrets set 'Gemini:DemoEnabled' 'true' --project $portalProject
+```
+
+### Connecting Gemini to the Azure demo
+
+1. On the owner's laptop, sign in with `az login` and run `./infra/secrets.ps1 -Action GeminiKey`. Paste the free-tier Gemini API key at the masked prompt. The script stores it as `OpsPortal--GeminiApiKey` in the existing Key Vault.
+2. Set the GitHub Actions repository variable `OPS_PORTAL_GEMINI_ENABLED` to `true` before the Bicep preview and deploy. The [template](../../infra/main.bicep) sets the model and the [approved daily allowances](../adr/ops-portal/0029-assistant-ai-provider.md#2-the-free-quota-is-the-cost-cap). App Service resolves the key from Key Vault with the portal's managed identity. [Microsoft Learn](https://learn.microsoft.com/azure/app-service/app-service-key-vault-references)
+3. Merge the infrastructure PR through the normal [deploy workflow](../adr/general/0025-ci-cd-and-deployment.md#4-deploy-only-what-changed). After deployment, sign in to the portal, ask one demo question and reopen its saved chat. For a later change to the variable alone, run the Deploy workflow manually to apply it.
+
+Restart the local stack and open **Assistant** in the portal. Use **Store setup** to check that a reply links to the relevant guide section. Use **Error catalog** to check an exact reason code. The public GrabFood documentation lookup remains behind [V10](../open-questions.md#to-verify-during-the-build).
+
 ### The order plane on its own
 
 To step through the order plane in a debugger without Docker, run it alone. It reads its settings from `order-plane/src/OrderPlane.Functions/local.settings.json`, which git ignores, so create it once:

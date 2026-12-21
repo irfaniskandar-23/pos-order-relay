@@ -24,6 +24,9 @@ param sentryOpsPortalDsn string = ''
 @description('The order plane admin API\'s client ID, from infra/secrets.ps1 -Action AdminApi. Empty: the admin door refuses every call (ADR-0022 §4).')
 param adminApiClientId string = ''
 
+@description('Enable Gemini for the synthetic Azure demo after the key is in Key Vault (ADR-0029).')
+param opsPortalGeminiEnabled bool = false
+
 // Site and storage names are global in Azure, so each ends with a code unique to this resource group.
 var uniqueCode = uniqueString(resourceGroup().id)
 
@@ -579,6 +582,15 @@ resource opsPortal 'Microsoft.Web/sites@2024-11-01' = {
       },
       empty(opsPortalAdminUserId) ? {} : {
         Access__AdminUserIds__0: opsPortalAdminUserId
+      },
+      opsPortalGeminiEnabled ? {
+        Gemini__DemoEnabled: 'true'
+        Gemini__Model: 'gemini-3.5-flash-lite'
+        Gemini__AdminDailyLimit: '50'
+        Gemini__ReviewerDailyLimit: '40'
+        Gemini__ApiKey: '@Microsoft.KeyVault(VaultName=${vault.name};SecretName=OpsPortal--GeminiApiKey)'
+      } : {
+        Gemini__DemoEnabled: 'false'
       }
     )
   }

@@ -32,6 +32,10 @@
     {
       "key": "platformOrderId",
       "value": ""
+    },
+    {
+      "key": "assistantConversationId",
+      "value": ""
     }
   ],
   "auth": {
@@ -57,6 +61,55 @@
           "request": {
             "method": "GET",
             "url": "{{baseUrl}}/api/me"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Assistant",
+      "item": [
+        {
+          "name": "Assistant status",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/assistant/status"
+          }
+        },
+        {
+          "name": "Ask about store setup",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Sec-Fetch-Site", "value": "same-origin" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"question\": \"How do I set up a GrabFood store so its orders sync to the POS?\"\n}"
+            },
+            "url": "{{baseUrl}}/api/assistant"
+          }
+        },
+        {
+          "name": "List my saved chats",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/assistant/conversations"
+          }
+        },
+        {
+          "name": "Open a saved chat",
+          "request": {
+            "method": "GET",
+            "description": "Set assistantConversationId to an ID returned by List my saved chats.",
+            "url": "{{baseUrl}}/api/assistant/conversations/{{assistantConversationId}}"
+          }
+        },
+        {
+          "name": "Read a setup source",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/assistant/sources/guide/store-and-platform-mapping"
           }
         }
       ]

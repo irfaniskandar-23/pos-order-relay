@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Writes the order plane's secrets to Key Vault (ADR-0022 §1 and §5, action item 1).
+    Writes the order plane and ops portal secrets to Key Vault.
 
 .DESCRIPTION
     Run from the owner's laptop, signed in with `az login`, after the deploy has created the vault.
@@ -24,6 +24,7 @@
     -Action AdminApi        Creates the order plane's admin API registration with the app role Orders.Admin, and
                             gives that role to the ops portal's identity and to you (ADR-0022 §4). It shows the
                             client ID, to save as the GitHub variable ADMIN_API_CLIENT_ID. Writes no secret.
+    -Action GeminiKey       Prompts for the demo Gemini API key and stores it as OpsPortal--GeminiApiKey (ADR-0029).
 
     Rotating the signing key isn't scripted yet: see docs/open-questions.md.
 
@@ -34,11 +35,12 @@
     ./infra/secrets.ps1 -Action SwitchKey
     ./infra/secrets.ps1 -Action SignIn
     ./infra/secrets.ps1 -Action AdminApi
+    ./infra/secrets.ps1 -Action GeminiKey
 #>
 #Requires -Version 7.4
 param(
     [Parameter(Mandatory)]
-    [ValidateSet('SigningKey', 'NewClient', 'RotateSecret', 'FinishRotation', 'PosKey', 'SwitchKey', 'SignIn', 'AdminApi')]
+    [ValidateSet('SigningKey', 'NewClient', 'RotateSecret', 'FinishRotation', 'PosKey', 'SwitchKey', 'SignIn', 'AdminApi', 'GeminiKey')]
     [string] $Action,
 
     # Grab allows at most 32 characters. Key Vault names allow only letters, digits and dashes.
@@ -64,7 +66,7 @@ if ($Action -eq 'PosKey' -and -not $PosCustomerId) {
     throw '-Action PosKey needs -PosCustomerId.'
 }
 
-if ($Action -notin 'SigningKey', 'PosKey', 'SwitchKey', 'SignIn', 'AdminApi' -and -not $ClientId) {
+if ($Action -notin 'SigningKey', 'PosKey', 'SwitchKey', 'SignIn', 'AdminApi', 'GeminiKey' -and -not $ClientId) {
     throw "-Action $Action needs -ClientId."
 }
 
@@ -188,6 +190,23 @@ if ($Action -ne 'AdminApi') {
 $clientPrefix = "OAuthClients--$ClientId"
 
 switch ($Action) {
+    'GeminiKey' {
+        $name = 'OpsPortal--GeminiApiKey'
+        $existingName = az keyvault secret list --vault-name $vault --query "[?name=='$name'] | [0].name" --output tsv
+        if ($existingName) {
+            Write-Host "$name already exists."
+            break
+        }
+
+        $apiKey = (Read-Host 'Gemini API key for the synthetic demo' -MaskInput).Trim()
+        if (-not $apiKey) {
+            throw 'Enter the Gemini API key from AI Studio.'
+        }
+
+        Set-Secret $name $apiKey
+        Write-Host "$name created."
+    }
+
     'SigningKey' {
         if (Get-Secret 'Tokens--SigningKey') {
             Write-Host 'Tokens--SigningKey already exists. Left as it is.'

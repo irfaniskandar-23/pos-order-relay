@@ -3,14 +3,44 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace OpsPortal.Api.Repositories;
 
-/// <summary>The ops database, which the portal owns: only the re-run audit log (ADR-0014 §6).</summary>
+/// <summary>The portal's database for audit entries and Assistant history (ADR-0014 §6).</summary>
 public sealed class OpsDbContext(DbContextOptions<OpsDbContext> options) : DbContext(options)
 {
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
 
+    public DbSet<AssistantConversation> AssistantConversations => Set<AssistantConversation>();
+
+    public DbSet<AssistantTurn> AssistantTurns => Set<AssistantTurn>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<AuditEntry>(ConfigureAuditEntry);
+        modelBuilder.Entity<AssistantConversation>(ConfigureConversation);
+        modelBuilder.Entity<AssistantTurn>(ConfigureTurn);
+    }
+
+    private static void ConfigureConversation(EntityTypeBuilder<AssistantConversation> conversation)
+    {
+        conversation.ToTable("AssistantConversations", "dbo");
+        conversation.HasKey(row => row.Id);
+        conversation.Property(row => row.Id).ValueGeneratedNever();
+        conversation.Property(row => row.OwnerUserId).HasMaxLength(100).IsUnicode(false).UseCollation("Latin1_General_100_BIN2");
+        conversation.Property(row => row.Title).HasMaxLength(200);
+        conversation.Property(row => row.UpdatedAt).HasPrecision(3);
+        conversation.HasIndex(row => new { row.OwnerUserId, row.UpdatedAt, row.Id }).IsDescending(false, true, true);
+    }
+
+    private static void ConfigureTurn(EntityTypeBuilder<AssistantTurn> turn)
+    {
+        turn.ToTable("AssistantTurns", "dbo");
+        turn.HasKey(row => row.Id);
+        turn.Property(row => row.Id).ValueGeneratedNever();
+        turn.HasOne<AssistantConversation>().WithMany().HasForeignKey(row => row.ConversationId);
+        turn.HasIndex(row => new { row.ConversationId, row.Number }).IsUnique();
+        turn.Property(row => row.Question).HasMaxLength(2000);
+        turn.Property(row => row.Answer).HasMaxLength(4000);
+        turn.Property(row => row.UsageNote).HasMaxLength(500);
+        turn.Property(row => row.CreatedAt).HasPrecision(3);
     }
 
     /// <summary>Exactly the data model's table, constraints and index included.</summary>
