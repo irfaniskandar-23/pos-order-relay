@@ -215,12 +215,28 @@ public sealed class AssistantTests(PortalFactory portal) : IClassFixture<PortalF
         Assert.Single(gemini.Requests);
     }
 
-    private WebApplicationFactory<Program> Demo(FakeGemini gemini, FakePanel? panel = null)
+    [Fact]
+    public async Task An_unresolved_key_vault_reference_keeps_the_assistant_unavailable()
+    {
+        FakeGemini gemini = new();
+        await using WebApplicationFactory<Program> app = Demo(gemini, apiKey: "@Microsoft.KeyVault(VaultName=demo;SecretName=OpsPortal--GeminiApiKey)");
+        using HttpClient reviewer = Reviewer(app);
+
+        AssistantStatusDto? status = await reviewer.GetFromJsonAsync<AssistantStatusDto>(StatusPath, Ct);
+        Assert.NotNull(status);
+        Assert.False(status.Available);
+
+        using HttpResponseMessage refused = await reviewer.PostAsJsonAsync(AskPath, new { question = SetupQuestion }, Ct);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, refused.StatusCode);
+        Assert.Empty(gemini.Requests);
+    }
+
+    private WebApplicationFactory<Program> Demo(FakeGemini gemini, FakePanel? panel = null, string apiKey = "fake-key")
     {
         return portal.WithWebHostBuilder(builder =>
         {
             builder.UseSetting("Gemini:DemoEnabled", "true");
-            builder.UseSetting("Gemini:ApiKey", "fake-key");
+            builder.UseSetting("Gemini:ApiKey", apiKey);
             builder.UseSetting("Gemini:Model", "fake-model");
             builder.UseSetting("Gemini:ReviewerDailyLimit", "1");
             builder.UseSetting("Gemini:AdminDailyLimit", "2");

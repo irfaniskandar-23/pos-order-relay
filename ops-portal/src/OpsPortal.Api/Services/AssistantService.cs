@@ -30,7 +30,8 @@ public sealed class AssistantService(
     {
         GeminiSettings settings = options.Value;
         bool available = settings.DemoEnabled && !string.IsNullOrWhiteSpace(settings.Model) &&
-            !string.IsNullOrWhiteSpace(settings.ApiKey) && settings.AdminDailyLimit > 0 && settings.ReviewerDailyLimit > 0;
+            !string.IsNullOrWhiteSpace(settings.ApiKey) && !settings.ApiKey.StartsWith("@Microsoft.KeyVault(", StringComparison.OrdinalIgnoreCase) &&
+            settings.AdminDailyLimit > 0 && settings.ReviewerDailyLimit > 0;
         if (!available)
         {
             return new AssistantStatusDto(false, 0, 0);

@@ -150,6 +150,7 @@ jobs:
           sentryOrderPlaneDsn="${{ vars.SENTRY_DSN_ORDER_PLANE }}"
           sentryOpsPortalDsn="${{ vars.SENTRY_DSN_OPS_PORTAL }}"
           adminApiClientId="${{ vars.ADMIN_API_CLIENT_ID }}"
+          opsPortalGeminiEnabled="${{ vars.OPS_PORTAL_GEMINI_ENABLED == 'true' }}"
           --output none
 
       # The names end with a code Bicep makes unique to the resource group (infra/main.bicep).

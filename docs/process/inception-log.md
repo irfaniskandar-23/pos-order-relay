@@ -183,7 +183,7 @@ Scope only, with nothing technical decided. The human started from five rough id
 | Recovering old orders | Explain only, explain and link, or the assistant re-runs them | Explain and link: re-running stays the admin's button | [PRD Phase 2 scope](../product/prd.md#phase-2-scope-the-ai-support-assistant) |
 | Incident report | For support, for the merchant as it is, or both | Support only | [AI-4](../product/prd.md#phase-2-scope-the-ai-support-assistant) |
 | Where it lives | A menu page with an "Ask about this" button, a side panel (the PRD's first idea), or a floating bubble | A menu page with the button | [PRD Phase 2 scope](../product/prd.md#phase-2-scope-the-ai-support-assistant) |
-| Who can use it | Everyone with an allowance, admins only, or everyone without limits | Everyone signed in, with a daily allowance and a monthly cap | [Q28](../open-questions.md#to-decide) |
+| Who can use it | Everyone with an allowance, admins only, or everyone without limits | Everyone signed in, with a daily allowance and a monthly cap | [ADR-0029 §2](../adr/ops-portal/0029-assistant-ai-provider.md#2-the-free-quota-is-the-cost-cap) |
 | Learning from engineers | The human wanted engineers' Slack replies fed into the knowledge base automatically. The AI showed how a one-off reply would become policy. | A suggested entry the engineer approves in one click | [AI-5](../product/prd.md#phase-2-scope-the-ai-support-assistant) |
 | Escalation for reviewers | Reviewers see the draft only, a demo channel, or no escalation | The draft only. The human asked whether reviewers then miss the cycle; they see both ends, and the recording shows the middle | [PRD Phase 2 scope](../product/prd.md#phase-2-scope-the-ai-support-assistant) |
 | GrabFood answers | Answers that cite Grab's page | The human asked for a plain-words summary first, with the link only as its source | [AI-2](../product/prd.md#phase-2-scope-the-ai-support-assistant) |
@@ -198,3 +198,10 @@ Scope only, with nothing technical decided. The human started from five rough id
 | Document lookup | Portal lookup by reason code or topic, all guides sent with each question, or Gemini File Search | Portal lookup. The catalog supplies the reason explanation and a topic lookup supplies the relevant guide or GrabFood text with its source. | [ADR-0031](../adr/ops-portal/0031-assistant-document-lookup.md) |
 | GrabFood's public guide | The AI proposed a portal fetch or reviewed notes. The human asked why the assistant couldn't cite Grab's guide directly. | Give Gemini the official URL and use URL Context to read the guide directly and cite the relevant section. Verify the retry FAQ during the build. | [ADR-0031](../adr/ops-portal/0031-assistant-document-lookup.md), [V10](../open-questions.md#to-verify-during-the-build) |
 | Incident report scope | Report on relay data or compare against GrabFood's List orders. The original scope also included POS outages. | Use relay records only, and report outages caused by the order plane. GrabFood is a documentation source only. | [AI-4](../product/prd.md#phase-2-scope-the-ai-support-assistant), [ADR-0030](../adr/ops-portal/0030-assistant-live-order-data.md) |
+
+## 2026-12-21: Gemini settings for the Azure demo
+
+| Topic | What was on the table | Human's decision | Recorded in |
+|---|---|---|---|
+| Daily allowance (Q28) | Size the shared free quota for one admin and four active reviewers | Use Gemini 3.5 Flash-Lite with 50 questions per admin and 40 per reviewer | [ADR-0029 §2](../adr/ops-portal/0029-assistant-ai-provider.md#2-the-free-quota-is-the-cost-cap) |
+| Azure configuration | Add settings directly in App Service or follow the existing Bicep and Key Vault pattern | Use Bicep for settings and a Key Vault reference for the API key. The live portal serves synthetic demo orders. | [Azure demo setup](../engineering/developer-experience.md#connecting-gemini-to-the-azure-demo) |
