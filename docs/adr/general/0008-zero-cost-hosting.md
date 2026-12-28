@@ -1,7 +1,7 @@
 # ADR-0008: Run live on Azure free tiers
 
 - **Status:** Accepted
-- **Date:** 2026-10-30. Revised 2026-11-30: the sweep triggers and the ops portal's hosting are folded in. Revised 2026-12-03: Key Vault's cost rules moved here from ADR-0010. Revised 2026-12-05: the mock POS and the ops portal get their own F1 plan (former Q4). Revised 2026-12-08: the mock POS has no database. Revised 2026-12-10: no always-ready instance, without measuring (Consequences). Revised again 2026-12-10: the alert row counts its time series (M2). Revised 2026-12-16: telemetry moves to Sentry's free plan.
+- **Date:** 2026-10-30. Revised 2026-11-30: the sweep triggers and the ops portal's hosting are folded in. Revised 2026-12-03: Key Vault's cost rules moved here from ADR-0010. Revised 2026-12-05: the mock POS and the ops portal get their own F1 plan (former Q4). Revised 2026-12-08: the mock POS has no database. Revised 2026-12-10: no always-ready instance, without measuring (Consequences). Revised again 2026-12-10: the alert row counts its time series (M2). Revised 2026-12-16: telemetry moves to Sentry's free plan. Revised 2026-12-28: one scheduled run a day may send orders, inside set limits (rule 7).
 - **Deciders:** Project owner
 
 ## Context
@@ -31,6 +31,7 @@ The free tier pauses after 15 minutes without connections. Resuming takes about 
 4. **No anonymous endpoint touches SQL**, so strangers can't spend the wake budget ([ADR-0010](0010-security-boundaries.md)). Signed-in reviewers share the budget: that's an accepted risk for a demo ([ADR-0014 §3](../ops-portal/0014-ops-portal.md#3-reads-come-straight-from-the-relay-databases-ops-views)).
 5. **A free metric alert on each database's *free amount remaining*** warns well before the allowance runs out. Running out pauses that database until the 1st of the next month.
 6. **Before a live demo,** the demo script calls `/health/ready` to wake the database ([demo](../../engineering/demo.md)).
+7. **One scheduled run a day may send orders** ([daily orders](../../superpowers/general/specs/2026-12-28-daily-orders-design.md)), as a single batch, so it wakes the database once. It sends nothing when the relay database has used 80% of its 32 GB, or has less than 25% of the month's compute left.
 
 ### Keeping Key Vault at cents
 

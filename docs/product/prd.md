@@ -220,6 +220,7 @@ Orders  Today, Sunday 14 December 2026                                   [All me
 | DEMO-2 | P0 | **Failure-mode switches**, as admin endpoints with no screens: a POS outage (orders wait and drain by themselves), a POS error on one order (`FAILED`), an expired POS key (`REQUIRE_SETUP`), an unmapped item (`REJECTED`), and a paused processor (Stuck). Some need no endpoint: an item code picks the one order, and the Functions setting that disables a function pauses the processor ([M2](../superpowers/order-plane/specs/2026-12-10-m2-recovery-design.md#the-failure-mode-switches)). Retry and breaker timings are configuration, so the demo compresses minutes into seconds. | Each switch produces its status in a scenario test. |
 | DEMO-3 | P1 | **An incident with one cause**, such as a burst of POS errors at lunchtime, so grouping by cause and bulk re-run can be shown | — |
 | DEMO-4 | P0 | **A demo script** built on the scenarios ([demo.md](../engineering/demo.md)). Every step except the alert e-mail is also an automated test. | — |
+| DEMO-5 | P1 | **Daily orders:** every day, 100 new orders for each active merchant go through the live webhook, covering the scenarios that need no switch. A new merchant with 5 to 10 stores joins every second day, up to 10 merchants. Nothing is sent when a free limit is close ([design](../superpowers/general/specs/2026-12-28-daily-orders-design.md)). | A green run means every order sent that day was received and finished. |
 
 ### 7.7 Non-functional requirements
 
