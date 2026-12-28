@@ -7,6 +7,8 @@
   <ItemGroup>
     <!-- Lifts Aspire's copy to the patched version (CVE-2026-128145). -->
     <PackageReference Include="Microsoft.Bcl.Cryptography" />
+    <!-- Lifts Aspire's copy to the patched version (GHSA-r5w3-c3gf-w53h). -->
+    <PackageReference Include="YamlDotNet" />
     <PackageReference Include="xunit.v3" />
     <PackageReference Include="Aspire.Hosting.Testing" />
     <PackageReference Include="Azure.Messaging.ServiceBus" />
