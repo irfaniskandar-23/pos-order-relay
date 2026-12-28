@@ -170,6 +170,8 @@ resource orderPlane 'Microsoft.Web/sites@2024-11-01' = {
       Aspire__Azure__Messaging__ServiceBus__servicebus__FullyQualifiedNamespace: '${serviceBus.name}.servicebus.windows.net'
       // The live mock POS. The trailing slash keeps the client's relative 'orders' path (ADR-0003 §7).
       Pos__BaseAddress: 'https://${mockPos.properties.defaultHostName}/'
+      // Above the daily orders' planned failures, at most 10% of a store's day (daily orders design).
+      Daily__FailureRateThreshold: '0.15'
       // The app's name in Sentry (ADR-0009, decision 3).
       OTEL_SERVICE_NAME: 'order-plane'
     }, empty(sentryOrderPlaneDsn) ? {} : {
@@ -677,7 +679,8 @@ resource mockPos 'Microsoft.Web/sites@2024-11-01' = {
   }
 
   // The POS key the mock accepts, read from Key Vault by App Service: the code only reads configuration (ADR-0022 §3).
-  // One key per demo merchant: 1042 Kopi Kita, 1043 Nasi Lemak Bonda, 1044 Roti Corner (M5). infra/secrets.ps1 -Action PosKey creates each.
+  // One key per demo merchant: 1042 Kopi Kita, 1043 Nasi Lemak Bonda, 1044 Roti Corner (M5), then the daily orders' merchants.
+  // infra/secrets.ps1 -Action PosKey creates each, before the deploy that adds its setting.
   // The switch key guards the failure switches; infra/secrets.ps1 -Action SwitchKey creates it (M2).
   // After the role, so App Service can read the secret on its first try: a failed read is cached for 24 hours.
   resource settings 'config' = {
@@ -689,7 +692,18 @@ resource mockPos 'Microsoft.Web/sites@2024-11-01' = {
       PosKeys__1042: '@Microsoft.KeyVault(VaultName=${vault.name};SecretName=PosKeys--1042)'
       PosKeys__1043: '@Microsoft.KeyVault(VaultName=${vault.name};SecretName=PosKeys--1043)'
       PosKeys__1044: '@Microsoft.KeyVault(VaultName=${vault.name};SecretName=PosKeys--1044)'
+      PosKeys__1045: '@Microsoft.KeyVault(VaultName=${vault.name};SecretName=PosKeys--1045)'
+      PosKeys__1046: '@Microsoft.KeyVault(VaultName=${vault.name};SecretName=PosKeys--1046)'
+      PosKeys__1047: '@Microsoft.KeyVault(VaultName=${vault.name};SecretName=PosKeys--1047)'
+      PosKeys__1048: '@Microsoft.KeyVault(VaultName=${vault.name};SecretName=PosKeys--1048)'
+      PosKeys__1049: '@Microsoft.KeyVault(VaultName=${vault.name};SecretName=PosKeys--1049)'
+      PosKeys__1050: '@Microsoft.KeyVault(VaultName=${vault.name};SecretName=PosKeys--1050)'
+      PosKeys__1051: '@Microsoft.KeyVault(VaultName=${vault.name};SecretName=PosKeys--1051)'
       MockPos__SwitchKey: '@Microsoft.KeyVault(VaultName=${vault.name};SecretName=MockPos--SwitchKey)'
+      // Fewer random failures than locally, so daily orders don't fire the orders-waiting alert (daily orders design).
+      MockPos__Odds__Success: '97'
+      MockPos__Odds__Error: '2'
+      MockPos__Odds__Timeout: '1'
     }
   }
 

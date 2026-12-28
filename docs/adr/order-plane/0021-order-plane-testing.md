@@ -1,7 +1,7 @@
 # ADR-0021: Order plane: local tooling and testing
 
 - **Status:** Accepted
-- **Date:** 2026-12-02. Revised 2026-12-03: became the order plane's testing ADR, taking in the testing parts of [ADR-0009](../general/0009-local-development.md) and the Grab simulator. Revised 2026-12-06: the parked test ideas were accepted as the data model tests, and services gained unit tests with fakes ([ADR-0026](0026-order-plane-code-structure.md)). Revised 2026-12-08: the mock POS keeps its orders in memory and answers at random. Revised 2026-12-10: the switch key, and Azurite in the integration tests (M2). Revised 2026-12-17: the demo day is written straight to the database by `simulators/DemoData` (M5). Revised 2026-12-19: the Grab simulator's commands and tally, its run against Azure, and no tests of its own (M5).
+- **Date:** 2026-12-02. Revised 2026-12-03: became the order plane's testing ADR, taking in the testing parts of [ADR-0009](../general/0009-local-development.md) and the Grab simulator. Revised 2026-12-06: the parked test ideas were accepted as the data model tests, and services gained unit tests with fakes ([ADR-0026](0026-order-plane-code-structure.md)). Revised 2026-12-08: the mock POS keeps its orders in memory and answers at random. Revised 2026-12-10: the switch key, and Azurite in the integration tests (M2). Revised 2026-12-17: the demo day is written straight to the database by `simulators/DemoData` (M5). Revised 2026-12-19: the Grab simulator's commands and tally, its run against Azure, and no tests of its own (M5). Revised 2026-12-28: the simulator also sends the daily orders.
 - **Deciders:** Project owner
 
 ## Context
@@ -29,6 +29,7 @@ The commands, and the emulators' limits, are in [developer-experience.md](../../
   - The tests use the same order builder, `simulators/GrabOrders`, so Grab's payload shape exists in one place.
   - It runs when asked, and `aspire run` doesn't start it. The demo script, `simulators/demo.ps1`, tells the story and calls the simulator, against the local stack or Azure ([demo](../../engineering/demo.md#the-outage-script)). For Azure it reads the addresses and secrets with the presenter's `az login`, so nothing about Azure is committed.
   - A `.http` file next to it sends a single request by hand.
+  - Its `daily` command sends the live system's [daily orders](../../superpowers/general/specs/2026-12-28-daily-orders-design.md) from a scheduled workflow. The day's mix of orders has unit tests, because no one watches those runs.
   - It has no automated tests of its own: the scenarios it sends are the acceptance scenarios, already tested. A local run of `demo.ps1` proves it.
 - **The demo day is written straight to the relay database by `simulators/DemoData`**, a console tool that's never deployed ([M5 design](../../superpowers/general/specs/2026-12-17-m5-demo-day-design.md)).
   - A day sent through the webhook would all be received "now", and Retrying and Stuck orders would move on within seconds. Written as rows, a day runs from morning to evening and every status stays on the page.

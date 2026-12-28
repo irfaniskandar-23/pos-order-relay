@@ -18,6 +18,12 @@ public static class Commands
 
     private const int DefaultPosErrors = 3;
 
+    private const string FirstDayOption = "--first-day";
+
+    private const string RecordOption = "--record";
+
+    private const string DayFormat = "yyyy-MM-dd";
+
     private const string Usage = """
         Plays Grab against the order plane, one scenario at a time, in any order.
 
@@ -31,6 +37,8 @@ public static class Commands
           pos-outage on|off  turn the mock POS's outage on or off for customer 1042
           tally              check every recorded order at the mock POS
           clear              start a new record, after the stack restarts
+          daily --first-day yyyy-MM-dd --record <file>
+                             today's 100 orders for each active merchant
 
         It runs against the local stack. simulators/demo.ps1 -Target Azure points it at Azure.
         """;
@@ -144,6 +152,20 @@ public static class Commands
                     return ExitCode(result.IsClean);
                 }
 
+            case "daily":
+                {
+                    string? firstDayText = Option(args, FirstDayOption);
+                    string? record = Option(args, RecordOption);
+                    bool hasFirstDay = DateOnly.TryParseExact(firstDayText, DayFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateOnly firstDay);
+                    if (!hasFirstDay || string.IsNullOrWhiteSpace(record))
+                    {
+                        break;
+                    }
+
+                    await scenarios.DailyAsync(firstDay, record, cancellationToken);
+                    return Done;
+                }
+
             case "clear":
                 scenarios.Clear();
                 return Done;
@@ -170,6 +192,17 @@ public static class Commands
         }
 
         return count;
+    }
+
+    private static string? Option(string[] args, string name)
+    {
+        int index = Array.IndexOf(args, name);
+        if (index < 0 || index + 1 >= args.Length)
+        {
+            return null;
+        }
+
+        return args[index + 1];
     }
 
     private static int ExitCode(bool wentWell)

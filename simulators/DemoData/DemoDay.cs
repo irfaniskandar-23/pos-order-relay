@@ -26,8 +26,6 @@ public static class DemoDay
 
     private const int PosOrderIdsPerDay = 1_000;
 
-    private static readonly TimeSpan _malaysia = TimeSpan.FromHours(8);
-
     private static readonly TimeSpan _opening = TimeSpan.FromHours(8);
 
     private static readonly TimeSpan _lateClosing = TimeSpan.FromHours(22);
@@ -52,8 +50,8 @@ public static class DemoDay
     /// </summary>
     public static DemoDayWindow WindowFor(DateTimeOffset now)
     {
-        DateTimeOffset local = now.ToOffset(_malaysia);
-        var today = DateOnly.FromDateTime(local.DateTime);
+        DateTimeOffset local = now.ToOffset(MalaysianDay.Offset);
+        DateOnly today = MalaysianDay.Of(now);
 
         if (local.TimeOfDay < _firstAllowedNow)
         {
@@ -102,7 +100,7 @@ public static class DemoDay
     private static DateTimeOffset LocalTime(DateOnly day, TimeSpan timeOfDay)
     {
         var localMidnight = day.ToDateTime(TimeOnly.MinValue);
-        DateTimeOffset local = new DateTimeOffset(localMidnight, _malaysia).Add(timeOfDay);
+        DateTimeOffset local = new DateTimeOffset(localMidnight, MalaysianDay.Offset).Add(timeOfDay);
         return local.ToUniversalTime();
     }
 

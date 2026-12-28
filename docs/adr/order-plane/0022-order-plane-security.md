@@ -1,7 +1,7 @@
 # ADR-0022: Order plane security: Grab's token, the store check, the POS key and admin access
 
 - **Status:** Accepted
-- **Date:** 2026-12-03. Split from [ADR-0010](../general/0010-security-boundaries.md), where these decisions were made between 2026-10-30 and 2026-11-30. Revised 2026-12-04, when the admin endpoints' checks moved here from ADR-0010. Revised 2026-12-06: how the token endpoint runs locally (§1), and the POS key confirmed (§3). Revised 2026-12-07: a client rotation ends by disabling the old hash, not deleting it (§1); the local OAuth clients without Aspire, the signing key became a Key Vault secret that `JsonWebTokenHandler` signs with, the `kid` became the key's thumbprint, and OpenIddict was weighed and rejected (§1); what the door refuses (§7). Revised 2026-12-08: how the mock POS gets the same keys (§3). Revised 2026-12-12: why on-behalf-of tokens were rejected, now that the portal signs in with Microsoft only. Revised 2026-12-16: the caller's object ID is logged to Sentry (§4). Revised 2026-12-17: the admin endpoints live under `/ops/`, because the Functions host keeps `/admin` (§4). Later the same day: the admin API's Entra setup moved to `infra/secrets.ps1`, because it needs the portal's identity, which the deploy creates.
+- **Date:** 2026-12-03. Split from [ADR-0010](../general/0010-security-boundaries.md), where these decisions were made between 2026-10-30 and 2026-11-30. Revised 2026-12-04, when the admin endpoints' checks moved here from ADR-0010. Revised 2026-12-06: how the token endpoint runs locally (§1), and the POS key confirmed (§3). Revised 2026-12-07: a client rotation ends by disabling the old hash, not deleting it (§1); the local OAuth clients without Aspire, the signing key became a Key Vault secret that `JsonWebTokenHandler` signs with, the `kid` became the key's thumbprint, and OpenIddict was weighed and rejected (§1); what the door refuses (§7). Revised 2026-12-08: how the mock POS gets the same keys (§3). Revised 2026-12-12: why on-behalf-of tokens were rejected, now that the portal signs in with Microsoft only. Revised 2026-12-16: the caller's object ID is logged to Sentry (§4). Revised 2026-12-17: the admin endpoints live under `/ops/`, because the Functions host keeps `/admin` (§4). Later the same day: the admin API's Entra setup moved to `infra/secrets.ps1`, because it needs the portal's identity, which the deploy creates. Revised 2026-12-28: the daily orders workflow reads the simulator's secret (§5).
 - **Deciders:** Project owner
 
 ## Context
@@ -195,6 +195,7 @@ Simulator--ClientSecret   the raw secret
 
 - The simulator reads both with the owner's `az login`, so no secret files are kept on the laptop.
 - The Function App never loads them, because its prefix filter loads only `OAuthClients--`. Its identity *could* read them, since they're in the same vault. We accept that: code running inside the Function App can already write orders straight to SQL.
+- The [daily orders](../../superpowers/general/specs/2026-12-28-daily-orders-design.md) workflow reads both as the deployer. Its role covers these two secrets only, never the whole vault, so a workflow can't read the signing key or the POS keys.
 - A real Grab client would have no `Simulator--` copy, because Grab sends its own secret.
 
 ### 6. Recorded, not built
