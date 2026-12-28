@@ -47,13 +47,19 @@ public static class DemoDay
 
     private static readonly string[] _notes = ["", "", "", "Less sugar", "No ice", "Extra spicy", "Sambal on the side"];
 
+    public static DateOnly MalaysianDay(DateTimeOffset now)
+    {
+        DateTimeOffset local = now.ToOffset(_malaysia);
+        return DateOnly.FromDateTime(local.DateTime);
+    }
+
     /// <summary>
     /// The day to seed: today from 08:00 until now, or all of yesterday before 09:00.
     /// </summary>
     public static DemoDayWindow WindowFor(DateTimeOffset now)
     {
         DateTimeOffset local = now.ToOffset(_malaysia);
-        var today = DateOnly.FromDateTime(local.DateTime);
+        DateOnly today = MalaysianDay(now);
 
         if (local.TimeOfDay < _firstAllowedNow)
         {

@@ -14,11 +14,11 @@
 
 ## PR 1: the merchants and the limit checks
 
-- [ ] **The list:** `DailyMerchants` in `GrabOrders`, with the seven new merchants, their stores with fixed IDs, and `ActiveOn(DateOnly firstDay, DateOnly today)`. `DemoStores.SetUp` stays as it is, so the demo day doesn't change.
-- [ ] **The storage check:** `DemoData check-storage` exits 1, with used and allowed GB in the message, at 80% of 32 GB or more.
-- [ ] **The setup:** `DemoData add-stores --first-day <date>`, sharing the store SQL in `DemoDaySeeder`. With no command, `DemoData` still writes the demo day.
-- [ ] **Azure:** in `infra/main.bicep`, the seven `PosKeys__` settings, the live mock POS odds (97, 2, 1) and `Daily__FailureRateThreshold` (0.15).
-- [ ] Unit and integration tests from the spec.
+- [x] **The list:** `DailyMerchants` in `GrabOrders`, with the seven new merchants, their stores with fixed IDs, and `ActiveOn(DateOnly firstDay, DateOnly today)`. `DemoStores.SetUp` stays as it is, so the demo day doesn't change.
+- [x] **The storage check:** `DemoData check-storage` exits 1, with used and allowed GB in the message, at 80% of 32 GB or more.
+- [x] **The setup:** `DemoData add-stores --first-day <date>`, sharing the store SQL in `DemoDaySeeder`. With no command, `DemoData` still writes the demo day.
+- [x] **Azure:** in `infra/main.bicep`, the seven `PosKeys__` settings, the live mock POS odds (97, 2, 1) and `Daily__FailureRateThreshold` (0.15).
+- [x] Unit and integration tests from the spec.
 - [ ] **Owner, before merging:** run `./infra/secrets.ps1 -Action PosKey -PosCustomerId <n>` for 1045 to 1051. App Service caches a failed secret read for 24 hours, so the keys come first.
 
 ## PR 2: sending and checking
