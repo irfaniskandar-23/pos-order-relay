@@ -37,6 +37,8 @@
     <PackageVersion Include="Sentry.OpenTelemetry.Exporter" Version="7.1.0" />
   </ItemGroup>
   <ItemGroup Label="Aspire">
+    <!-- Referenced directly where Aspire 17.0.2 and older pull in 18.1.0 (GHSA-r5w3-c3gf-w53h). -->
+    <PackageVersion Include="YamlDotNet" Version="18.1.2" />
     <PackageVersion Include="Aspire.Hosting.AppHost" Version="17.0.1" />
     <PackageVersion Include="Aspire.Hosting.Dotnet" Version="17.0.1" />
     <PackageVersion Include="Aspire.Hosting.SqlServer" Version="17.0.1" />
