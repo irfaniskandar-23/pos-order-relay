@@ -24,6 +24,8 @@
     -Action AdminApi        Creates the order plane's admin API registration with the app role Orders.Admin, and
                             gives that role to the ops portal's identity and to you (ADR-0022 §4). It shows the
                             client ID, to save as the GitHub variable ADMIN_API_CLIENT_ID. Writes no secret.
+    -Action DailyOrders     Lets the daily orders workflow read the simulator's ID and secret, and no other secret
+                            (ADR-0022 §5). Run it once, after -Action NewClient -ForSimulator. Writes no secret.
     -Action GeminiKey       Prompts for the demo Gemini API key and stores it as OpsPortal--GeminiApiKey (ADR-0029).
 
     Rotating the signing key isn't scripted yet: see docs/open-questions.md.
@@ -35,12 +37,13 @@
     ./infra/secrets.ps1 -Action SwitchKey
     ./infra/secrets.ps1 -Action SignIn
     ./infra/secrets.ps1 -Action AdminApi
+    ./infra/secrets.ps1 -Action DailyOrders
     ./infra/secrets.ps1 -Action GeminiKey
 #>
 #Requires -Version 7.4
 param(
     [Parameter(Mandatory)]
-    [ValidateSet('SigningKey', 'NewClient', 'RotateSecret', 'FinishRotation', 'PosKey', 'SwitchKey', 'SignIn', 'AdminApi', 'GeminiKey')]
+    [ValidateSet('SigningKey', 'NewClient', 'RotateSecret', 'FinishRotation', 'PosKey', 'SwitchKey', 'SignIn', 'AdminApi', 'DailyOrders', 'GeminiKey')]
     [string] $Action,
 
     # Grab allows at most 32 characters. Key Vault names allow only letters, digits and dashes.
@@ -66,7 +69,7 @@ if ($Action -eq 'PosKey' -and -not $PosCustomerId) {
     throw '-Action PosKey needs -PosCustomerId.'
 }
 
-if ($Action -notin 'SigningKey', 'PosKey', 'SwitchKey', 'SignIn', 'AdminApi', 'GeminiKey' -and -not $ClientId) {
+if ($Action -notin 'SigningKey', 'PosKey', 'SwitchKey', 'SignIn', 'AdminApi', 'DailyOrders', 'GeminiKey' -and -not $ClientId) {
     throw "-Action $Action needs -ClientId."
 }
 
@@ -190,6 +193,21 @@ if ($Action -ne 'AdminApi') {
 $clientPrefix = "OAuthClients--$ClientId"
 
 switch ($Action) {
+    'DailyOrders' {
+        $vaultId = az keyvault show --name $vault --query id --output tsv
+        $deployerId = az identity show --resource-group $ResourceGroup --name github-deployer --query principalId --output tsv
+        foreach ($name in 'Simulator--ClientId', 'Simulator--ClientSecret') {
+            if (-not (Get-Secret $name)) {
+                throw "$name doesn't exist. Use -Action NewClient with -ForSimulator first."
+            }
+            # One secret as the scope, so the workflow can't read the signing key or the POS keys.
+            # https://learn.microsoft.com/azure/key-vault/general/rbac-guide#using-azure-rbac-secret-key-and-certificate-permissions-with-key-vault
+            az role assignment create --assignee-object-id $deployerId --assignee-principal-type ServicePrincipal `
+                --role 'Key Vault Secrets User' --scope "$vaultId/secrets/$name" --output none
+            Write-Host "The daily orders workflow can read $name."
+        }
+    }
+
     'GeminiKey' {
         $name = 'OpsPortal--GeminiApiKey'
         $existingName = az keyvault secret list --vault-name $vault --query "[?name=='$name'] | [0].name" --output tsv

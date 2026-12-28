@@ -2,7 +2,7 @@
 
 - **Requirement:** [DEMO-5](../../../product/prd.md#76-demo-data-and-failure-modes) (new orders every day, and a daily proof that the live system is up).
 - **Decided in:** [ADR-0008](../../../adr/general/0008-zero-cost-hosting.md) (what a run may use), [ADR-0025 §4](../../../adr/general/0025-ci-cd-and-deployment.md#4-deploy-only-what-changed) (the workflow), [ADR-0022 §5](../../../adr/order-plane/0022-order-plane-security.md#5-the-simulators-secret) (the secret it reads), [ADR-0021](../../../adr/order-plane/0021-order-plane-testing.md#stand-ins-for-grab-and-the-pos) (the stand-ins).
-- Calls the owner hasn't confirmed are marked *Claude's call*.
+- **Limits:** the owner confirmed both on 2026-12-28.
 
 ## Goal
 
@@ -21,11 +21,11 @@ It runs at 08:17 Malaysia time. GitHub can delay scheduled runs, most often at t
 ## One run
 
 1. **Check the limits.** If either check fails, nothing is sent and the run fails with the reason:
-   - **Storage:** the relay database's used data space is below 80% of the free 32 GB, which is 25.6 GB. *Claude's call:* 80%, so there's time to act before the database is full.
-   - **Compute:** at least 25,000 of the month's 100,000 free vCore-seconds are left, read from the `free_amount_remaining` metric ([Learn](https://learn.microsoft.com/azure/azure-monitor/reference/supported-metrics/microsoft-sql-servers-databases-metrics)). This goes first, because it doesn't wake the database. *Claude's call:* running out stops the live demo until the 1st, so daily orders must never use the last of it.
+   - **Storage:** the relay database's used data space is below 80% of the free 32 GB, which is 25.6 GB. It stops there so there's time to act before the database is full.
+   - **Compute:** at least 25,000 of the month's 100,000 free vCore-seconds are left, read from the `free_amount_remaining` metric ([Learn](https://learn.microsoft.com/azure/azure-monitor/reference/supported-metrics/microsoft-sql-servers-databases-metrics)). This goes first, because it doesn't wake the database. Running out stops the live demo until the 1st, so daily orders must never use the last of it.
 2. **Set up the active merchants and stores** that are missing.
 3. **Send the orders** through the webhook, about 3 a second.
-4. **Check the result** in the relay database: every order sent is there, and has reached the status its scenario should end in. It asks every 5 minutes for up to 30 minutes. A missing or unfinished order fails the run.
+4. **Check the result** in the relay database: every order sent is there, and has reached the status its scenario should end in. It asks every 5 minutes for up to 30 minutes. For an edited order, the POS must hold the newest version. A missing or unfinished order fails the run.
 
 The storage check reads used space, not allocated space, because space freed inside the files is used again ([Learn](https://learn.microsoft.com/azure/azure-sql/database/file-space-manage#understand-types-of-storage-space-for-a-database)):
 
@@ -51,7 +51,7 @@ WHERE  type_desc = 'ROWS';
 | Edited, with an older edit arriving late ([S4](../../../product/prd.md#s4)) | 5 per merchant | Synced, holding the newest edit |
 | Sent three times ([S3](../../../product/prd.md#s3)) | 5 per merchant | Synced, once |
 | Can't be mapped ([S5](../../../product/prd.md#s5)) | 1 per merchant | Rejected |
-| The POS always fails it | 3 a day, at one merchant that changes daily | Failed, after its retries |
+| The POS always fails it | 3 a day, at three merchants that change daily | Failed, after its retries |
 | Store not set up | 3, on Mondays, on top of the 100s | Setup required |
 
 - **Retrying** shows for a few minutes after a run, because the mock POS also fails some orders at random.
@@ -80,11 +80,18 @@ Estimates at 10 merchants, or about 1,000 orders a day:
 
 Compute is the limit to watch, not storage. The database row is a minimum: real load can use more than 0.5 vCore.
 
+## The owner's setup
+
+Once, from the owner's laptop. Until both are done, the scheduled runs fail:
+
+1. Before merging: a POS key for each new merchant, `infra/secrets.ps1 -Action PosKey` for 1045 to 1051.
+2. Any time: `infra/secrets.ps1 -Action DailyOrders`, which lets the workflow read the simulator's ID and secret.
+
 ## Tests
 
 - **Unit:** the active count by date (first day, day 1, day 2, day 14, day 100), and each merchant's 100 orders by scenario.
 - **Integration (Testcontainers SQL):** the storage check reads a size and refuses above the limit; setting up stores twice changes nothing; the result check passes a finished day, and fails on a missing order and on an unfinished one.
-- **Live:** one manual run before the schedule is switched on.
+- **Live:** one manual run, as soon as the owner's setup is done.
 
 ## To verify during the build
 

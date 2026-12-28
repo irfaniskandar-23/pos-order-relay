@@ -12,7 +12,9 @@
 - No new projects and no new packages.
 - Nothing about Azure is committed: the workflow looks up addresses and reads secrets at run time, and masks them in the public logs.
 
-## PR 1: the merchants and the limit checks
+**One pull request:** the owner asked for the whole of it at once on 2026-12-28, so the three parts below are separate commits in one PR.
+
+## Part 1: the merchants and the limit checks
 
 - [x] **The list:** `DailyMerchants` in `GrabOrders`, with the seven new merchants, their stores with fixed IDs, and `ActiveOn(DateOnly firstDay, DateOnly today)`. `DemoStores.SetUp` stays as it is, so the demo day doesn't change.
 - [x] **The storage check:** `DemoData check-storage` exits 1, with used and allowed GB in the message, at 80% of 32 GB or more.
@@ -21,19 +23,18 @@
 - [x] Unit and integration tests from the spec.
 - [ ] **Owner, before merging:** run `./infra/secrets.ps1 -Action PosKey -PosCustomerId <n>` for 1045 to 1051. App Service caches a failed secret read for 24 hours, so the keys come first.
 
-## PR 2: sending and checking
+## Part 2: sending and checking
 
-- [ ] **Sending:** `GrabSimulator daily --first-day <date>` sends the day's mix at about 3 orders a second and records each order with the status it should end in. `ScenarioOrders` takes the store and its menu instead of always using Kopi Kita's.
-- [ ] **Slow starts:** a send that times out or gets a 5xx is tried again up to 3 times, as Grab does. The order's ID stays the same, so it's still saved once.
-- [ ] **Checking:** `DemoData check-orders --record <file>` compares the record with `dbo.Orders`, and lists each missing or unfinished order.
-- [ ] Unit and integration tests from the spec, then one run against the local stack.
+- [x] **Sending:** `GrabSimulator daily --first-day <date>` sends the day's mix at about 3 orders a second and records each order with the status it should end in. `ScenarioOrders` takes the store and its menu instead of always using Kopi Kita's.
+- [x] **Slow starts:** a send that times out or gets a 5xx is tried again up to 3 times, as Grab does. The order's ID stays the same, so it's still saved once.
+- [x] **Checking:** `DemoData check-orders --record <file>` compares the record with `dbo.Orders`, and lists each missing or unfinished order.
+- [x] Unit and integration tests from the spec, then one run against a stand-in web server.
 
-## PR 3: the workflow
+## Part 3: the workflow
 
-- [ ] **The secret:** `infra/secrets.ps1 -Action DailyOrders` gives the deployer *Key Vault Secrets User* on `Simulator--ClientId` and `Simulator--ClientSecret` only. The owner runs it once.
-- [ ] **`daily-orders.yml`**, manual only at first: the compute check, the firewall rule (its own name), `check-storage`, `add-stores`, `daily`, `check-orders`, then the firewall rule removed even when a step fails. It shares no concurrency group with the deploy.
+- [x] **The secret:** `infra/secrets.ps1 -Action DailyOrders` gives the deployer *Key Vault Secrets User* on `Simulator--ClientId` and `Simulator--ClientSecret` only. The owner runs it once.
+- [x] **`daily-orders.yml`**, scheduled at `17 0 * * *` (UTC) and with a manual button: the compute check, the firewall rule (its own name), `check-storage`, `add-stores`, `daily`, `check-orders`, then the firewall rule removed even when a step fails. It never runs at the same time as "Regenerate demo data", which would delete the orders being checked.
 - [ ] **Owner:** one manual run on `main`. Read the results on the ops page.
-- [ ] A follow-up commit adds the schedule, `17 0 * * *` (UTC), and the first day.
 - [ ] After a week, record the measured use in the spec's table and settle the cap.
 
 ## Review focus
