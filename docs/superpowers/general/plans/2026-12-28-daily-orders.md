@@ -33,7 +33,7 @@
 ## Part 3: the workflow
 
 - [x] **The secret:** `infra/secrets.ps1 -Action DailyOrders` gives the deployer *Key Vault Secrets User* on `Simulator--ClientId` and `Simulator--ClientSecret` only. The owner runs it once.
-- [x] **`daily-orders.yml`**, scheduled at `17 0 * * *` (UTC) and with a manual button: the compute check, the firewall rule (its own name), `check-storage`, `add-stores`, `daily`, `check-orders`, then the firewall rule removed even when a step fails. It never runs at the same time as "Regenerate demo data", which would delete the orders being checked.
+- [x] **`daily-orders.yml`**, scheduled at `45 3 * * *` (UTC) and with a manual button: the compute check, the firewall rule (its own name), `check-storage`, `add-stores`, `daily`, `check-orders`, then the firewall rule removed even when a step fails. It never runs at the same time as "Regenerate demo data", which would delete the orders being checked.
 - [ ] **Owner:** one manual run on `main`. Read the results on the ops page.
 - [ ] After a week, record the measured use in the spec's table and settle the cap.
 

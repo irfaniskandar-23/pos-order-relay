@@ -16,7 +16,7 @@ Every morning, each active merchant gets 100 new orders through the real webhook
 | A Claude scheduled task | Each run is a full Claude session that uses the plan's limits ([docs](https://code.claude.com/docs/en/routines)), for a job that needs no judgement | No |
 | A timer in the order plane | Puts demo code in the product, and can't report that the product is down | No |
 
-It runs at 08:17 Malaysia time. GitHub can delay scheduled runs, most often at the start of an hour ([GitHub](https://docs.github.com/actions/using-workflows/events-that-trigger-workflows)).
+It runs at 11:45 Malaysia time. GitHub can delay scheduled runs, most often at the start of an hour ([GitHub](https://docs.github.com/actions/using-workflows/events-that-trigger-workflows)).
 
 ## One run
 

@@ -4,9 +4,9 @@ name: Daily orders
 
 on:
   schedule:
-    # 08:17 in Malaysia. Not on the hour, when GitHub is busiest and starts runs late
+    # 11:45 in Malaysia (UTC+8). Not on the hour, when GitHub is busiest and starts runs late
     # (https://docs.github.com/actions/using-workflows/events-that-trigger-workflows#schedule).
-    - cron: '17 0 * * *'
+    - cron: '45 3 * * *'
   workflow_dispatch:
 
 permissions:
