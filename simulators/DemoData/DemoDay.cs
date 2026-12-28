@@ -26,8 +26,6 @@ public static class DemoDay
 
     private const int PosOrderIdsPerDay = 1_000;
 
-    private static readonly TimeSpan _malaysia = TimeSpan.FromHours(8);
-
     private static readonly TimeSpan _opening = TimeSpan.FromHours(8);
 
     private static readonly TimeSpan _lateClosing = TimeSpan.FromHours(22);
@@ -47,19 +45,13 @@ public static class DemoDay
 
     private static readonly string[] _notes = ["", "", "", "Less sugar", "No ice", "Extra spicy", "Sambal on the side"];
 
-    public static DateOnly MalaysianDay(DateTimeOffset now)
-    {
-        DateTimeOffset local = now.ToOffset(_malaysia);
-        return DateOnly.FromDateTime(local.DateTime);
-    }
-
     /// <summary>
     /// The day to seed: today from 08:00 until now, or all of yesterday before 09:00.
     /// </summary>
     public static DemoDayWindow WindowFor(DateTimeOffset now)
     {
-        DateTimeOffset local = now.ToOffset(_malaysia);
-        DateOnly today = MalaysianDay(now);
+        DateTimeOffset local = now.ToOffset(MalaysianDay.Offset);
+        DateOnly today = MalaysianDay.Of(now);
 
         if (local.TimeOfDay < _firstAllowedNow)
         {
@@ -108,7 +100,7 @@ public static class DemoDay
     private static DateTimeOffset LocalTime(DateOnly day, TimeSpan timeOfDay)
     {
         var localMidnight = day.ToDateTime(TimeOnly.MinValue);
-        DateTimeOffset local = new DateTimeOffset(localMidnight, _malaysia).Add(timeOfDay);
+        DateTimeOffset local = new DateTimeOffset(localMidnight, MalaysianDay.Offset).Add(timeOfDay);
         return local.ToUniversalTime();
     }
 

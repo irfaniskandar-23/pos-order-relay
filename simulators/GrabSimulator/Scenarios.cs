@@ -19,6 +19,13 @@ public sealed class Scenarios : IDisposable
 
     private const int ResendCount = 3;
 
+    /// <summary>
+    /// About 3 webhooks a second, gentle on the free tiers (daily orders design).
+    /// </summary>
+    private static readonly TimeSpan _dailyPace = TimeSpan.FromMilliseconds(300);
+
+    private static readonly TimeSpan _dailyRetryWait = TimeSpan.FromSeconds(15);
+
     private readonly SimulatorSettings _settings;
 
     private readonly TextWriter _output;
@@ -139,6 +146,27 @@ public sealed class Scenarios : IDisposable
         {
             _output.WriteLine($"The mock POS is back for customer {_settings.PosCustomerId}: waiting orders go through at the next health check.");
         }
+    }
+
+    /// <summary>
+    /// The day's orders for every active merchant, recorded for <c>DemoData check-orders</c>.
+    /// </summary>
+    public async Task DailyAsync(DateOnly firstDay, string recordPath, CancellationToken cancellationToken)
+    {
+        DateOnly today = MalaysianDay.Of(DateTimeOffset.UtcNow);
+        IReadOnlyList<DailyMerchant> merchants = DailyMerchants.ActiveOn(firstDay, today);
+        DailyPlan plan = new();
+        IReadOnlyList<DailyOrder> orders = plan.For(merchants, today);
+        _output.WriteLine($"{orders.Count} orders for {merchants.Count} merchants on {today:yyyy-MM-dd} (Malaysia time).");
+
+        DailySender sender = new(_grab, _dailyPace, _dailyRetryWait, _output);
+        int webhooks = await sender.SendAsync(orders, cancellationToken);
+
+        var sent = orders
+            .Select(order => order.Expected)
+            .ToList();
+        await DailyRecord.WriteAsync(recordPath, sent, cancellationToken);
+        _output.WriteLine($"Sent {orders.Count} orders in {webhooks} webhooks, counting resends and edits.");
     }
 
     public async Task<TallyResult> TallyAsync(CancellationToken cancellationToken)

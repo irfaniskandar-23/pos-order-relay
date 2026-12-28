@@ -4,7 +4,7 @@ using GrabOrders;
 namespace GrabSimulator;
 
 /// <summary>
-/// Makes each scenario's Grab orders from Kopi Kita's menu, with made-up Malaysian customers.
+/// Makes each scenario's Grab orders, with made-up Malaysian customers; from Kopi Kita's menu unless a store is given.
 /// </summary>
 public sealed class ScenarioOrders(IReadOnlyList<string> stores)
 {
@@ -31,21 +31,30 @@ public sealed class ScenarioOrders(IReadOnlyList<string> stores)
     /// </summary>
     public PlannedOrder NewOrder()
     {
-        int count = _random.Next(1, 4);
-        DemoMenuItem[] menu = [.. DemoStores.KopiKitaBangsar.Menu];
-        _random.Shuffle(menu);
-        var items = menu
-            .Take(count)
-            .Select(ToItem)
-            .ToList();
-
+        List<SampleItem> items = ItemsFrom(DemoStores.KopiKitaBangsar.Menu);
         return NewOrder(items);
+    }
+
+    public PlannedOrder NewOrder(DemoStore store)
+    {
+        List<SampleItem> items = ItemsFrom(store.Menu);
+        return NewOrder(store, items);
     }
 
     public PlannedOrder NewOrder(IReadOnlyList<SampleItem> items)
     {
-        string orderId = NewOrderId();
         string storeId = Pick(stores);
+        return NewOrder(storeId, items);
+    }
+
+    public PlannedOrder NewOrder(DemoStore store, IReadOnlyList<SampleItem> items)
+    {
+        return NewOrder(store.PlatformStoreId, items);
+    }
+
+    private PlannedOrder NewOrder(string storeId, IReadOnlyList<SampleItem> items)
+    {
+        string orderId = NewOrderId();
         string shortNumber = string.Create(CultureInfo.InvariantCulture, $"GF-{_random.Next(100, 1000)}");
         string customer = Pick(_customers);
         string phone = string.Create(CultureInfo.InvariantCulture, $"601{_random.Next(10_000_000, 100_000_000)}");
@@ -78,10 +87,37 @@ public sealed class ScenarioOrders(IReadOnlyList<string> stores)
         return NewOrder([teaWithAddOn]);
     }
 
+    public PlannedOrder Invalid(DemoStore store)
+    {
+        DemoMenuItem menuItem = store.Menu[0];
+        SampleItem withAddOn = new(menuItem.Code, 1, menuItem.Price, "", true);
+        return NewOrder(store, [withAddOn]);
+    }
+
     public PlannedOrder PosError()
     {
-        SampleItem item = new(PosErrorItem, 1, PosErrorPrice, "", false);
-        return NewOrder([item]);
+        return NewOrder([FailingItem()]);
+    }
+
+    public PlannedOrder PosError(DemoStore store)
+    {
+        return NewOrder(store, [FailingItem()]);
+    }
+
+    private static SampleItem FailingItem()
+    {
+        return new SampleItem(PosErrorItem, 1, PosErrorPrice, "", false);
+    }
+
+    private List<SampleItem> ItemsFrom(IReadOnlyList<DemoMenuItem> choices)
+    {
+        int count = _random.Next(1, 4);
+        DemoMenuItem[] menu = [.. choices];
+        _random.Shuffle(menu);
+        return menu
+            .Take(count)
+            .Select(ToItem)
+            .ToList();
     }
 
     private static PlannedOrder Plan(GrabOrderDetails details)

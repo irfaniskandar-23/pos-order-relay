@@ -1,4 +1,5 @@
 using DemoData;
+using GrabOrders;
 using Microsoft.Data.SqlClient;
 using Xunit;
 
@@ -62,7 +63,46 @@ public sealed class DailyOrdersTests(RelayDatabase database)
         Assert.Equal(expected, await database.ReadTextAsync(NewMerchants, ""));
     }
 
+    [Fact]
+    public async Task The_order_check_passes_a_finished_day_and_names_each_problem()
+    {
+        DemoDayWindow window = DemoDay.WindowFor(new DateTimeOffset(2030, 7, 14, 6, 30, 0, TimeSpan.Zero));
+        await using SqlConnection connection = new(database.ConnectionString);
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        DemoDaySeeder seeder = new(connection, window);
+        await seeder.SeedAsync(TestContext.Current.CancellationToken);
+        DemoOrder synced = DemoDay.Plan(window).First(order => order.Outcome == DemoOutcome.InPos && !order.IsEdited);
+        DemoOrder edited = DemoDay.Plan(window).First(order => order.Outcome == DemoOutcome.InPos && order.IsEdited);
+        DemoOrder failed = DemoDay.Plan(window).First(order => order.Outcome == DemoOutcome.Failed);
+        DemoOrder stuck = DemoDay.Plan(window).First(order => order.Outcome == DemoOutcome.Stuck);
+
+        SentDailyOrder[] finished =
+        [
+            new(synced.PlatformOrderId, "normal", "COMPLETED", 1),
+            new(edited.PlatformOrderId, "edited", "COMPLETED", 2),
+            new(failed.PlatformOrderId, "pos-error", "FAILED", null),
+        ];
+        SentDailyOrder[] unfinished =
+        [
+            new(edited.PlatformOrderId, "edited", "COMPLETED", 3),
+            new(stuck.PlatformOrderId, "normal", "COMPLETED", 1),
+            new("never-sent", "normal", "COMPLETED", 1),
+        ];
+
+        Assert.Empty(await OrderCheck.FindProblemsAsync(connection, finished, TestContext.Current.CancellationToken));
+        IReadOnlyList<string> problems = await OrderCheck.FindProblemsAsync(connection, [.. finished, .. unfinished], TestContext.Current.CancellationToken);
+
+        string[] expected =
+        [
+            $"{edited.PlatformOrderId} (edited): expected COMPLETED, found COMPLETED at version 2 instead of 3",
+            $"{stuck.PlatformOrderId} (normal): expected COMPLETED, found QUEUED",
+            "never-sent (normal): expected COMPLETED, found no order",
+        ];
+        Assert.Equal(expected.Order(), problems.Order());
+    }
+
     [Theory]
+    [InlineData("check-orders", "--record", "no-such-file.json")]
     [InlineData("add-stores")]
     [InlineData("add-stores", "--first-day", "04/01/2027")]
     [InlineData("chek-storage")]
